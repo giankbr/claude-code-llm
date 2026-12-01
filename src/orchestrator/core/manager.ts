@@ -6,7 +6,7 @@ import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
 /** Frame a child's message the way it lands in the parent's input (hc-style). */
 function frameReport(from: AgentSession, text: string): string {
   const label = from.name ? `${from.id} ${from.name}` : from.id;
-  return `\n<sg from="${label}">\n${text}\n</sg>\n`;
+  return `\n<maestro from="${label}">\n${text}\n</maestro>\n`;
 }
 
 /** Built-in agent presets. `command` is resolved from PATH at spawn time. */
@@ -87,8 +87,8 @@ export class SessionManager {
         ...(options.env || {}),
         TERM: "xterm-256color",
         // Let the agent inside this session drive the orchestrator.
-        SENGIKU_SESSION: id,
-        SENGIKU_ORCH_SOCKET: SOCKET_PATH,
+        MAESTRO_SESSION: id,
+        MAESTRO_SOCKET: SOCKET_PATH,
         PATH: `${BIN_DIR}:${parentPath}`,
       },
     });
@@ -100,7 +100,7 @@ export class SessionManager {
         const parent = this.sessions.get(session.parentId!);
         if (parent && parent.status === "running") {
           const label = session.name ? `${session.id} ${session.name}` : session.id;
-          parent.write(`\n<sg from="${label}" event="exit" code="${code}"/>\n`);
+          parent.write(`\n<maestro from="${label}" event="exit" code="${code}"/>\n`);
         }
       });
     }

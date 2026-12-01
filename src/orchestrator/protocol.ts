@@ -1,9 +1,9 @@
-/** Wire protocol between the `sg` client and the daemon (NDJSON over a unix socket). */
+/** Wire protocol between the `maestro` client and the daemon (NDJSON over a unix socket). */
 
 export type SessionStatus = "starting" | "running" | "exited";
 
 export type SpawnOptions = {
-  /** Preset name (claude, codex, opencode, bash, sengiku) OR omitted when `command` is given. */
+  /** Preset name (claude, codex, opencode, bash, maestro) OR omitted when `command` is given. */
   agent?: string;
   /** Raw command; overrides preset. */
   command?: string;

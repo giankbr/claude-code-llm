@@ -4,7 +4,8 @@
   "module": "index.ts",
   "bin": {
     "sengiku": "./bin/sengiku",
-    "sg": "./bin/sg"
+    "maestro": "./bin/maestro",
+    "mae": "./bin/mae"
   },
   "type": "module",
   "private": true,
@@ -35,6 +36,6 @@
     "commitlint": "commitlint --edit",
     "eval": "bun run src/eval/index.ts",
     "daemon": "node src/orchestrator/core/daemon.ts",
-    "sg": "node src/orchestrator/cli/sg.ts"
+    "maestro": "node src/orchestrator/cli/maestro.ts"
   }
 }

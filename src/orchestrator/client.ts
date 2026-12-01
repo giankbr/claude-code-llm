@@ -117,7 +117,7 @@ export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
 /** Start the daemon detached (under Node, for node-pty) and wait until it answers. */
 export async function ensureDaemon(): Promise<void> {
   if (await isDaemonRunning()) return;
-  const node = process.env.SENGIKU_NODE || "node";
+  const node = process.env.MAESTRO_NODE || "node";
   const child = spawn(node, [daemonEntry()], {
     detached: true,
     stdio: "ignore",

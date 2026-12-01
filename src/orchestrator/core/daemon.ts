@@ -141,7 +141,7 @@ class Daemon {
     process.on("SIGINT", () => this.shutdown());
     process.on("SIGTERM", () => this.shutdown());
     // eslint-disable-next-line no-console
-    console.log(`[sengiku-daemon] listening on ${SOCKET_PATH} (pid ${process.pid})`);
+    console.log(`[maestro] listening on ${SOCKET_PATH} (pid ${process.pid})`);
   }
 
   /** If a stale socket exists, remove it; if a live daemon answers, refuse to start. */
@@ -170,6 +170,6 @@ class Daemon {
 
 new Daemon().start().catch((err) => {
   // eslint-disable-next-line no-console
-  console.error(`[sengiku-daemon] failed: ${err instanceof Error ? err.message : err}`);
+  console.error(`[maestro] failed: ${err instanceof Error ? err.message : err}`);
   process.exit(1);
 });

@@ -62,7 +62,7 @@ async function cmdRun(args: string[]): Promise<void> {
   // Link to the spawning agent's session unless opted out.
   const parentId = flags["no-parent"]
     ? undefined
-    : (flags.parent as string | undefined) || process.env.SENGIKU_SESSION;
+    : (flags.parent as string | undefined) || process.env.MAESTRO_SESSION;
 
   const options: Record<string, unknown> = {
     cwd: (flags.cwd as string) || process.cwd(),
@@ -73,7 +73,7 @@ async function cmdRun(args: string[]): Promise<void> {
     options.command = raw[0];
     options.args = raw.slice(1);
   } else {
-    if (rest.length === 0) die("Usage: sg run <preset> | sg run -- <command> [args]");
+    if (rest.length === 0) die("Usage: maestro run <preset> | maestro run -- <command> [args]");
     options.agent = rest[0];
     options.args = rest.slice(1);
   }
@@ -116,7 +116,7 @@ async function streamLogs(id: string): Promise<void> {
 async function cmdLogs(args: string[]): Promise<void> {
   const { rest, flags } = parseFlags(args, ["follow"]);
   const id = rest[0];
-  if (!id) die("Usage: sg logs <id> [--follow] [--tail N]");
+  if (!id) die("Usage: maestro logs <id> [--follow] [--tail N]");
   if (flags.follow) return streamLogs(id);
   await withClient(async (client) => {
     const tail = flags.tail ? Number(flags.tail) : undefined;
@@ -130,7 +130,7 @@ async function cmdSend(args: string[]): Promise<void> {
   const { rest, flags } = parseFlags(args, ["raw"]);
   const id = rest[0];
   const text = rest.slice(1).join(" ");
-  if (!id || !text) die('Usage: sg send <id> <text...> [--raw]');
+  if (!id || !text) die('Usage: maestro send <id> <text...> [--raw]');
   await withClient(async (client) => {
     await client.request({ type: "send", sessionId: id, data: text, enter: !flags.raw });
     console.log(pc.dim(`sent to ${id}`));
@@ -139,7 +139,7 @@ async function cmdSend(args: string[]): Promise<void> {
 
 async function cmdKill(args: string[]): Promise<void> {
   const id = args[0];
-  if (!id) die("Usage: sg kill <id>");
+  if (!id) die("Usage: maestro kill <id>");
   await withClient(async (client) => {
     await client.request({ type: "kill", sessionId: id });
     console.log(pc.dim(`killed ${id}`));
@@ -147,10 +147,10 @@ async function cmdKill(args: string[]): Promise<void> {
 }
 
 async function cmdReport(args: string[]): Promise<void> {
-  const from = process.env.SENGIKU_SESSION;
-  if (!from) die("sg report must run inside an agent session (SENGIKU_SESSION unset)");
+  const from = process.env.MAESTRO_SESSION;
+  if (!from) die("maestro report must run inside an agent session (MAESTRO_SESSION unset)");
   const text = args.join(" ");
-  if (!text) die("Usage: sg report <text...>");
+  if (!text) die("Usage: maestro report <text...>");
   await withClient(async (client) => {
     await client.request({ type: "report", fromSessionId: from!, text });
     console.log(pc.dim(`reported to parent`));
@@ -175,26 +175,26 @@ async function cmdDaemon(args: string[]): Promise<void> {
   } else if (sub === "status") {
     console.log((await isDaemonRunning()) ? pc.green("running") : pc.dim("stopped"));
   } else {
-    die("Usage: sg daemon <start|stop|status> [--foreground]");
+    die("Usage: maestro daemon <start|stop|status> [--foreground]");
   }
 }
 
 function help(): void {
   const cmd = (c: string) => accent(c);
   console.log(
-    `${accent(pc.bold("sg"))} ${pc.dim("· the control plane for coding agents")}\n\n` +
-      `  ${cmd("sg run")} <preset> [args]       spawn an agent ${pc.dim("(claude · codex · opencode · bash)")}\n` +
-      `  ${cmd("sg run")} -- <cmd> [args]       spawn a raw command\n` +
+    `${accent(pc.bold("maestro"))} ${pc.dim("· the control plane for coding agents")}\n\n` +
+      `  ${cmd("maestro run")} <preset> [args]       spawn an agent ${pc.dim("(claude · codex · opencode · bash)")}\n` +
+      `  ${cmd("maestro run")} -- <cmd> [args]       spawn a raw command\n` +
       `      ${pc.dim("--name <label>  --cwd <dir>  --follow")}\n` +
-      `  ${cmd("sg ls")}                        list sessions\n` +
-      `  ${cmd("sg logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
-      `  ${cmd("sg send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
-      `  ${cmd("sg report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
-      `  ${cmd("sg kill")} <id>                 terminate a session\n` +
-      `  ${cmd("sg daemon")} <start|stop|status>\n` +
+      `  ${cmd("maestro ls")}                        list sessions\n` +
+      `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
+      `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
+      `  ${cmd("maestro report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
+      `  ${cmd("maestro kill")} <id>                 terminate a session\n` +
+      `  ${cmd("maestro daemon")} <start|stop|status>\n` +
       `\n  ${pc.dim("agent-to-agent: inside a session, spawn helpers with")} ${accent(
-        "sg run --name reviewer claude"
-      )}\n  ${pc.dim("and have them finish with")} ${accent('sg report "done: ..."')}\n`
+        "maestro run --name reviewer claude"
+      )}\n  ${pc.dim("and have them finish with")} ${accent('maestro report "done: ..."')}\n`
   );
 }
 
@@ -222,7 +222,7 @@ async function main(): Promise<void> {
     case "-h":
       return help();
     default:
-      die(`Unknown command: ${cmd}. Run 'sg help'.`);
+      die(`Unknown command: ${cmd}. Run 'maestro help'.`);
   }
 }
 
