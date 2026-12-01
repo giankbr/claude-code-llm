@@ -6,6 +6,7 @@ import {
 } from "../client.ts";
 import { daemonEntry } from "../paths.ts";
 import type { SessionMeta } from "../protocol.ts";
+import { accent, renderSessionList, spawnedCard } from "../render.ts";
 
 const argv = process.argv.slice(2);
 
@@ -35,12 +36,6 @@ function parseFlags(args: string[], booleans: string[] = []): {
     }
   }
   return { rest, flags };
-}
-
-function statusColor(s: SessionMeta["status"]): string {
-  if (s === "running") return pc.green(s);
-  if (s === "exited") return pc.dim(s);
-  return pc.yellow(s);
 }
 
 async function withClient<T>(fn: (c: OrchestratorClient) => Promise<T>): Promise<T> {
@@ -79,11 +74,7 @@ async function cmdRun(args: string[]): Promise<void> {
 
   await withClient(async (client) => {
     const meta = await client.request<SessionMeta>({ type: "spawn", options: options as never });
-    console.log(
-      `${pc.cyan(meta.id)} ${pc.bold(meta.agent)} ${statusColor(meta.status)} ${pc.dim(
-        `pid ${meta.pid} · ${meta.cwd}`
-      )}`
-    );
+    console.log(spawnedCard(meta));
     if (flags.follow || flags.attach) await streamLogs(meta.id);
   });
 }
@@ -95,20 +86,7 @@ async function cmdList(): Promise<void> {
   }
   await withClient(async (client) => {
     const sessions = await client.request<SessionMeta[]>({ type: "list" });
-    if (sessions.length === 0) {
-      console.log(pc.dim("no sessions"));
-      return;
-    }
-    for (const s of sessions) {
-      const label = s.name ? pc.italic(` "${s.name}"`) : "";
-      const code =
-        s.status === "exited" && s.exitCode !== undefined ? pc.dim(`(${s.exitCode})`) : "";
-      console.log(
-        `${pc.cyan(s.id.padEnd(4))} ${statusColor(s.status).padEnd(18)} ${pc.bold(
-          s.agent
-        )}${label} ${code} ${pc.dim(s.cwd)}`
-      );
-    }
+    console.log(renderSessionList(sessions));
   });
 }
 
@@ -185,16 +163,17 @@ async function cmdDaemon(args: string[]): Promise<void> {
 }
 
 function help(): void {
+  const cmd = (c: string) => accent(c);
   console.log(
-    `${pc.bold("sg")} — Sengiku agent orchestrator\n\n` +
-      `  sg run <preset> [args]       spawn an agent (claude, codex, opencode, bash)\n` +
-      `  sg run -- <cmd> [args]       spawn a raw command\n` +
-      `    flags: --name <label> --cwd <dir> --follow\n` +
-      `  sg ls                        list sessions\n` +
-      `  sg logs <id> [--follow] [--tail N]\n` +
-      `  sg send <id> <text> [--raw]  write input to a session\n` +
-      `  sg kill <id>                 terminate a session\n` +
-      `  sg daemon <start|stop|status>\n`
+    `${accent(pc.bold("sg"))} ${pc.dim("· the control plane for coding agents")}\n\n` +
+      `  ${cmd("sg run")} <preset> [args]       spawn an agent ${pc.dim("(claude · codex · opencode · bash)")}\n` +
+      `  ${cmd("sg run")} -- <cmd> [args]       spawn a raw command\n` +
+      `      ${pc.dim("--name <label>  --cwd <dir>  --follow")}\n` +
+      `  ${cmd("sg ls")}                        list sessions\n` +
+      `  ${cmd("sg logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
+      `  ${cmd("sg send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
+      `  ${cmd("sg kill")} <id>                 terminate a session\n` +
+      `  ${cmd("sg daemon")} <start|stop|status>\n`
   );
 }
 
