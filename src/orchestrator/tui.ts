@@ -67,18 +67,18 @@ export function buildSidebarLines(items: Item[], selIdx: number): { lines: strin
     const g = groupKey(s);
     if (g !== lastGroup) {
       if (lastGroup) lines.push("");
-      lines.push(`{gray-fg}${g}{/}`);
+      lines.push(`{#71717a-fg}{bold}${g}{/}`);
       lastGroup = g;
     }
     const selected = i === selIdx;
-    const bar = selected ? "{blue-fg}▎{/}" : " ";
+    const bar = selected ? "{#4f8cff-fg}▎{/}" : " ";
     const indent = "  ".repeat(depth);
     const nm = s.name ?? s.agent;
-    const nameStyle = selected ? `{blue-fg}{bold}${nm}{/}` : `{bold}${nm}{/}`;
-    const branch = s.git ? " {blue-fg}⎇{/}" : "";
+    const nameStyle = selected ? `{#4f8cff-fg}{bold}${nm}{/}` : `{bold}${nm}{/}`;
+    const branch = s.git ? " {#4f8cff-fg}⎇{/}" : "";
     if (selected) selLine = lines.length;
-    lines.push(`${bar} ${indent}${dot(s)} ${nameStyle}${branch}  {gray-fg}${age(s.createdAt)}{/}`);
-    lines.push(`${bar}   ${indent}{gray-fg}${stateWord(s)} · ${s.agent}{/}`);
+    lines.push(`${bar} ${indent}${dot(s)} ${nameStyle}${branch}  {#71717a-fg}${age(s.createdAt)}{/}`);
+    lines.push(`${bar}   ${indent}{#71717a-fg}${stateWord(s)} · ${s.agent}{/}`);
     i++;
   }
   return { lines, selLine };
@@ -90,30 +90,43 @@ export async function runTui(): Promise<void> {
 
   const screen = blessed.screen({ smartCSR: true, title: "maestro", fullUnicode: true });
 
+  // T3 Code language on the terminal: black base, hairline grey borders, one
+  // electric-blue accent on the focused pane and selected row.
+  const LINE = "#303036"; // hairline, ≈ white/8% on black
+  const ACCENT = "#4f8cff";
+  const paneStyle = {
+    bg: "black" as const,
+    border: { fg: LINE },
+    label: { fg: "#a1a1aa" },
+    focus: { border: { fg: ACCENT } },
+  };
+
   const sidebar = blessed.box({
     top: 0,
     left: 0,
-    width: "32%",
+    width: "34%",
     bottom: 3,
-    label: " agents ",
+    label: " AGENTS ",
     tags: true,
     scrollable: true,
+    padding: { left: 1, right: 1 },
     border: { type: "line" },
-    style: { border: { fg: "gray" } },
+    style: paneStyle,
   });
 
   const logBox = blessed.box({
     top: 0,
-    left: "32%",
+    left: "34%",
     right: 0,
     bottom: 3,
-    label: " output ",
+    label: " OUTPUT ",
     tags: false,
     scrollable: true,
     alwaysScroll: true,
-    scrollbar: { ch: " ", style: { bg: "blue" } },
+    padding: { left: 1, right: 1 },
+    scrollbar: { ch: " ", style: { bg: ACCENT } },
     border: { type: "line" },
-    style: { border: { fg: "gray" } },
+    style: paneStyle,
   });
 
   const input = blessed.textbox({
@@ -121,10 +134,11 @@ export async function runTui(): Promise<void> {
     left: 0,
     right: 0,
     height: 3,
-    label: " send ▸  (↑↓/jk select · Tab focus · Enter send · x kill · q quit · `maestro attach <id>` for full-screen) ",
+    label: " SEND  ·  ↑↓/jk select · Tab focus · Enter send · x kill · q quit ",
     inputOnFocus: true,
+    padding: { left: 1, right: 1 },
     border: { type: "line" },
-    style: { border: { fg: "gray" } },
+    style: paneStyle,
   });
 
   screen.append(sidebar);
