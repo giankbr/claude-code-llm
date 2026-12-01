@@ -5,155 +5,185 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>maestro</title>
 <style>
-  /* T3 Code tokens: pure-black base, translucent white surfaces, hairline
-     white borders, one electric-blue accent (oklch 0.571 0.21 264 → #346bf1). */
+  /* T3 Code language: pure-black base, translucent white surfaces, hairline
+     white/8% borders, one electric-blue accent (#346bf1 = oklch 0.571 0.21 264),
+     rounded cards, thread-chat layout. */
   :root{
     --bg:#000; --card:#0a0a0a; --card-h:#0e0e10;
-    --surface:rgba(255,255,255,.035); --surface-h:rgba(255,255,255,.06); --surface2:rgba(255,255,255,.05);
-    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.12);
+    --surface:rgba(255,255,255,.04); --surface-h:rgba(255,255,255,.07); --surface2:rgba(255,255,255,.055);
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.13);
     --text:#f1f3f7; --muted:#a1a1aa; --faint:#71717a;
     --accent:#346bf1; --accent-weak:rgba(52,107,241,.16);
-    --green:#3fb950; --red:#f85149; --amber:#d29922; --cyan:#2dd4bf; --violet:#a78bfa;
-    --radius:10px; --radius-sm:8px;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    --green:#36c08a; --red:#f05252; --amber:#e3a008; --violet:#a78bfa; --cyan:#2dd4bf;
+    --radius:14px; --radius-md:11px; --radius-sm:8px;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+    --fsans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
+    --fmono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{
     background:var(--bg); color:var(--text);
-    font:13px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
-    -webkit-font-smoothing:antialiased;
+    font:13.5px/1.55 var(--fsans); -webkit-font-smoothing:antialiased;
     display:grid; grid-template-rows:52px 1fr; height:100vh; overflow:hidden;
   }
   ::selection{background:var(--accent-weak)}
-  /* scrollbars */
   *::-webkit-scrollbar{width:8px;height:8px}
   *::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
   *::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22);background-clip:padding-box}
+  button,select,input{font:inherit;color:var(--text);outline:none}
+  .icn{width:16px;height:16px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-  /* ---- title bar ---- */
-  .titlebar{
-    display:flex; align-items:center; gap:14px; padding:0 14px;
-    background:var(--card); border-bottom:1px solid var(--line);
-  }
-  .lights{display:flex;gap:8px}
-  .lights i{width:11px;height:11px;border-radius:50%;display:block}
-  .lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
-  .brand{font-weight:650;letter-spacing:-.015em;font-size:14px;display:flex;align-items:center;gap:9px}
-  .brand .mark{width:17px;height:17px;border-radius:6px;background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 14px rgba(52,107,241,.4)}
-  .brand small{color:var(--faint);font-weight:500;letter-spacing:0}
+  /* ---- top bar ---- */
+  .topbar{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line)}
+  .brand{font-weight:650;letter-spacing:-.02em;font-size:14.5px;display:flex;align-items:center;gap:9px}
+  .brand .mark{width:19px;height:19px;border-radius:6px;background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 16px rgba(52,107,241,.45);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
   .spawnbar{margin-left:auto;display:flex;gap:8px;align-items:center}
-  select,.inp,button{font:inherit;color:var(--text);border-radius:var(--radius-sm);outline:none}
-  select,.inp{background:var(--surface);border:1px solid var(--line);padding:6px 10px;transition:.12s}
+  .sel,.inp{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 11px;transition:.12s}
   .inp::placeholder{color:var(--faint)}
-  select:hover,.inp:hover{border-color:var(--line2)}
-  select:focus,.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
-  button{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:6px 12px;font-weight:550;transition:.12s}
-  button:hover{border-color:var(--line2);background:var(--surface-h)}
-  button.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
-  button.primary:hover{filter:brightness(1.1)}
-  button.ghost{background:transparent;border-color:var(--line)}
-  button.danger:hover{border-color:rgba(248,81,73,.4);background:rgba(248,81,73,.08);color:var(--red)}
+  .sel:hover,.inp:hover{border-color:var(--line2)}
+  .sel:focus,.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
+  .btn{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:7px 13px;border-radius:var(--radius-sm);font-weight:550;transition:.12s;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{border-color:var(--line2);background:var(--surface-h)}
+  .btn.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
+  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.danger:hover{border-color:rgba(240,82,82,.45);background:rgba(240,82,82,.1);color:var(--red)}
 
   /* ---- body ---- */
-  .body{display:grid;grid-template-columns:256px 1fr 296px;min-height:0;min-width:0}
-  @media(max-width:1100px){.body{grid-template-columns:232px 1fr}.info{display:none}}
+  .body{display:grid;grid-template-columns:300px 1fr 300px;min-height:0;min-width:0}
+  @media(max-width:1180px){.body{grid-template-columns:272px 1fr}.ctx{display:none}}
 
+  /* ---- sidebar (threads) ---- */
   aside{border-right:1px solid var(--line);background:var(--card);min-height:0;display:flex;flex-direction:column}
-  .aside-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 8px;color:var(--faint);font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
-  .count{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1px 8px;color:var(--muted);font-size:11px}
-  .list{overflow:auto;padding:4px 8px 12px;flex:1}
-  .group{color:var(--faint);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;padding:14px 8px 6px;opacity:.75}
-  .sess{position:relative;padding:8px 10px 8px 12px;border-radius:var(--radius-sm);cursor:pointer;margin-bottom:1px;border:1px solid transparent;transition:background .1s}
-  .sess:hover{background:var(--surface)}
-  .sess.sel{background:var(--surface2)}
-  .sess.sel::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2.5px;border-radius:3px;background:var(--accent)}
-  .sess .top{display:flex;align-items:center;gap:8px}
-  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+  .side-h{display:flex;align-items:center;gap:8px;padding:14px 14px 8px;color:var(--muted);font-size:13px;font-weight:600}
+  .side-h .ct{margin-left:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1px 9px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  .threads{overflow:auto;padding:4px 8px 14px;flex:1}
+  .thread{position:relative;display:block;width:100%;text-align:left;padding:11px 12px;border-radius:var(--radius-md);cursor:pointer;margin-bottom:3px;border:1px solid transparent;background:transparent;transition:background .1s,border-color .1s}
+  .thread:hover{background:var(--surface)}
+  .thread.sel{background:var(--surface2);border-color:var(--line)}
+  .t-row1{display:flex;align-items:center;gap:8px}
+  .avatar{width:20px;height:20px;border-radius:6px;flex:0 0 auto;display:grid;place-items:center;font-size:9.5px;font-weight:800;letter-spacing:.02em;color:#fff}
+  .t-repo{color:var(--muted);font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t-right{margin-left:auto;display:flex;align-items:center;gap:7px;flex:0 0 auto}
+  .t-age{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+  .pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:650;padding:2px 8px;border-radius:20px;border:1px solid transparent;white-space:nowrap}
+  .pill svg{width:12px;height:12px}
+  .pill.approval{color:var(--amber);background:rgba(227,160,8,.12);border-color:rgba(227,160,8,.25)}
+  .pill.done{color:var(--green);background:rgba(54,192,138,.12);border-color:rgba(54,192,138,.25)}
+  .pill.fail{color:var(--red);background:rgba(240,82,82,.12);border-color:rgba(240,82,82,.25)}
+  .t-title{margin:7px 0 7px;font-size:13.5px;font-weight:600;letter-spacing:-.01em;line-height:1.35;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t-row3{display:flex;align-items:center;gap:8px}
+  .branch{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:11.5px;min-width:0}
+  .branch svg{width:13px;height:13px;flex:0 0 auto;color:var(--faint)}
+  .branch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--fmono);font-size:11px}
+  .t-agent{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--faint);font-size:11px}
+  .dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
   .dot.pulse{animation:pulse 1.6s infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-  .sess .name{font-weight:550;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .chip{font-size:10px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:0 5px;display:inline-flex;align-items:center;gap:3px}
-  .sess .age{margin-left:auto;color:var(--faint);font-size:10.5px;font-variant-numeric:tabular-nums}
-  .sess .sub{color:var(--faint);font-size:11px;margin-left:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .side-empty{color:var(--faint);text-align:center;padding:48px 16px;font-size:13px}
 
-  /* ---- main terminal window ---- */
-  main{min-width:0;min-height:0;padding:14px;display:flex}
-  .term{flex:1;display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
-  .term-h{display:flex;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);background:var(--card-h)}
-  .term-h .wd{display:flex;gap:6px}.term-h .wd i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
-  .term-h .tt{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .term-h .tt b{color:var(--text);font-weight:600}
-  .term-h .sp{margin-left:auto}
-  #screen{margin:0;padding:14px 16px;overflow:auto;background:var(--bg);
-    font:12.5px/1.5 ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
-    white-space:pre;min-height:0}
-  .composer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--card-h)}
-  .composer .inp{flex:1;background:var(--bg)}
-  .empty{color:var(--faint);padding:56px 20px;text-align:center;font-size:13px}
-  .empty .big{font-size:15px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  /* ---- center (thread) ---- */
+  main{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
+  .crumb{display:flex;align-items:center;gap:9px;padding:0 20px;height:56px;border-bottom:1px solid var(--line)}
+  .crumb .avatar{width:18px;height:18px}
+  .crumb .repo{color:var(--muted);font-weight:550}
+  .crumb .slash{color:var(--faint)}
+  .crumb .title{font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crumb .sp{margin-left:auto}
+  .crumb .state{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  .threadbody{overflow:auto;padding:22px 20px 8px;min-height:0}
+  .termwrap{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden;box-shadow:var(--shadow)}
+  .termbar{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--card-h);color:var(--faint);font-size:11.5px}
+  .termbar .wd{display:flex;gap:6px}.termbar .wd i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
+  .termbar .lbl{color:var(--muted);font-family:var(--fmono)}
+  #screen{margin:0;padding:15px 17px;overflow:auto;background:var(--bg);font:12.5px/1.55 var(--fmono);white-space:pre;max-height:calc(100vh - 56px - 52px - 150px)}
+  .worked{color:var(--faint);font-size:12.5px;margin:0 2px 14px;display:flex;align-items:center;gap:7px}
+  .worked svg{width:14px;height:14px;color:var(--faint)}
+  .empty{color:var(--faint);padding:72px 20px;text-align:center}
+  .empty .big{font-size:16px;color:var(--text);margin-bottom:8px;font-weight:600;letter-spacing:-.01em}
 
-  /* ---- info panel ---- */
-  .info{border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:16px}
-  .info h3{margin:0 0 2px;font-size:14px;letter-spacing:-.01em;font-weight:650;display:flex;align-items:center;gap:8px}
-  .info .meta{color:var(--faint);font-size:12px;margin-bottom:16px;font-variant-numeric:tabular-nums}
-  .badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;border-radius:20px;padding:3px 10px;border:1px solid var(--line);background:var(--surface)}
-  .kv{display:grid;grid-template-columns:70px 1fr;gap:7px 10px;font-size:12.5px;margin:14px 0}
-  .kv .k{color:var(--faint)}
-  .kv .v{color:var(--text);word-break:break-all;font-variant-numeric:tabular-nums}
-  .kv .v.mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}
-  .actions{display:flex;flex-direction:column;gap:8px;margin-top:16px}
-  .actions button{width:100%;justify-content:center;display:flex;align-items:center;gap:8px}
-  .sep{height:1px;background:var(--line);margin:16px -16px}
-  .hint{color:var(--faint);font-size:11.5px;margin-top:12px;line-height:1.6}
-  kbd{background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:11px ui-monospace,monospace;color:var(--muted)}
+  /* composer */
+  .composer{padding:12px 20px 18px}
+  .cbox{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:12px 14px;transition:.12s}
+  .cbox:focus-within{border-color:var(--line2);box-shadow:0 0 0 3px var(--accent-weak)}
+  .cbox textarea{width:100%;border:0;background:transparent;color:var(--text);resize:none;font:13.5px/1.5 var(--fsans);max-height:120px}
+  .cbox textarea::placeholder{color:var(--faint)}
+  .crow{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .ghosticn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--faint);cursor:pointer;border:1px solid transparent}
+  .ghosticn:hover{background:var(--surface);color:var(--muted)}
+  .modeltag{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:550;padding:4px 9px;border-radius:8px}
+  .modeltag .dot{width:7px;height:7px}
+  .send{margin-left:auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:#fff;border:0;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.14) inset;transition:.12s}
+  .send:hover{filter:brightness(1.12)}
+  .send:disabled{background:var(--surface);color:var(--faint);cursor:default;filter:none}
+
+  /* ---- right context ---- */
+  .ctx{border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+  .cctx{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card-h);overflow:hidden}
+  .crowx{display:flex;align-items:center;gap:10px;padding:11px 13px;color:var(--text);font-size:13px;font-weight:500;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;transition:background .1s}
+  .crowx+.crowx{border-top:1px solid var(--line)}
+  .crowx:hover{background:var(--surface)}
+  .crowx .icn{color:var(--muted)}
+  .crowx .tail{margin-left:auto;color:var(--faint);font-size:12px;font-family:var(--fmono);display:inline-flex;align-items:center;gap:8px}
+  .crowx.danger:hover{color:var(--red)} .crowx.danger:hover .icn{color:var(--red)}
+  .add{color:var(--green)} .del{color:var(--red)}
+  .meta{padding:2px 4px}
+  .meta .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:12.5px}
+  .meta .kv .k{color:var(--faint)}
+  .meta .kv .v{color:var(--text);font-family:var(--fmono);font-size:12px;text-align:right;word-break:break-all}
+  .hint{color:var(--faint);font-size:11.5px;line-height:1.6;padding:0 4px}
+  kbd{background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:11px var(--fmono);color:var(--muted)}
 </style>
 </head>
 <body>
-<div class="titlebar">
-  <div class="lights"><i></i><i></i><i></i></div>
-  <div class="brand"><span class="mark"></span>maestro <small>control plane</small></div>
+<div class="topbar">
+  <div class="brand"><span class="mark">M</span>maestro</div>
   <div class="spawnbar">
-    <select id="agent">
+    <select class="sel" id="agent">
       <option value="claude">claude</option>
       <option value="codex">codex</option>
       <option value="opencode">opencode</option>
       <option value="bash">bash</option>
     </select>
-    <input class="inp" id="sname" placeholder="name…" size="12" />
-    <button class="primary" id="spawn">＋ Spawn</button>
+    <input class="inp" id="sname" placeholder="name…" size="11" />
+    <button class="btn primary" id="spawn">
+      <svg class="icn" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread
+    </button>
   </div>
 </div>
 <div class="body">
   <aside>
-    <div class="aside-h"><span>Agents</span><span class="count" id="count">0</span></div>
-    <div class="list" id="sidebar"></div>
+    <div class="side-h"><span>Threads</span><span class="ct" id="count">0</span></div>
+    <div class="threads" id="threads"></div>
   </aside>
   <main>
-    <div class="term">
-      <div class="term-h">
-        <span class="wd"><i></i><i></i><i></i></span>
-        <span class="tt" id="ttitle">no session</span>
-        <span class="sp"></span>
-      </div>
-      <pre id="screen"><div class="empty"><div class="big">No agent selected</div>Spawn one above, or pick a session on the left.</div></pre>
-      <div class="composer">
-        <input class="inp" id="msg" placeholder="Send a line to the selected agent…  (Enter)" />
-        <button class="primary" id="send">Send</button>
+    <div class="crumb" id="crumb"><span class="repo" style="color:var(--faint)">no thread</span></div>
+    <div class="threadbody" id="threadbody">
+      <div class="empty"><div class="big">No thread selected</div>Start one up top, or pick a thread on the left.</div>
+    </div>
+    <div class="composer" id="composer" style="display:none">
+      <div class="cbox">
+        <textarea id="msg" rows="1" placeholder="Ask anything.  @ files · $ skills · / commands"></textarea>
+        <div class="crow">
+          <span class="ghosticn" title="attach"><svg class="icn" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49"/></svg></span>
+          <span class="modeltag" id="modeltag"><span class="dot" style="background:var(--accent)"></span>claude</span>
+          <button class="send" id="send" disabled title="send"><svg class="icn" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
       </div>
     </div>
   </main>
-  <div class="info" id="info"></div>
+  <div class="ctx" id="ctx"></div>
 </div>
 <script>
 const $=(s)=>document.querySelector(s);
 let sessions=[], current=null;
 
-const FG={30:"#5b6069",31:"#f85149",32:"#3fb950",33:"#d29922",34:"#5b8cff",35:"#a78bfa",36:"#2dd4bf",37:"#e6e8eb",
+/* ---- ANSI → HTML (keeps colour, drops control) ---- */
+const FG={30:"#5b6069",31:"#f05252",32:"#36c08a",33:"#e3a008",34:"#5b8cff",35:"#a78bfa",36:"#2dd4bf",37:"#e6e8eb",
   90:"#6b7280",91:"#fca5a5",92:"#86efac",93:"#fde047",94:"#93c5fd",95:"#d8b4fe",96:"#67e8f9",97:"#ffffff"};
 function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
 function xterm256(n){ if(n>=232){const v=8+(n-232)*10;return `rgb(${v},${v},${v})`}
-  if(n<16){const base=["#000","#f85149","#3fb950","#d29922","#4f8cff","#a78bfa","#2dd4bf","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#67e8f9","#fff"];return base[n]}
+  if(n<16){const base=["#000","#f05252","#36c08a","#e3a008","#5b8cff","#a78bfa","#2dd4bf","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#67e8f9","#fff"];return base[n]}
   n-=16;const r=Math.floor(n/36),g=Math.floor((n%36)/6),b=n%6;const f=x=>x?55+x*40:0;return `rgb(${f(r)},${f(g)},${f(b)})`}
 function ansiToHtml(raw){
   let s=raw.replace(/\x1b\[(\d*)C/g,(_,n)=>" ".repeat(Math.min(400,parseInt(n||"1",10)))).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
@@ -182,82 +212,144 @@ function ansiToHtml(raw){
   close();return out;
 }
 
-const DOT={working:"var(--cyan)",blocked:"var(--red)",done:"var(--green)",idle:"var(--faint)"};
-function dotColor(s){ if(s.status==="exited")return s.exitCode?"var(--red)":"var(--faint)"; return DOT[s.agentState]||"var(--cyan)"; }
+/* ---- helpers ---- */
+const DOT={working:"var(--accent)",blocked:"var(--amber)",done:"var(--green)",idle:"var(--faint)"};
+function dotColor(s){ if(s.status==="exited")return s.exitCode?"var(--red)":"var(--green)"; return DOT[s.agentState]||"var(--accent)"; }
 function stateWord(s){ if(s.status==="exited")return s.exitCode?("exited "+s.exitCode):"done"; return s.agentState||"running"; }
-function badgeColor(s){ const c=dotColor(s); return c; }
 function ageStr(ts){const x=Math.max(0,(Date.now()-ts)/1000);
   if(x<60)return Math.floor(x)+"s";if(x<3600)return Math.floor(x/60)+"m";if(x<86400)return Math.floor(x/3600)+"h";return Math.floor(x/86400)+"d"}
 function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";return p.split("/").filter(Boolean).pop()||"~"}
-function shortCwd(p){const h=(p||"");return h.replace(/^\/Users\/[^/]+/,"~")}
+function shortCwd(p){return(p||"").replace(/^\/Users\/[^/]+/,"~")}
+function branchShort(b){return(b||"").replace(/^maestro\//,"")}
+const AV=["#346bf1","#8b5cf6","#36c08a","#e3a008","#ec4899","#2dd4bf","#f05252","#6366f1"];
+function avatarFor(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return AV[h%AV.length]}
+function initials(name){const parts=name.replace(/[^a-zA-Z0-9]+/g," ").trim().split(" ").filter(Boolean);
+  if(parts.length>=2)return (parts[0][0]+parts[1][0]).toUpperCase();
+  return (name.replace(/[^a-zA-Z0-9]/g,"").slice(0,2)||"··").toUpperCase()}
+const ICN={fork:'<path d="M6 3v12M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM18 7v2a3 3 0 01-3 3H9"/><path d="M6 15a2 2 0 100 4 2 2 0 000-4z"/>',
+  shield:'<path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+  check:'<path d="M20 6L9 17l-5-5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+function svg(p,cls){return `<svg class="${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`}
 
-function renderSidebar(){
-  const el=$("#sidebar");$("#count").textContent=sessions.length;
-  if(!sessions.length){el.innerHTML='<div class="empty" style="padding:40px 10px">No agents yet</div>';return}
-  const groups={},order=[];
-  for(const s of sessions){const g=repoName(s);if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(s)}
+/* pill shown on a thread row: Approval (blocked), Done, Failed, else time */
+function threadPill(s){
+  if(s.status==="exited")return s.exitCode
+    ?`<span class="pill fail">${svg(ICN.shield)}Failed</span>`
+    :`<span class="pill done">${svg(ICN.check)}Done</span>`;
+  if(s.agentState==="blocked")return `<span class="pill approval">${svg(ICN.shield)}Approval</span>`;
+  if(s.agentState==="done")return `<span class="pill done">${svg(ICN.check)}Done</span>`;
+  return `<span class="t-age">${ageStr(s.createdAt)}</span>`;
+}
+
+function renderThreads(){
+  const el=$("#threads");$("#count").textContent=sessions.length;
+  if(!sessions.length){el.innerHTML='<div class="side-empty">No threads yet.<br>Start one up top.</div>';return}
   let html="";
-  for(const g of order){
-    html+=`<div class="group">${esc(g)}</div>`;
-    for(const s of groups[g]){
-      const pulse=(s.agentState==="working")?" pulse":"";
-      html+=`<div class="sess${s.id===current?" sel":""}" data-id="${s.id}">
-        <div class="top"><span class="dot${pulse}" style="background:${dotColor(s)}"></span>
-        <span class="name">${esc(s.name||s.agent)}</span>
-        ${s.git?`<span class="chip">⎇ ${esc((s.git.branch||"").replace(/^maestro\//,""))}</span>`:""}
-        <span class="age">${ageStr(s.createdAt)}</span></div>
-        <div class="sub">${esc(stateWord(s))} · ${esc(s.agent)}</div></div>`;
-    }
+  for(const s of sessions){
+    const repo=repoName(s), nm=s.name||s.agent;
+    const working=s.agentState==="working";
+    html+=`<button class="thread${s.id===current?" sel":""}" data-id="${esc(s.id)}">
+      <div class="t-row1">
+        <span class="avatar" style="background:${avatarFor(repo)}">${esc(initials(repo))}</span>
+        <span class="t-repo">${esc(repo)}</span>
+        <span class="t-right">${threadPill(s)}</span>
+      </div>
+      <div class="t-title">${esc(nm)}</div>
+      <div class="t-row3">
+        ${s.git?`<span class="branch">${svg(ICN.fork)}<span>${esc(branchShort(s.git.branch))}</span></span>`:`<span class="branch" style="color:var(--faint)">${esc(shortCwd(s.cwd))}</span>`}
+        <span class="t-agent"><span class="dot${working?" pulse":""}" style="background:${dotColor(s)}"></span>${esc(s.agent)}</span>
+      </div></button>`;
   }
   el.innerHTML=html;
-  el.querySelectorAll(".sess").forEach(d=>d.onclick=()=>{current=d.dataset.id;renderSidebar();refreshScreen();renderInfo()});
+  el.querySelectorAll(".thread").forEach(d=>d.onclick=()=>select(d.dataset.id));
 }
 
-function renderInfo(){
-  const el=$("#info");const s=sessions.find(x=>x.id===current);
-  if(!s){el.innerHTML='<div class="empty" style="padding:40px 0">—</div>';return}
-  el.innerHTML=`
-    <h3><span class="dot" style="background:${dotColor(s)}"></span>${esc(s.name||s.agent)}</h3>
-    <div class="meta">${esc(s.id)} · ${esc(s.agent)}</div>
-    <span class="badge" style="color:${badgeColor(s)}"><span class="dot" style="background:${dotColor(s)};width:7px;height:7px;box-shadow:none"></span>${esc(stateWord(s))}</span>
-    <div class="kv">
-      <div class="k">pid</div><div class="v">${s.pid??"—"}</div>
-      <div class="k">started</div><div class="v">${ageStr(s.createdAt)} ago</div>
-      <div class="k">cwd</div><div class="v mono">${esc(shortCwd(s.cwd))}</div>
-      ${s.git?`<div class="k">branch</div><div class="v mono">${esc(s.git.branch)}</div><div class="k">base</div><div class="v mono">${esc(s.git.base)}</div>`:""}
-    </div>
-    <div class="sep"></div>
-    <div class="actions">
-      <button class="ghost" id="i-attach">⤢ Attach (terminal)</button>
-      <button class="danger" id="i-kill">⏻ Kill session</button>
-    </div>
-    <div class="hint">Full-screen interaction: run <kbd>maestro attach ${esc(s.id)}</kbd> in a terminal (<kbd>Ctrl-]</kbd> to detach).</div>`;
-  $("#i-kill").onclick=async()=>{await fetch("/api/kill",{method:"POST",body:JSON.stringify({id:s.id})});current=null;refreshList();renderInfo();$("#screen").innerHTML="";};
-  $("#i-attach").onclick=()=>navigator.clipboard?.writeText(`maestro attach ${s.id}`).then(()=>flash("#i-attach","copied ✓"));
+function renderCrumb(){
+  const s=sessions.find(x=>x.id===current);
+  const c=$("#crumb");
+  if(!s){c.innerHTML='<span class="repo" style="color:var(--faint)">no thread</span>';return}
+  const repo=repoName(s);
+  c.innerHTML=`<span class="avatar" style="background:${avatarFor(repo)}">${esc(initials(repo))}</span>
+    <span class="repo">${esc(repo)}</span><span class="slash">/</span>
+    <span class="title">${esc(s.name||s.agent)}</span>
+    <span class="sp"></span>
+    <span class="state"><span class="dot${s.agentState==="working"?" pulse":""}" style="background:${dotColor(s)}"></span>${esc(stateWord(s))}</span>`;
 }
-function flash(sel,t){const b=$(sel);if(!b)return;const o=b.textContent;b.textContent=t;setTimeout(()=>b.textContent=o,1200)}
+
+function renderCtx(){
+  const el=$("#ctx");const s=sessions.find(x=>x.id===current);
+  if(!s){el.innerHTML="";return}
+  el.innerHTML=`
+    <div class="cctx">
+      <button class="crowx" id="x-attach"><svg class="icn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M7 9l3 3-3 3"/></svg>Open in terminal<span class="tail">attach</span></button>
+      <button class="crowx danger" id="x-kill"><svg class="icn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64A9 9 0 1 1 5.64 6.64M12 2v10"/></svg>Kill session</button>
+    </div>
+    ${s.git?`<div class="cctx">
+      <div class="crowx" style="cursor:default">${svg(ICN.fork,"icn")}<span style="font-family:var(--fmono);font-size:12px">${esc(branchShort(s.git.branch))}</span><span class="tail">← ${esc(s.git.base)}</span></div>
+      <div class="crowx" style="cursor:default">Changes<span class="tail"><span class="add">+${s.git.added??0}</span> <span class="del">-${s.git.removed??0}</span> vs ${esc(s.git.base)}</span></div>
+    </div>`:""}
+    <div class="cctx"><div class="meta">
+      <div class="kv"><span class="k">id</span><span class="v">${esc(s.id)}</span></div>
+      <div class="kv"><span class="k">pid</span><span class="v">${s.pid??"—"}</span></div>
+      <div class="kv"><span class="k">started</span><span class="v">${ageStr(s.createdAt)} ago</span></div>
+      <div class="kv"><span class="k">cwd</span><span class="v">${esc(shortCwd(s.cwd))}</span></div>
+    </div></div>
+    <div class="hint">Full-screen interaction: <kbd>maestro attach ${esc(s.id)}</kbd> in a terminal (<kbd>Ctrl-]</kbd> to detach).</div>`;
+  $("#x-kill").onclick=async()=>{await fetch("/api/kill",{method:"POST",body:JSON.stringify({id:s.id})});current=null;await refreshList();paintThread()};
+  $("#x-attach").onclick=()=>navigator.clipboard?.writeText(`maestro attach ${s.id}`).then(()=>{const t=$("#x-attach").querySelector(".tail");if(t){const o=t.textContent;t.textContent="copied ✓";setTimeout(()=>t.textContent=o,1200)}});
+}
+
+/* paint full center column (crumb + body shell + composer visibility) */
+function paintThread(){
+  renderCrumb();renderCtx();
+  const s=sessions.find(x=>x.id===current);
+  $("#composer").style.display=s?"block":"none";
+  const mt=$("#modeltag");if(s&&mt)mt.innerHTML=`<span class="dot" style="background:${dotColor(s)}"></span>${esc(s.agent)}`;
+  if(!s){$("#threadbody").innerHTML='<div class="empty"><div class="big">No thread selected</div>Start one up top, or pick a thread on the left.</div>';return}
+  if(!$("#screen")){
+    $("#threadbody").innerHTML=`
+      <div class="worked">${svg(ICN.clock)}<span id="worked-t">live session</span></div>
+      <div class="termwrap">
+        <div class="termbar"><span class="wd"><i></i><i></i><i></i></span><span class="lbl" id="termlbl"></span></div>
+        <pre id="screen"></pre>
+      </div>`;
+  }
+  const lbl=$("#termlbl");if(lbl)lbl.textContent=`${s.id} · ${s.git?branchShort(s.git.branch)+" · ":""}${shortCwd(s.cwd)}`;
+}
+
+function select(id){current=id;renderThreads();paintThread();refreshScreen()}
 
 async function refreshList(){
-  try{sessions=await(await fetch("/api/list")).json();if(!current&&sessions[0])current=sessions[0].id;renderSidebar();renderInfo()}catch{}
+  try{sessions=await(await fetch("/api/list")).json();
+    if(!current&&sessions[0])current=sessions[0].id;
+    renderThreads();renderCrumb();renderCtx();
+    const s=sessions.find(x=>x.id===current);$("#composer").style.display=s?"block":"none";
+    if(s&&!$("#screen"))paintThread();
+  }catch{}
 }
 async function refreshScreen(){
-  const s=sessions.find(x=>x.id===current);
-  $("#ttitle").innerHTML=s?`<b>${esc(current)}</b> ${s.git?"· ⎇ "+esc(s.git.branch)+" ":"· "}${esc(shortCwd(s.cwd))}`:"no session";
-  if(!current)return;
+  if(!current){return}
+  const pre=$("#screen");if(!pre)return;
   try{const{screen}=await(await fetch("/api/screen?id="+encodeURIComponent(current))).json();
-    const pre=$("#screen");const atB=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-40;
-    pre.innerHTML=ansiToHtml(screen||"")||'<div class="empty">(no output yet)</div>';
+    const atB=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-40;
+    pre.innerHTML=ansiToHtml(screen||"")||'<span style="color:var(--faint)">(no output yet)</span>';
     if(atB)pre.scrollTop=pre.scrollHeight}catch{}
 }
 
 $("#spawn").onclick=async()=>{
   const body={agent:$("#agent").value,name:$("#sname").value||undefined};
   const m=await(await fetch("/api/spawn",{method:"POST",body:JSON.stringify(body)})).json();
-  if(m&&m.id){current=m.id;$("#sname").value="";await refreshList();refreshScreen()}
+  if(m&&m.id){current=m.id;$("#sname").value="";await refreshList();paintThread();refreshScreen()}
 };
-$("#send").onclick=send;$("#msg").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
-async function send(){const v=$("#msg").value;if(!current||!v)return;
-  await fetch("/api/send",{method:"POST",body:JSON.stringify({id:current,data:v,enter:true})});$("#msg").value="";setTimeout(refreshScreen,120)}
+const ta=$("#msg");
+function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(120,ta.scrollHeight)+"px";$("#send").disabled=!ta.value.trim()||!current}
+ta.addEventListener("input",autoGrow);
+ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+$("#send").onclick=send;
+async function send(){const v=ta.value.trim();if(!current||!v)return;
+  await fetch("/api/send",{method:"POST",body:JSON.stringify({id:current,data:v,enter:true})});
+  ta.value="";autoGrow();setTimeout(refreshScreen,120)}
 
 refreshList();refreshScreen();
 setInterval(refreshList,1500);setInterval(refreshScreen,500);
