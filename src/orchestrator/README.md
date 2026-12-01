@@ -29,6 +29,7 @@ maestro ls                         # list sessions (id, status, agent, exit code
 maestro logs <id> [--follow] [--tail N]
 maestro send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
 maestro report <text>              # (inside a session) deliver a report to the parent
+maestro state <working|idle|done|blocked>  # (inside a session) report status
 maestro kill <id>                  # SIGTERM, escalates to SIGKILL after 2s
 maestro daemon <start|stop|status> # the daemon auto-starts on first `run`
 ```
@@ -50,6 +51,20 @@ maestro report "done: diff looks good" # child → parent's input: <maestro from
   framed as `<maestro from="t4 reviewer">…</maestro>` (hc-style).
 - `maestro ls` renders the parent→child forest (T3 "lineage").
 
+## Status protocol (OSC 7501)
+
+Agents report their own state (Herdr-style) by emitting an OSC escape to their
+terminal; the daemon parses it out of the PTY stream and `maestro ls` shows it
+(`◆ working`, `⚑ blocked`, `○ idle`, `✓ done`):
+
+```bash
+maestro state working              # from inside a session
+printf '\e]7501;state=blocked\e\\' # or emit the escape directly (any language)
+```
+
+Unknown aliases map through (`busy`→working, `waiting`→blocked). The sequence is
+stripped from logs, and split-across-chunk escapes are reassembled.
+
 ## Layout
 
 | File | Role |
@@ -66,7 +81,7 @@ maestro report "done: diff looks good" # child → parent's input: <maestro from
 
 - [x] **Phase 1** — core daemon + PTY spawn, `maestro` CLI (run/ls/logs/send/kill)
 - [x] **Phase 2** — agent-to-agent: parent/child lineage, `maestro report`, exit notices, tree `ls`
-- [ ] **Phase 3** — status protocol (OSC 7501: working/done/blocked) (Herdr-style)
+- [x] **Phase 3** — status protocol (OSC 7501: working/idle/done/blocked), shown in `ls`
 - [ ] **Phase 4** — git-per-task: worktree+branch per session, commit/push/PR (T3-style)
 - [ ] **Phase 5** — TUI multi-pane viewer
 - [ ] later — SSH multi-machine, GUI

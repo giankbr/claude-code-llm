@@ -2,6 +2,9 @@
 
 export type SessionStatus = "starting" | "running" | "exited";
 
+/** Self-reported agent state via the OSC 7501 status protocol (Herdr-style). */
+export type AgentState = "working" | "idle" | "done" | "blocked";
+
 export type SpawnOptions = {
   /** Preset name (claude, codex, opencode, bash, maestro) OR omitted when `command` is given. */
   agent?: string;
@@ -26,6 +29,7 @@ export type SessionMeta = {
   cwd: string;
   name?: string;
   status: SessionStatus;
+  agentState?: AgentState;
   exitCode?: number;
   pid?: number;
   createdAt: number;

@@ -1,6 +1,6 @@
 import os from "node:os";
 import pc from "picocolors";
-import type { SessionMeta, SessionStatus } from "./protocol.ts";
+import type { AgentState, SessionMeta, SessionStatus } from "./protocol.ts";
 
 /**
  * Output styling for `maestro`, inspired by Herdr (framed terminal panes, bold
@@ -25,6 +25,49 @@ export function statusLabel(status: SessionStatus, exitCode?: number): string {
     return exitCode ? pc.red(`exited ${exitCode}`) : pc.dim("done");
   }
   return pc.dim(status);
+}
+
+/** Leading spark: self-reported agent state wins over raw process status. */
+export function rowGlyph(s: SessionMeta): string {
+  if (s.status === "exited") return s.exitCode ? pc.red("✗") : pc.green("✓");
+  if (s.status === "starting") return pc.yellow("◐");
+  switch (s.agentState) {
+    case "blocked":
+      return pc.red("⚑");
+    case "working":
+      return pc.cyan("◆");
+    case "done":
+      return pc.green("✓");
+    case "idle":
+      return pc.dim("○");
+    default:
+      return pc.cyan("●");
+  }
+}
+
+const STATE_WORD: Record<AgentState, string> = {
+  working: "working",
+  blocked: "blocked",
+  done: "done",
+  idle: "idle",
+};
+
+/** Colored, fixed-width state tag ("blocked", "working", …) or blank padding. */
+export function stateTag(s: SessionMeta, width: number): { text: string; raw: string } {
+  if (s.status === "exited" || !s.agentState) {
+    return { text: " ".repeat(width), raw: " ".repeat(width) };
+  }
+  const word = STATE_WORD[s.agentState];
+  const color =
+    s.agentState === "blocked"
+      ? pc.red
+      : s.agentState === "working"
+        ? pc.cyan
+        : s.agentState === "done"
+          ? pc.green
+          : pc.dim;
+  const raw = word.padEnd(width);
+  return { text: color(raw), raw };
 }
 
 /** Compact age like "3s", "7m", "2h", "4d". */
@@ -72,19 +115,21 @@ export function panelLine(content: string, rawLen: number, width: number): strin
 export function sessionRow(s: SessionMeta, depth = 0): { line: string; rawLen: number } {
   const treeRaw = depth > 0 ? "  ".repeat(depth - 1) + "└ " : "";
   const tree = depth > 0 ? pc.dim("  ".repeat(depth - 1) + "└ ") : "";
-  const glyph = statusGlyph(s.status, s.exitCode);
+  const glyph = rowGlyph(s);
   const id = cell(s.id, 4, accent);
   const agent = cell(s.agent, 9, (t) => pc.bold(t));
   const name = s.name ? pc.italic(pc.dim(`"${s.name}"`)) : pc.dim("—");
   const nameRaw = s.name ? `"${s.name}"` : "—";
   const namePad = " ".repeat(Math.max(0, 16 - nameRaw.length));
+  const state = stateTag(s, 8);
   const a = cell(age(s.createdAt), 4, pc.dim);
   const where = pc.dim(shortPath(s.cwd));
 
-  const line = `${tree}${glyph}  ${id} ${agent} ${name}${namePad} ${a} ${where}`;
+  const line = `${tree}${glyph}  ${id} ${agent} ${name}${namePad} ${state.text} ${a} ${where}`;
   const rawLen =
     treeRaw.length +
-    1 + 2 + 4 + 1 + 9 + 1 + nameRaw.length + namePad.length + 1 + 4 + 1 + shortPath(s.cwd).length;
+    1 + 2 + 4 + 1 + 9 + 1 + nameRaw.length + namePad.length + 1 + state.raw.length + 1 + 4 + 1 +
+    shortPath(s.cwd).length;
   return { line, rawLen };
 }
 

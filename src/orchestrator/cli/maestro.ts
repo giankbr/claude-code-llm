@@ -157,6 +157,14 @@ async function cmdReport(args: string[]): Promise<void> {
   });
 }
 
+async function cmdState(args: string[]): Promise<void> {
+  const st = (args[0] || "").toLowerCase();
+  const valid = ["working", "idle", "done", "blocked"];
+  if (!valid.includes(st)) die(`Usage: maestro state <${valid.join("|")}>`);
+  // Emit the OSC 7501 status sequence; the daemon reads it from this session's PTY.
+  process.stdout.write(`\x1b]7501;state=${st}\x1b\\`);
+}
+
 async function cmdDaemon(args: string[]): Promise<void> {
   const sub = args[0];
   if (sub === "start") {
@@ -190,6 +198,7 @@ function help(): void {
       `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
       `  ${cmd("maestro report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
+      `  ${cmd("maestro state")} <working|idle|done|blocked>  ${pc.dim("(from inside) report status")}\n` +
       `  ${cmd("maestro kill")} <id>                 terminate a session\n` +
       `  ${cmd("maestro daemon")} <start|stop|status>\n` +
       `\n  ${pc.dim("agent-to-agent: inside a session, spawn helpers with")} ${accent(
@@ -212,6 +221,8 @@ async function main(): Promise<void> {
       return cmdSend(rest);
     case "report":
       return cmdReport(rest);
+    case "state":
+      return cmdState(rest);
     case "kill":
       return cmdKill(rest);
     case "daemon":
