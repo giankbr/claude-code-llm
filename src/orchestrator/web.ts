@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import type { SessionMeta, SpawnOptions } from "./protocol.ts";
 
-const PAGE = new URL("./web/index.html", import.meta.url).pathname;
+// Named app.html (not index.html) because the repo .gitignore ignores index.html.
+const PAGE = new URL("./web/app.html", import.meta.url).pathname;
 
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
