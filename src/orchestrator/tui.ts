@@ -1,25 +1,23 @@
+import path from "node:path";
 import blessed from "blessed";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import { age, sanitizeForDisplay, shortPath } from "./render.ts";
-import type { AgentState, SessionMeta } from "./protocol.ts";
+import type { SessionMeta } from "./protocol.ts";
 
 const MAX_LOG = 200 * 1024;
 
-const STATE_TAG: Record<AgentState, string> = {
-  working: "{cyan-fg}working{/}",
-  blocked: "{red-fg}blocked{/}",
-  done: "{green-fg}done{/}",
-  idle: "{gray-fg}idle{/}",
-};
+type Item = { s: SessionMeta; depth: number };
 
-function glyphTag(s: SessionMeta): string {
-  if (s.status === "exited") return s.exitCode ? "{red-fg}✗{/}" : "{green-fg}✓{/}";
-  if (s.status === "starting") return "{yellow-fg}◐{/}";
+/** Herdr-style status dot: filled for active states, hollow for idle. */
+function dot(s: SessionMeta): string {
+  if (s.status === "exited") return s.exitCode ? "{red-fg}✗{/}" : "{gray-fg}·{/}";
   switch (s.agentState) {
     case "blocked":
-      return "{red-fg}⚑{/}";
+      return "{red-fg}●{/}";
     case "working":
-      return "{cyan-fg}◆{/}";
+      return "{cyan-fg}●{/}";
+    case "done":
+      return "{green-fg}●{/}";
     case "idle":
       return "{gray-fg}○{/}";
     default:
@@ -27,30 +25,24 @@ function glyphTag(s: SessionMeta): string {
   }
 }
 
-/** One sidebar row (blessed tag markup). */
-function sidebarRow(s: SessionMeta, depth: number): string {
-  const indent = depth > 0 ? "  ".repeat(depth - 1) + "└ " : "";
-  const name = s.name ? `{gray-fg}"${s.name}"{/}` : "";
-  const state = s.status !== "exited" && s.agentState ? " " + STATE_TAG[s.agentState] : "";
-  const branch = s.git ? ` {blue-fg}⎇{/}` : "";
-  return `${indent}${glyphTag(s)} {blue-fg}${s.id}{/} {bold}${s.agent}{/} ${name}${state}${branch} {gray-fg}${age(
-    s.createdAt
-  )}{/}`;
+function stateWord(s: SessionMeta): string {
+  if (s.status === "exited") return s.exitCode ? `exited ${s.exitCode}` : "done";
+  return s.agentState ?? "running";
 }
 
-/** Order sessions parent→child, returning rows and a parallel id list. */
-function ordered(sessions: SessionMeta[]): Array<{ s: SessionMeta; depth: number }> {
-  const byId = new Map(sessions.map((s) => [s.id, s]));
+/** Parent→child forest order (lineage). */
+function forest(list: SessionMeta[]): Item[] {
+  const byId = new Map(list.map((s) => [s.id, s]));
   const kids = new Map<string, SessionMeta[]>();
   const roots: SessionMeta[] = [];
-  for (const s of sessions) {
+  for (const s of list) {
     if (s.parentId && byId.has(s.parentId)) {
       const arr = kids.get(s.parentId) ?? [];
       arr.push(s);
       kids.set(s.parentId, arr);
     } else roots.push(s);
   }
-  const out: Array<{ s: SessionMeta; depth: number }> = [];
+  const out: Item[] = [];
   const walk = (s: SessionMeta, d: number) => {
     out.push({ s, depth: d });
     for (const c of kids.get(s.id) ?? []) walk(c, d + 1);
@@ -59,31 +51,62 @@ function ordered(sessions: SessionMeta[]): Array<{ s: SessionMeta; depth: number
   return out;
 }
 
+function groupKey(s: SessionMeta): string {
+  return path.basename(s.git?.repo ?? s.cwd);
+}
+
+/**
+ * Build the Herdr-style sidebar: sessions grouped by repo, each a two-line entry
+ * (dot + name, then "state · agent"), with the selected row marked. Pure so it
+ * can be tested without a TTY. Returns blessed-tag lines + the selected line idx.
+ */
+export function buildSidebarLines(items: Item[], selIdx: number): { lines: string[]; selLine: number } {
+  const lines: string[] = [];
+  let selLine = 0;
+  let i = 0;
+  let lastGroup = "";
+  for (const { s, depth } of items) {
+    const g = groupKey(s);
+    if (g !== lastGroup) {
+      if (lastGroup) lines.push("");
+      lines.push(`{gray-fg}${g}{/}`);
+      lastGroup = g;
+    }
+    const selected = i === selIdx;
+    const bar = selected ? "{blue-fg}▎{/}" : " ";
+    const indent = "  ".repeat(depth);
+    const nm = s.name ?? s.agent;
+    const nameStyle = selected ? `{blue-fg}{bold}${nm}{/}` : `{bold}${nm}{/}`;
+    const branch = s.git ? " {blue-fg}⎇{/}" : "";
+    if (selected) selLine = lines.length;
+    lines.push(`${bar} ${indent}${dot(s)} ${nameStyle}${branch}  {gray-fg}${age(s.createdAt)}{/}`);
+    lines.push(`${bar}   ${indent}{gray-fg}${stateWord(s)} · ${s.agent}{/}`);
+    i++;
+  }
+  return { lines, selLine };
+}
+
 export async function runTui(): Promise<void> {
   await ensureDaemon();
   const control = await OrchestratorClient.connect();
 
   const screen = blessed.screen({ smartCSR: true, title: "maestro", fullUnicode: true });
 
-  const sidebar = blessed.list({
+  const sidebar = blessed.box({
     top: 0,
     left: 0,
-    width: "34%",
+    width: "32%",
     bottom: 3,
-    label: " maestro ",
+    label: " agents ",
     tags: true,
-    keys: true,
-    vi: true,
+    scrollable: true,
     border: { type: "line" },
-    style: {
-      border: { fg: "gray" },
-      selected: { bg: "blue", fg: "white" },
-    },
+    style: { border: { fg: "gray" } },
   });
 
   const logBox = blessed.box({
     top: 0,
-    left: "34%",
+    left: "32%",
     right: 0,
     bottom: 3,
     label: " output ",
@@ -100,7 +123,7 @@ export async function runTui(): Promise<void> {
     left: 0,
     right: 0,
     height: 3,
-    label: " send ▸ (Tab list · Enter send · k kill · q quit) ",
+    label: " send ▸  (↑↓/jk select · Tab focus · Enter send · x kill · q quit) ",
     inputOnFocus: true,
     border: { type: "line" },
     style: { border: { fg: "gray" } },
@@ -110,17 +133,28 @@ export async function runTui(): Promise<void> {
   screen.append(logBox);
   screen.append(input);
 
-  let sessions: Array<{ s: SessionMeta; depth: number }> = [];
+  let items: Item[] = [];
+  let selIdx = 0;
   let currentId: string | null = null;
   let followClient: OrchestratorClient | null = null;
   let logBuf = "";
 
   const setLog = (text: string) => {
-    // logBuf holds raw PTY bytes; render a sanitized view (keeps colour, drops
-    // cursor/mode/OSC escapes a non-emulating pane can't act on).
     logBuf = text.length > MAX_LOG ? text.slice(text.length - MAX_LOG) : text;
     logBox.setContent(sanitizeForDisplay(logBuf));
     logBox.setScrollPerc(100);
+    screen.render();
+  };
+
+  const renderSidebar = () => {
+    if (items.length === 0) {
+      sidebar.setContent("{gray-fg}no sessions{/}\n{gray-fg}maestro run claude{/}");
+      screen.render();
+      return;
+    }
+    const { lines, selLine } = buildSidebarLines(items, selIdx);
+    sidebar.setContent(lines.join("\n"));
+    sidebar.scrollTo(Math.max(0, selLine - 2));
     screen.render();
   };
 
@@ -130,7 +164,9 @@ export async function runTui(): Promise<void> {
     if (followClient) followClient.close();
     logBuf = "";
     logBox.setContent("");
-    logBox.setLabel(` output · ${id} `);
+    const m = items.find((it) => it.s.id === id)?.s;
+    const sub = m ? ` · ${m.git ? m.git.branch + " · " : ""}${shortPath(m.cwd)}` : "";
+    logBox.setLabel(` output · ${id}${sub} `);
     screen.render();
     try {
       followClient = await OrchestratorClient.connect();
@@ -145,43 +181,28 @@ export async function runTui(): Promise<void> {
     }
   };
 
+  const selectedId = (): string | null => items[selIdx]?.s.id ?? null;
+
+  const move = (delta: number) => {
+    if (items.length === 0) return;
+    selIdx = Math.min(items.length - 1, Math.max(0, selIdx + delta));
+    renderSidebar();
+    const id = selectedId();
+    if (id) void switchFollow(id);
+  };
+
   const refresh = async () => {
     try {
       const list = await control.request<SessionMeta[]>({ type: "list" });
-      sessions = ordered(list);
-      const items = sessions.map(({ s, depth }) => sidebarRow(s, depth));
-      sidebar.setItems(items.length ? items : ["{gray-fg}no sessions{/}"]);
-      // Keep a valid selection and follow it.
-      const idx = Math.min((sidebar as unknown as { selected: number }).selected ?? 0, Math.max(0, sessions.length - 1));
-      (sidebar as unknown as { select: (i: number) => void }).select(idx);
-      const sel = sessions[idx]?.s;
-      if (sel && sel.id !== currentId) void switchFollow(sel.id);
-      screen.render();
+      items = forest(list);
+      if (selIdx >= items.length) selIdx = Math.max(0, items.length - 1);
+      renderSidebar();
+      const id = selectedId();
+      if (id && id !== currentId) void switchFollow(id);
     } catch {
       // daemon may have gone away
     }
   };
-
-  const selectedId = (): string | null => {
-    const idx = (sidebar as unknown as { selected: number }).selected ?? 0;
-    return sessions[idx]?.s.id ?? null;
-  };
-
-  // Follow the highlighted row as the user moves through the list.
-  sidebar.on("keypress", () => {
-    setImmediate(() => {
-      const id = selectedId();
-      if (id) void switchFollow(id);
-    });
-  });
-
-  input.on("submit", (value: string) => {
-    const id = currentId;
-    if (id && value) control.request({ type: "send", sessionId: id, data: value, enter: true });
-    input.clearValue();
-    input.focus();
-    screen.render();
-  });
 
   const quit = () => {
     if (followClient) followClient.close();
@@ -191,16 +212,33 @@ export async function runTui(): Promise<void> {
   };
 
   screen.key(["q", "C-c"], quit);
+  screen.key(["up", "k"], () => {
+    if (screen.focused !== input) move(-1);
+  });
+  screen.key(["down", "j"], () => {
+    if (screen.focused !== input) move(1);
+  });
   screen.key(["tab"], () => {
     if (screen.focused === input) sidebar.focus();
     else input.focus();
     screen.render();
   });
-  sidebar.key(["k"], () => {
+  screen.key(["x"], () => {
+    if (screen.focused === input) return;
     const id = selectedId();
     if (id) control.request({ type: "kill", sessionId: id }).then(refresh);
   });
-  sidebar.key(["enter", "i"], () => input.focus());
+  screen.key(["i", "enter"], () => {
+    if (screen.focused !== input) input.focus();
+  });
+
+  input.on("submit", (value: string) => {
+    const id = currentId;
+    if (id && value) control.request({ type: "send", sessionId: id, data: value, enter: true });
+    input.clearValue();
+    input.focus();
+    screen.render();
+  });
 
   sidebar.focus();
   await refresh();
