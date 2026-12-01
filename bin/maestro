@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# maestro — control plane for coding agents. Runs under Node (node-pty needs it).
+exec node "$(dirname "$0")/../src/orchestrator/cli/maestro.ts" "$@"

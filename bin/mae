@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# mae — short alias for maestro.
+exec node "$(dirname "$0")/../src/orchestrator/cli/maestro.ts" "$@"

@@ -1,0 +1,134 @@
+import net from "node:net";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import {
+  drainLines,
+  encodeLine,
+  type Event,
+  type Incoming,
+  type Request,
+  type RequestBody,
+  type Response,
+} from "./protocol.ts";
+import { daemonEntry, SOCKET_PATH } from "./paths.ts";
+
+let reqCounter = 0;
+function nextReqId(): string {
+  reqCounter += 1;
+  return `r${Date.now()}-${reqCounter}`;
+}
+
+/** Thin NDJSON client over the daemon's unix socket. */
+export class OrchestratorClient {
+  private readonly sock: net.Socket;
+
+  private constructor(sock: net.Socket) {
+    this.sock = sock;
+  }
+
+  static connect(): Promise<OrchestratorClient> {
+    return new Promise((resolve, reject) => {
+      const sock = net.connect(SOCKET_PATH);
+      sock.setEncoding("utf8");
+      sock.once("connect", () => resolve(new OrchestratorClient(sock)));
+      sock.once("error", reject);
+    });
+  }
+
+  /** Send a request and resolve with its single response. */
+  request<T = unknown>(req: RequestBody): Promise<T> {
+    const id = nextReqId();
+    const full = { ...req, id } as Request;
+    return new Promise<T>((resolve, reject) => {
+      let buf = "";
+      const onData = (chunk: string) => {
+        buf += chunk;
+        const { items, rest } = drainLines<Incoming>(buf);
+        buf = rest;
+        for (const msg of items) {
+          if ("id" in msg && msg.id === id) {
+            this.sock.off("data", onData);
+            const res = msg as Response;
+            if (res.ok) resolve(res.data as T);
+            else reject(new Error(res.error));
+            return;
+          }
+        }
+      };
+      this.sock.on("data", onData);
+      this.sock.write(encodeLine(full));
+    });
+  }
+
+  /**
+   * Send a follow request: resolves with the initial snapshot, then calls
+   * `onEvent` for every streamed event until the connection is closed.
+   */
+  follow(
+    req: { sessionId: string; tail?: number },
+    onEvent: (e: Event) => void
+  ): Promise<string> {
+    const id = nextReqId();
+    const full: Request = { id, type: "logs", sessionId: req.sessionId, tail: req.tail, follow: true };
+    return new Promise<string>((resolve, reject) => {
+      let buf = "";
+      let acked = false;
+      const onData = (chunk: string) => {
+        buf += chunk;
+        const { items, rest } = drainLines<Incoming>(buf);
+        buf = rest;
+        for (const msg of items) {
+          if (!acked && "id" in msg && msg.id === id) {
+            acked = true;
+            const res = msg as Response;
+            if (res.ok) resolve(res.data as string);
+            else reject(new Error(res.error));
+          } else if ("event" in msg) {
+            onEvent(msg as Event);
+          }
+        }
+      };
+      this.sock.on("data", onData);
+      this.sock.write(encodeLine(full));
+    });
+  }
+
+  close(): void {
+    this.sock.destroy();
+  }
+}
+
+/** True if a daemon answers a ping within `timeoutMs`. */
+export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
+  if (!existsSync(SOCKET_PATH)) return false;
+  try {
+    const client = await OrchestratorClient.connect();
+    const ok = await Promise.race([
+      client.request({ type: "ping" }).then(() => true),
+      new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs)),
+    ]);
+    client.close();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Start the daemon detached (under Node, for node-pty) and wait until it answers. */
+export async function ensureDaemon(): Promise<void> {
+  if (await isDaemonRunning()) return;
+  const node = process.env.MAESTRO_NODE || "node";
+  const child = spawn(node, [daemonEntry()], {
+    detached: true,
+    stdio: "ignore",
+    env: process.env,
+  });
+  child.unref();
+
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (await isDaemonRunning()) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error("Daemon did not come up within 5s");
+}
