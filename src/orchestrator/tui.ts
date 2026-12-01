@@ -1,6 +1,6 @@
 import blessed from "blessed";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
-import { age, shortPath } from "./render.ts";
+import { age, sanitizeForDisplay, shortPath } from "./render.ts";
 import type { AgentState, SessionMeta } from "./protocol.ts";
 
 const MAX_LOG = 200 * 1024;
@@ -116,8 +116,10 @@ export async function runTui(): Promise<void> {
   let logBuf = "";
 
   const setLog = (text: string) => {
+    // logBuf holds raw PTY bytes; render a sanitized view (keeps colour, drops
+    // cursor/mode/OSC escapes a non-emulating pane can't act on).
     logBuf = text.length > MAX_LOG ? text.slice(text.length - MAX_LOG) : text;
-    logBox.setContent(logBuf);
+    logBox.setContent(sanitizeForDisplay(logBuf));
     logBox.setScrollPerc(100);
     screen.render();
   };

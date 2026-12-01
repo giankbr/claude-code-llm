@@ -99,9 +99,10 @@ A live blessed dashboard (runs under Node):
 - **Input bar** — type and press Enter to send a line to that session.
 - Keys: `↑/↓` navigate, `Tab` toggle list/input, `k` kill, `q` quit.
 
-The output pane shows streamed output; it is not a full terminal emulator, so a
-full-screen agent UI (e.g. interactive `claude`) renders roughly — true
-per-pane emulation is left to the GUI phase.
+The output pane streams sanitized output — SGR colour is kept, but cursor-move,
+mode-set and OSC escapes are stripped (it is not a full terminal emulator), so a
+full-screen agent UI (e.g. interactive `claude`) shows its text without exact
+layout. True per-pane emulation is left to the GUI phase.
 
 ## Layout
 
