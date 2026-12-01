@@ -4,170 +4,187 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>maestro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
-  /* T3 Code language: pure-black base, translucent white surfaces, hairline
-     white/8% borders, one electric-blue accent (#346bf1 = oklch 0.571 0.21 264),
-     rounded cards, thread-chat layout. */
+  /* Tokens and component recipes follow the Troupe design system
+     (gnoviawan/troupe docs/design: colors, status, typography, buttons,
+     sidebar-v2) on a t3code-style thread layout.
+     Rules kept from there: one canvas colour for every column, hairline
+     splits, neutral hover/selection (blue = live work + the one primary
+     button), status = word or mark + role colour, dense chrome 12/16,
+     controls 14px, nothing under 12px. */
   :root{
-    --bg:#000; --card:#0a0a0a; --card-h:#0e0e10;
-    --surface:rgba(255,255,255,.04); --surface-h:rgba(255,255,255,.07); --surface2:rgba(255,255,255,.055);
-    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.13);
-    --text:#f1f3f7; --muted:#a1a1aa; --faint:#71717a;
-    --accent:#346bf1; --accent-weak:rgba(52,107,241,.16);
-    --green:#36c08a; --red:#f05252; --amber:#e3a008; --violet:#a78bfa; --cyan:#2dd4bf;
-    --radius:14px; --radius-md:11px; --radius-sm:8px;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
-    --fsans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;
-    --fmono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+    --bg:#08090a; --card:#0f1011; --popover:#161718; --muted:#1d1e1f;
+    --border:#242526; --field-border:#636465; --popover-edge:#3e3f40;
+    --fg:#e5e5e6; --fg2:#d0d6e0; --mfg:#8a8f98; --dfg:#828283;
+    --primary:#3b9eff; --primary-fill:#0d74ce; --primary-fill-hover:#0e6abe;
+    --success:#22c55e; --warning:#eab305; --destructive:#ef4444; --diff-added:#69d390;
+    --hover:rgba(229,229,230,.03); --hover-pop:rgba(229,229,230,.06);
+    --radius:8px;
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --shadow-emboss:0 1px 2px rgba(0,0,0,.22),0 4px 8px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 1px rgba(0,0,0,.16);
+    --shadow-emboss-hover:0 1px 2px rgba(0,0,0,.26),0 5px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(0,0,0,.2);
+    --shadow-control:0 0 0 .5px var(--popover-edge),0 1px 2px rgba(0,0,0,.5);
+    --keycap-shadow:inset 0 1px 0 rgba(229,229,230,.08),0 1px 2px rgba(0,0,0,.25);
+    --fsans:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+    --fmono:"Paper Mono","JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{
-    background:var(--bg); color:var(--text);
-    font:13.5px/1.55 var(--fsans); -webkit-font-smoothing:antialiased;
-    display:grid; grid-template-rows:52px 1fr; height:100vh; overflow:hidden;
-  }
-  ::selection{background:var(--accent-weak)}
+  body{background:var(--bg);color:var(--fg);font:14px/20px var(--fsans);-webkit-font-smoothing:antialiased;
+    display:grid;grid-template-rows:44px 1fr;height:100vh;overflow:hidden}
+  ::selection{background:rgba(59,158,255,.25)}
   *::-webkit-scrollbar{width:8px;height:8px}
-  *::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22);background-clip:padding-box}
-  button,select,input{font:inherit;color:var(--text);outline:none}
-  .icn{width:16px;height:16px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  *::-webkit-scrollbar-thumb{background:rgba(229,229,230,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover{background:rgba(229,229,230,.24);background-clip:padding-box}
+  button,select,input,textarea{font:inherit;color:inherit;outline:none}
+  :focus-visible{outline:2px solid rgba(229,229,230,.45);outline-offset:2px}
+  svg.i{flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .i14{width:14px;height:14px}.i16{width:16px;height:16px}.i12{width:12px;height:12px}
+  .nums{font-variant-numeric:tabular-nums}
+
+  /* spinner: in progress is a spinner + a word, never a colour */
+  .spin{width:12px;height:12px;flex:0 0 auto;animation:spin .8s linear infinite}
+  .spin circle{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:22 40}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+
+  /* buttons (Troupe button.tsx): primary = filled emboss, secondary = raised control, ghost */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;cursor:pointer;
+    height:32px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:500;
+    transition:scale .15s var(--ease-out),background-color .15s var(--ease-out),box-shadow .15s var(--ease-out)}
+  .btn:active{scale:.97}
+  @media(prefers-reduced-motion:reduce){.btn:active{scale:1}}
+  .btn.primary{background:var(--primary-fill);color:#fff;box-shadow:var(--shadow-emboss)}
+  .btn.primary:hover{background:var(--primary-fill-hover);box-shadow:var(--shadow-emboss-hover)}
+  .btn.primary:disabled{background:var(--muted);color:var(--dfg);box-shadow:none;cursor:default;scale:1}
+  .btn.secondary{background:var(--muted);color:var(--fg);box-shadow:var(--shadow-control)}
+  .btn.secondary:hover{background:#272829}
+  .btn.xs{height:28px;padding:0 8px;border-radius:6px;font-size:12px;line-height:16px}
+  .btn.block{width:100%;justify-content:flex-start}
+  .btn.danger:hover{color:var(--destructive)}
+  .field{height:32px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--field-border);font-size:14px;color:var(--fg)}
+  .field::placeholder{color:var(--mfg)}
+  select.field{appearance:none;-webkit-appearance:none;border:0;background:var(--muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+    box-shadow:var(--shadow-control);padding:0 28px 0 10px;font-weight:500;cursor:pointer}
 
   /* ---- top bar ---- */
-  .topbar{display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--card);border-bottom:1px solid var(--line)}
-  .brand{font-weight:650;letter-spacing:-.02em;font-size:14.5px;display:flex;align-items:center;gap:9px}
-  .brand .mark{width:19px;height:19px;border-radius:6px;background:var(--accent);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 16px rgba(52,107,241,.45);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+  .topbar{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
+  .brand svg{color:var(--fg)}
   .spawnbar{margin-left:auto;display:flex;gap:8px;align-items:center}
-  .sel,.inp{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:7px 11px;transition:.12s}
-  .inp::placeholder{color:var(--faint)}
-  .sel:hover,.inp:hover{border-color:var(--line2)}
-  .sel:focus,.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak)}
-  .btn{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:7px 13px;border-radius:var(--radius-sm);font-weight:550;transition:.12s;display:inline-flex;align-items:center;gap:7px}
-  .btn:hover{border-color:var(--line2);background:var(--surface-h)}
-  .btn.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
-  .btn.primary:hover{filter:brightness(1.1)}
-  .btn.danger:hover{border-color:rgba(240,82,82,.45);background:rgba(240,82,82,.1);color:var(--red)}
 
-  /* ---- body ---- */
-  .body{display:grid;grid-template-columns:300px 1fr 300px;min-height:0;min-width:0}
-  @media(max-width:1180px){.body{grid-template-columns:272px 1fr}.ctx{display:none}}
+  .body{display:grid;grid-template-columns:248px 1fr 280px;min-height:0;min-width:0}
+  @media(max-width:1100px){.body{grid-template-columns:248px 1fr}.ctx{display:none}}
 
-  /* ---- sidebar (threads) ---- */
-  aside{border-right:1px solid var(--line);background:var(--card);min-height:0;display:flex;flex-direction:column}
-  .side-h{display:flex;align-items:center;gap:8px;padding:14px 14px 8px;color:var(--muted);font-size:13px;font-weight:600}
-  .side-h .ct{margin-left:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1px 9px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-  .threads{overflow:auto;padding:4px 8px 14px;flex:1}
-  .thread{position:relative;display:block;width:100%;text-align:left;padding:11px 12px;border-radius:var(--radius-md);cursor:pointer;margin-bottom:3px;border:1px solid transparent;background:transparent;transition:background .1s,border-color .1s}
-  .thread:hover{background:var(--surface)}
-  .thread.sel{background:var(--surface2);border-color:var(--line)}
-  .t-row1{display:flex;align-items:center;gap:8px}
-  .avatar{width:20px;height:20px;border-radius:6px;flex:0 0 auto;display:grid;place-items:center;font-size:9.5px;font-weight:800;letter-spacing:.02em;color:#fff}
-  .t-repo{color:var(--muted);font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .t-right{margin-left:auto;display:flex;align-items:center;gap:7px;flex:0 0 auto}
-  .t-age{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
-  .pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:650;padding:2px 8px;border-radius:20px;border:1px solid transparent;white-space:nowrap}
-  .pill svg{width:12px;height:12px}
-  .pill.approval{color:var(--amber);background:rgba(227,160,8,.12);border-color:rgba(227,160,8,.25)}
-  .pill.done{color:var(--green);background:rgba(54,192,138,.12);border-color:rgba(54,192,138,.25)}
-  .pill.fail{color:var(--red);background:rgba(240,82,82,.12);border-color:rgba(240,82,82,.25)}
-  .t-title{margin:7px 0 7px;font-size:13.5px;font-weight:600;letter-spacing:-.01em;line-height:1.35;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .t-row3{display:flex;align-items:center;gap:8px}
-  .branch{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:11.5px;min-width:0}
-  .branch svg{width:13px;height:13px;flex:0 0 auto;color:var(--faint)}
-  .branch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--fmono);font-size:11px}
-  .t-agent{margin-left:auto;display:inline-flex;align-items:center;gap:5px;color:var(--faint);font-size:11px}
-  .dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
-  .dot.pulse{animation:pulse 1.6s infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
-  .side-empty{color:var(--faint);text-align:center;padding:48px 16px;font-size:13px}
+  /* ---- rail (sidebar-v2 spec: width 248, rows 30, 12/16, keycap on open chat) ---- */
+  aside{border-right:1px solid var(--border);min-height:0;display:flex;flex-direction:column}
+  .sec-h{height:40px;padding:12px 18px 0;color:var(--mfg);font-size:12px;line-height:16px;display:flex;gap:8px}
+  .sec-h .n{margin-left:auto}
+  .rail{overflow:auto;padding:2px 8px 12px;flex:1}
+  .prow{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:6px;color:var(--fg2);font-size:12px;line-height:16px}
+  .prow svg{color:var(--mfg)}
+  .prow .pname{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
+  .pgroup{padding-bottom:4px;display:flex;flex-direction:column;gap:1px}
+  .crow{height:30px;width:100%;display:flex;align-items:center;gap:9px;padding:0 12px 0 35px;border:0;border-radius:6px;background:transparent;
+    color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .crow:hover{background:var(--hover)}
+  .crow.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .crow .ag{color:var(--mfg)}
+  .crow .ttl{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
+  .trail{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .age{color:var(--mfg);font-size:12px}
+  .run{color:var(--primary);display:flex}
+  .needs{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 6px;border-radius:6px;background:rgba(234,179,5,.1);color:var(--warning);font-size:12px;line-height:16px;font-weight:500}
+  .lamp{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+  .slot{width:12px;height:12px;display:grid;place-items:center;flex:0 0 auto}
+  .rail-empty{color:var(--mfg);font-size:12px;line-height:16px;padding:8px 12px}
 
-  /* ---- center (thread) ---- */
+  /* ---- thread ---- */
   main{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
-  .crumb{display:flex;align-items:center;gap:9px;padding:0 20px;height:56px;border-bottom:1px solid var(--line)}
-  .crumb .avatar{width:18px;height:18px}
-  .crumb .repo{color:var(--muted);font-weight:550}
-  .crumb .slash{color:var(--faint)}
-  .crumb .title{font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crumb{display:flex;align-items:center;gap:8px;padding:0 16px;height:44px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px}
+  .crumb .repo{color:var(--mfg);display:flex;align-items:center;gap:6px}
+  .crumb .slash{color:var(--mfg);opacity:.6}
+  .crumb .title{color:var(--fg2);font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .crumb .sp{margin-left:auto}
-  .crumb .state{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
-  .threadbody{overflow:auto;padding:22px 20px 8px;min-height:0}
-  .termwrap{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden;box-shadow:var(--shadow)}
-  .termbar{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--card-h);color:var(--faint);font-size:11.5px}
-  .termbar .wd{display:flex;gap:6px}.termbar .wd i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.14)}
-  .termbar .lbl{color:var(--muted);font-family:var(--fmono)}
-  #screen{margin:0;padding:15px 17px;overflow:auto;background:var(--bg);font:12.5px/1.55 var(--fmono);white-space:pre;max-height:calc(100vh - 56px - 52px - 150px)}
-  .worked{color:var(--faint);font-size:12.5px;margin:0 2px 14px;display:flex;align-items:center;gap:7px}
-  .worked svg{width:14px;height:14px;color:var(--faint)}
-  .empty{color:var(--faint);padding:72px 20px;text-align:center}
-  .empty .big{font-size:16px;color:var(--text);margin-bottom:8px;font-weight:600;letter-spacing:-.01em}
+  .state{display:inline-flex;align-items:center;gap:6px;color:var(--mfg);flex:0 0 auto}
+  .state.warn{color:var(--warning)} .state.bad{color:var(--destructive)}
+
+  .threadbody{overflow:auto;padding:24px 20px 12px;min-height:0}
+  .chatcol{max-width:736px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+  /* user turn: Troupe Bubble variant="tinted" */
+  .msg.user{display:flex;justify-content:flex-end}
+  .bubble{width:fit-content;max-width:80%;border-radius:16px;padding:10px 16px;background:var(--popover);color:var(--fg);font-size:14px;line-height:1.625;white-space:pre-wrap;overflow-wrap:anywhere}
+  /* agent turn: no bubble, full width */
+  .worked{color:var(--mfg);font-size:12px;line-height:16px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+  #screen{margin:0;font:12.5px/1.6 var(--fmono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+  #screen:empty::after{content:"No output yet";color:var(--mfg);font-family:var(--fsans);font-size:12px}
+  .empty{max-width:736px;margin:0 auto;padding:96px 0;text-align:center;color:var(--mfg);font-size:14px}
+  .empty .big{font-size:22px;line-height:28px;color:var(--fg);font-weight:500;letter-spacing:-.01em;margin-bottom:8px}
 
   /* composer */
-  .composer{padding:12px 20px 18px}
-  .cbox{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:12px 14px;transition:.12s}
-  .cbox:focus-within{border-color:var(--line2);box-shadow:0 0 0 3px var(--accent-weak)}
-  .cbox textarea{width:100%;border:0;background:transparent;color:var(--text);resize:none;font:13.5px/1.5 var(--fsans);max-height:120px}
-  .cbox textarea::placeholder{color:var(--faint)}
-  .crow{display:flex;align-items:center;gap:8px;margin-top:8px}
-  .ghosticn{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--faint);cursor:pointer;border:1px solid transparent}
-  .ghosticn:hover{background:var(--surface);color:var(--muted)}
-  .modeltag{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:550;padding:4px 9px;border-radius:8px}
-  .modeltag .dot{width:7px;height:7px}
-  .send{margin-left:auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:#fff;border:0;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.14) inset;transition:.12s}
-  .send:hover{filter:brightness(1.12)}
-  .send:disabled{background:var(--surface);color:var(--faint);cursor:default;filter:none}
+  .composer{padding:8px 20px 16px}
+  .cbox{max-width:736px;margin:0 auto;border-radius:14px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge),0 4px 16px rgba(0,0,0,.4);padding:12px 12px 8px 14px}
+  .cbox textarea{display:block;width:100%;border:0;background:transparent;resize:none;font-size:14px;line-height:20px;max-height:140px;padding:0}
+  .cbox textarea::placeholder{color:var(--mfg)}
+  /* the box carries the focus edge, not the bare textarea */
+  .cbox textarea:focus-visible{outline:none}
+  .cbox:focus-within{box-shadow:0 0 0 1px var(--field-border),0 4px 16px rgba(0,0,0,.4)}
+  .cfoot{display:flex;align-items:center;gap:2px;margin-top:8px}
+  .pill{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px;border-radius:8px;border:0;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:default}
+  button.pill{cursor:pointer}
+  button.pill:hover{background:var(--hover-pop);color:var(--fg)}
+  .send{margin-left:auto;width:32px;height:32px;padding:0}
+  .send svg{width:18px;height:18px;stroke-width:2}
 
-  /* ---- right context ---- */
-  .ctx{border-left:1px solid var(--line);background:var(--card);overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
-  .cctx{border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card-h);overflow:hidden}
-  .crowx{display:flex;align-items:center;gap:10px;padding:11px 13px;color:var(--text);font-size:13px;font-weight:500;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;transition:background .1s}
-  .crowx+.crowx{border-top:1px solid var(--line)}
-  .crowx:hover{background:var(--surface)}
-  .crowx .icn{color:var(--muted)}
-  .crowx .tail{margin-left:auto;color:var(--faint);font-size:12px;font-family:var(--fmono);display:inline-flex;align-items:center;gap:8px}
-  .crowx.danger:hover{color:var(--red)} .crowx.danger:hover .icn{color:var(--red)}
-  .add{color:var(--green)} .del{color:var(--red)}
-  .meta{padding:2px 4px}
-  .meta .kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:12.5px}
-  .meta .kv .k{color:var(--faint)}
-  .meta .kv .v{color:var(--text);font-family:var(--fmono);font-size:12px;text-align:right;word-break:break-all}
-  .hint{color:var(--faint);font-size:11.5px;line-height:1.6;padding:0 4px}
-  kbd{background:var(--surface);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:11px var(--fmono);color:var(--muted)}
+  /* ---- right panel ---- */
+  .ctx{border-left:1px solid var(--border);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:16px}
+  .grp{display:flex;flex-direction:column;gap:6px}
+  .grp-h{color:var(--mfg);font-size:12px;line-height:16px;padding:0 4px 2px}
+  .panel{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);padding:4px;display:flex;flex-direction:column;gap:1px}
+  .prow2{min-height:28px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:12px;line-height:16px;color:var(--fg2)}
+  .prow2 svg{color:var(--mfg)}
+  .prow2 .k{color:var(--mfg)}
+  .prow2 .v{margin-left:auto;text-align:right;color:var(--fg2);min-width:0;overflow-wrap:anywhere}
+  .mono{font-family:var(--fmono);font-size:12px}
+  .add{color:var(--diff-added)} .del{color:var(--destructive)}
+  .count{display:inline-flex;align-items:center;justify-content:center;height:16px;min-width:16px;padding:0 4px;border-radius:999px;background:var(--primary-fill);color:#fff;font-size:12px;font-weight:600;line-height:1}
+  .hint{color:var(--mfg);font-size:12px;line-height:18px;padding:0 4px}
+  kbd{display:inline-block;background:var(--muted);box-shadow:var(--keycap-shadow);border-radius:4px;padding:0 5px;font:12px/18px var(--fmono);color:var(--fg2)}
 </style>
 </head>
 <body>
 <div class="topbar">
-  <div class="brand"><span class="mark">M</span>maestro</div>
+  <div class="brand">
+    <svg class="i i16" viewBox="0 0 24 24"><path d="M4 18V7l8 7 8-7v11"/></svg>maestro
+  </div>
   <div class="spawnbar">
-    <select class="sel" id="agent">
+    <select class="field" id="agent" aria-label="Agent">
       <option value="claude">claude</option>
       <option value="codex">codex</option>
       <option value="opencode">opencode</option>
       <option value="bash">bash</option>
     </select>
-    <input class="inp" id="sname" placeholder="name…" size="11" />
-    <button class="btn primary" id="spawn">
-      <svg class="icn" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread
-    </button>
+    <input class="field" id="sname" placeholder="Name" size="14" aria-label="Thread name" />
+    <button class="btn primary" id="spawn"><svg class="i i16" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread</button>
   </div>
 </div>
 <div class="body">
   <aside>
-    <div class="side-h"><span>Threads</span><span class="ct" id="count">0</span></div>
-    <div class="threads" id="threads"></div>
+    <div class="sec-h"><span>Projects</span><span class="n nums" id="count"></span></div>
+    <div class="rail" id="threads"></div>
   </aside>
   <main>
-    <div class="crumb" id="crumb"><span class="repo" style="color:var(--faint)">no thread</span></div>
-    <div class="threadbody" id="threadbody">
-      <div class="empty"><div class="big">No thread selected</div>Start one up top, or pick a thread on the left.</div>
-    </div>
+    <div class="crumb" id="crumb"></div>
+    <div class="threadbody" id="threadbody"></div>
     <div class="composer" id="composer" style="display:none">
       <div class="cbox">
-        <textarea id="msg" rows="1" placeholder="Ask anything.  @ files · $ skills · / commands"></textarea>
-        <div class="crow">
-          <span class="ghosticn" title="attach"><svg class="icn" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49"/></svg></span>
-          <span class="modeltag" id="modeltag"><span class="dot" style="background:var(--accent)"></span>claude</span>
-          <button class="send" id="send" disabled title="send"><svg class="icn" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <textarea id="msg" rows="1" placeholder="Ask anything" aria-label="Message"></textarea>
+        <div class="cfoot">
+          <span class="pill" id="modeltag"></span>
+          <button class="btn primary send" id="send" disabled aria-label="Send message" title="Send"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
       </div>
     </div>
@@ -177,13 +194,16 @@
 <script>
 const $=(s)=>document.querySelector(s);
 let sessions=[], current=null;
+// Messages the user sent this page-session, per thread (the daemon only exposes
+// the agent's live screen, not a turn log, so user turns are tracked here).
+const sent={}; let painted=null;
 
 /* ---- ANSI → HTML (keeps colour, drops control) ---- */
-const FG={30:"#5b6069",31:"#f05252",32:"#36c08a",33:"#e3a008",34:"#5b8cff",35:"#a78bfa",36:"#2dd4bf",37:"#e6e8eb",
-  90:"#6b7280",91:"#fca5a5",92:"#86efac",93:"#fde047",94:"#93c5fd",95:"#d8b4fe",96:"#67e8f9",97:"#ffffff"};
-function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+const FG={30:"#5b6069",31:"#ef4444",32:"#22c55e",33:"#eab305",34:"#3b9eff",35:"#a78bfa",36:"#38bdf8",37:"#e5e5e6",
+  90:"#8a8f98",91:"#fca5a5",92:"#86efac",93:"#fde047",94:"#93c5fd",95:"#d8b4fe",96:"#7dd3fc",97:"#ffffff"};
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function xterm256(n){ if(n>=232){const v=8+(n-232)*10;return `rgb(${v},${v},${v})`}
-  if(n<16){const base=["#000","#f05252","#36c08a","#e3a008","#5b8cff","#a78bfa","#2dd4bf","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#67e8f9","#fff"];return base[n]}
+  if(n<16){const base=["#000","#ef4444","#22c55e","#eab305","#3b9eff","#a78bfa","#38bdf8","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#7dd3fc","#fff"];return base[n]}
   n-=16;const r=Math.floor(n/36),g=Math.floor((n%36)/6),b=n%6;const f=x=>x?55+x*40:0;return `rgb(${f(r)},${f(g)},${f(b)})`}
 function ansiToHtml(raw){
   let s=raw.replace(/\x1b\[(\d*)C/g,(_,n)=>" ".repeat(Math.min(400,parseInt(n||"1",10)))).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
@@ -203,7 +223,7 @@ function ansiToHtml(raw){
         else if(FG[c])style+="color:"+FG[c]+";";
         else if(c===38&&codes[k+1]===5){style+="color:"+xterm256(codes[k+2])+";";k+=2}
         else if(c===38&&codes[k+1]===2){style+=`color:rgb(${codes[k+2]},${codes[k+3]},${codes[k+4]});`;k+=4}}
-      if(style){out+='<span style="'+style+'">';open=true}
+      if(style){close();out+='<span style="'+style+'">';open=true}
       i=e+m[0].length;continue;
     }
     const c=/^\x1b\[[0-?]*[ -\/]*[@-~]/.exec(s.slice(e))||/^\x1b\][^\x07\x1b]*(\x07|\x1b\\)/.exec(s.slice(e))||/^\x1b./.exec(s.slice(e));
@@ -212,146 +232,168 @@ function ansiToHtml(raw){
   close();return out;
 }
 
+/* ---- icons (one 24px stroke set) ---- */
+const P={
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  branch:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H6"/>',
+  spark:'<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+  hex:'<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>',
+  code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  term:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
+  power:'<path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+};
+const AGENT_ICON={claude:"spark",codex:"hex",opencode:"code",bash:"term"};
+function icon(name,cls){return `<svg class="i ${cls||"i14"}" viewBox="0 0 24 24" aria-hidden="true">${P[name]||P.term}</svg>`}
+const SPIN='<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
+
 /* ---- helpers ---- */
-const DOT={working:"var(--accent)",blocked:"var(--amber)",done:"var(--green)",idle:"var(--faint)"};
-function dotColor(s){ if(s.status==="exited")return s.exitCode?"var(--red)":"var(--green)"; return DOT[s.agentState]||"var(--accent)"; }
-function stateWord(s){ if(s.status==="exited")return s.exitCode?("exited "+s.exitCode):"done"; return s.agentState||"running"; }
 function ageStr(ts){const x=Math.max(0,(Date.now()-ts)/1000);
   if(x<60)return Math.floor(x)+"s";if(x<3600)return Math.floor(x/60)+"m";if(x<86400)return Math.floor(x/3600)+"h";return Math.floor(x/86400)+"d"}
 function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";return p.split("/").filter(Boolean).pop()||"~"}
 function shortCwd(p){return(p||"").replace(/^\/Users\/[^/]+/,"~")}
 function branchShort(b){return(b||"").replace(/^maestro\//,"")}
-const AV=["#346bf1","#8b5cf6","#36c08a","#e3a008","#ec4899","#2dd4bf","#f05252","#6366f1"];
-function avatarFor(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return AV[h%AV.length]}
-function initials(name){const parts=name.replace(/[^a-zA-Z0-9]+/g," ").trim().split(" ").filter(Boolean);
-  if(parts.length>=2)return (parts[0][0]+parts[1][0]).toUpperCase();
-  return (name.replace(/[^a-zA-Z0-9]/g,"").slice(0,2)||"··").toUpperCase()}
-const ICN={fork:'<path d="M6 3v12M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM18 7v2a3 3 0 01-3 3H9"/><path d="M6 15a2 2 0 100 4 2 2 0 000-4z"/>',
-  shield:'<path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
-  check:'<path d="M20 6L9 17l-5-5"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
-function svg(p,cls){return `<svg class="${cls||''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`}
-
-/* pill shown on a thread row: Approval (blocked), Done, Failed, else time */
-function threadPill(s){
-  if(s.status==="exited")return s.exitCode
-    ?`<span class="pill fail">${svg(ICN.shield)}Failed</span>`
-    :`<span class="pill done">${svg(ICN.check)}Done</span>`;
-  if(s.agentState==="blocked")return `<span class="pill approval">${svg(ICN.shield)}Approval</span>`;
-  if(s.agentState==="done")return `<span class="pill done">${svg(ICN.check)}Done</span>`;
-  return `<span class="t-age">${ageStr(s.createdAt)}</span>`;
+/* one status per thread: failed → needs you → working → done → idle */
+function status(s){
+  if(s.status==="exited")return s.exitCode?"failed":"done";
+  if(s.agentState==="blocked")return "needs";
+  if(s.status==="starting"||s.agentState==="working")return "working";
+  if(s.agentState==="done")return "done";
+  return "idle";
+}
+function trail(s){
+  const st=status(s);
+  if(st==="failed")return `<span class="slot" role="img" aria-label="Failed" title="Exited ${esc(s.exitCode)}"><span class="lamp" style="background:var(--destructive)"></span></span>`;
+  if(st==="needs")return `<span class="needs"><span class="lamp" style="background:var(--warning)"></span>Needs you</span>`;
+  if(st==="working")return `<span class="run" role="img" aria-label="Working" title="Working">${SPIN}</span>`;
+  return `<span class="age nums">${ageStr(s.createdAt)}</span>`;
+}
+function stateBadge(s){
+  const st=status(s);
+  if(st==="failed")return `<span class="state bad"><span class="lamp" style="background:var(--destructive)"></span>Exited ${esc(s.exitCode)}</span>`;
+  if(st==="needs")return `<span class="state warn"><span class="lamp" style="background:var(--warning)"></span>Needs you</span>`;
+  if(st==="working")return `<span class="state">${SPIN}Working</span>`;
+  if(st==="done")return `<span class="state"><span class="lamp" style="background:var(--success)"></span>Done</span>`;
+  return `<span class="state"><span class="lamp" style="background:rgba(138,143,152,.5)"></span>Idle</span>`;
 }
 
 function renderThreads(){
-  const el=$("#threads");$("#count").textContent=sessions.length;
-  if(!sessions.length){el.innerHTML='<div class="side-empty">No threads yet.<br>Start one up top.</div>';return}
+  const el=$("#threads");$("#count").textContent=sessions.length||"";
+  if(!sessions.length){el.innerHTML='<div class="rail-empty">No threads yet. Start one with New thread.</div>';return}
+  const groups=new Map();
+  for(const s of sessions){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
   let html="";
-  for(const s of sessions){
-    const repo=repoName(s), nm=s.name||s.agent;
-    const working=s.agentState==="working";
-    html+=`<button class="thread${s.id===current?" sel":""}" data-id="${esc(s.id)}">
-      <div class="t-row1">
-        <span class="avatar" style="background:${avatarFor(repo)}">${esc(initials(repo))}</span>
-        <span class="t-repo">${esc(repo)}</span>
-        <span class="t-right">${threadPill(s)}</span>
-      </div>
-      <div class="t-title">${esc(nm)}</div>
-      <div class="t-row3">
-        ${s.git?`<span class="branch">${svg(ICN.fork)}<span>${esc(branchShort(s.git.branch))}</span></span>`:`<span class="branch" style="color:var(--faint)">${esc(shortCwd(s.cwd))}</span>`}
-        <span class="t-agent"><span class="dot${working?" pulse":""}" style="background:${dotColor(s)}"></span>${esc(s.agent)}</span>
-      </div></button>`;
+  for(const [g,list] of groups){
+    html+=`<div class="pgroup"><div class="prow">${icon("folder","i16")}<span class="pname">${esc(g)}</span></div>`;
+    for(const s of list){
+      html+=`<button class="crow${s.id===current?" sel":""}" data-id="${esc(s.id)}" title="${esc(s.name||s.agent)}">
+        <span class="ag">${icon(AGENT_ICON[s.agent]||"term")}</span>
+        <span class="ttl">${esc(s.name||s.agent)}</span>
+        <span class="trail">${trail(s)}</span></button>`;
+    }
+    html+="</div>";
   }
   el.innerHTML=html;
-  el.querySelectorAll(".thread").forEach(d=>d.onclick=()=>select(d.dataset.id));
+  el.querySelectorAll(".crow").forEach(d=>d.onclick=()=>select(d.dataset.id));
 }
 
 function renderCrumb(){
-  const s=sessions.find(x=>x.id===current);
-  const c=$("#crumb");
-  if(!s){c.innerHTML='<span class="repo" style="color:var(--faint)">no thread</span>';return}
-  const repo=repoName(s);
-  c.innerHTML=`<span class="avatar" style="background:${avatarFor(repo)}">${esc(initials(repo))}</span>
-    <span class="repo">${esc(repo)}</span><span class="slash">/</span>
-    <span class="title">${esc(s.name||s.agent)}</span>
-    <span class="sp"></span>
-    <span class="state"><span class="dot${s.agentState==="working"?" pulse":""}" style="background:${dotColor(s)}"></span>${esc(stateWord(s))}</span>`;
+  const s=sessions.find(x=>x.id===current);const c=$("#crumb");
+  if(!s){c.innerHTML="";return}
+  c.innerHTML=`<span class="repo">${icon("folder")}${esc(repoName(s))}</span><span class="slash">/</span>
+    <span class="title">${esc(s.name||s.agent)}</span><span class="sp"></span>${stateBadge(s)}`;
 }
 
 function renderCtx(){
   const el=$("#ctx");const s=sessions.find(x=>x.id===current);
   if(!s){el.innerHTML="";return}
+  const g=s.git, changed=g?(g.added||0)+(g.removed||0):0;
   el.innerHTML=`
-    <div class="cctx">
-      <button class="crowx" id="x-attach"><svg class="icn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M7 9l3 3-3 3"/></svg>Open in terminal<span class="tail">attach</span></button>
-      <button class="crowx danger" id="x-kill"><svg class="icn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64A9 9 0 1 1 5.64 6.64M12 2v10"/></svg>Kill session</button>
+    <div class="grp">
+      <button class="btn secondary xs block" id="x-attach">${icon("copy")}<span id="x-attach-l">Copy attach command</span></button>
+      <button class="btn secondary xs block danger" id="x-kill">${icon("power")}Kill session</button>
     </div>
-    ${s.git?`<div class="cctx">
-      <div class="crowx" style="cursor:default">${svg(ICN.fork,"icn")}<span style="font-family:var(--fmono);font-size:12px">${esc(branchShort(s.git.branch))}</span><span class="tail">← ${esc(s.git.base)}</span></div>
-      <div class="crowx" style="cursor:default">Changes<span class="tail"><span class="add">+${s.git.added??0}</span> <span class="del">-${s.git.removed??0}</span> vs ${esc(s.git.base)}</span></div>
-    </div>`:""}
-    <div class="cctx"><div class="meta">
-      <div class="kv"><span class="k">id</span><span class="v">${esc(s.id)}</span></div>
-      <div class="kv"><span class="k">pid</span><span class="v">${s.pid??"—"}</span></div>
-      <div class="kv"><span class="k">started</span><span class="v">${ageStr(s.createdAt)} ago</span></div>
-      <div class="kv"><span class="k">cwd</span><span class="v">${esc(shortCwd(s.cwd))}</span></div>
+    ${g?`<div class="grp"><div class="grp-h">Git</div><div class="panel">
+      <div class="prow2">${icon("branch")}<span class="mono">${esc(branchShort(g.branch))}</span><span class="v k">from ${esc(g.base)}</span></div>
+      ${g.added!=null||g.removed!=null?`<div class="prow2"><span>Changes</span>${changed?`<span class="count nums">${changed}</span>`:""}<span class="v mono nums"><span class="add">+${g.added||0}</span> <span class="del">-${g.removed||0}</span></span></div>`:""}
+    </div></div>`:""}
+    <div class="grp"><div class="grp-h">Session</div><div class="panel">
+      <div class="prow2"><span class="k">Agent</span><span class="v">${esc(s.agent)}</span></div>
+      <div class="prow2"><span class="k">ID</span><span class="v mono">${esc(s.id)}</span></div>
+      <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
+      <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
+      <div class="prow2"><span class="k">Folder</span><span class="v mono">${esc(shortCwd(s.cwd))}</span></div>
     </div></div>
-    <div class="hint">Full-screen interaction: <kbd>maestro attach ${esc(s.id)}</kbd> in a terminal (<kbd>Ctrl-]</kbd> to detach).</div>`;
+    <div class="hint">For the full terminal, run <kbd>maestro attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`;
   $("#x-kill").onclick=async()=>{await fetch("/api/kill",{method:"POST",body:JSON.stringify({id:s.id})});current=null;await refreshList();paintThread()};
-  $("#x-attach").onclick=()=>navigator.clipboard?.writeText(`maestro attach ${s.id}`).then(()=>{const t=$("#x-attach").querySelector(".tail");if(t){const o=t.textContent;t.textContent="copied ✓";setTimeout(()=>t.textContent=o,1200)}});
+  $("#x-attach").onclick=()=>navigator.clipboard?.writeText(`maestro attach ${s.id}`).then(()=>{const l=$("#x-attach-l");if(l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}});
 }
 
-/* paint full center column (crumb + body shell + composer visibility) */
+/* paint the center column: crumb, transcript shell, composer */
 function paintThread(){
   renderCrumb();renderCtx();
   const s=sessions.find(x=>x.id===current);
   $("#composer").style.display=s?"block":"none";
-  const mt=$("#modeltag");if(s&&mt)mt.innerHTML=`<span class="dot" style="background:${dotColor(s)}"></span>${esc(s.agent)}`;
-  if(!s){$("#threadbody").innerHTML='<div class="empty"><div class="big">No thread selected</div>Start one up top, or pick a thread on the left.</div>';return}
-  if(!$("#screen")){
-    $("#threadbody").innerHTML=`
-      <div class="worked">${svg(ICN.clock)}<span id="worked-t">live session</span></div>
-      <div class="termwrap">
-        <div class="termbar"><span class="wd"><i></i><i></i><i></i></span><span class="lbl" id="termlbl"></span></div>
-        <pre id="screen"></pre>
-      </div>`;
-  }
-  const lbl=$("#termlbl");if(lbl)lbl.textContent=`${s.id} · ${s.git?branchShort(s.git.branch)+" · ":""}${shortCwd(s.cwd)}`;
+  if(s)$("#modeltag").innerHTML=`${icon(AGENT_ICON[s.agent]||"term")}${esc(s.agent)}`;
+  if(!s){painted=null;$("#threadbody").innerHTML='<div class="empty"><div class="big">No thread open</div>Start one with New thread, or pick one from the list.</div>';return}
+  const fresh=painted!==current||!$("#screen");painted=current;
+  if(fresh)renderTranscript(true);else renderWorked();
+  syncSend();
+}
+function workedHtml(s){return status(s)==="working"?`${SPIN}<span>${esc(s.agent)} is working</span>`:`${icon("clock","i12")}<span>${esc(s.agent)} output</span>`}
+function renderWorked(){const s=sessions.find(x=>x.id===current);const w=$("#worked");if(s&&w)w.innerHTML=workedHtml(s)}
+
+/* chat transcript: user bubbles, then the agent's live output as the response */
+function renderTranscript(fresh){
+  const s=sessions.find(x=>x.id===current);if(!s)return;
+  const prev=!fresh&&$("#screen")?$("#screen").innerHTML:"";
+  const users=(sent[current]||[]).map(t=>`<div class="msg user"><div class="bubble">${esc(t)}</div></div>`).join("");
+  $("#threadbody").innerHTML=`<div class="chatcol">${users}
+    <div class="msg assistant"><div class="worked" id="worked">${workedHtml(s)}</div><pre id="screen">${prev}</pre></div></div>`;
 }
 
 function select(id){current=id;renderThreads();paintThread();refreshScreen()}
 
 async function refreshList(){
   try{sessions=await(await fetch("/api/list")).json();
+    if(current&&!sessions.some(x=>x.id===current))current=null;
     if(!current&&sessions[0])current=sessions[0].id;
-    renderThreads();renderCrumb();renderCtx();
-    const s=sessions.find(x=>x.id===current);$("#composer").style.display=s?"block":"none";
-    if(s&&!$("#screen"))paintThread();
+    renderThreads();paintThread();
   }catch{}
 }
 async function refreshScreen(){
-  if(!current){return}
-  const pre=$("#screen");if(!pre)return;
-  try{const{screen}=await(await fetch("/api/screen?id="+encodeURIComponent(current))).json();
-    const atB=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-40;
-    pre.innerHTML=ansiToHtml(screen||"")||'<span style="color:var(--faint)">(no output yet)</span>';
-    if(atB)pre.scrollTop=pre.scrollHeight}catch{}
+  if(!current||!$("#screen"))return;
+  const id=current;
+  try{const{screen}=await(await fetch("/api/screen?id="+encodeURIComponent(id))).json();
+    if(id!==current)return; // thread switched while the request was in flight
+    const el=$("#screen");if(!el)return;
+    const tb=$("#threadbody");const atB=tb.scrollTop+tb.clientHeight>=tb.scrollHeight-60;
+    el.innerHTML=ansiToHtml(screen||"");
+    if(atB)tb.scrollTop=tb.scrollHeight}catch{}
 }
 
 $("#spawn").onclick=async()=>{
   const body={agent:$("#agent").value,name:$("#sname").value||undefined};
   const m=await(await fetch("/api/spawn",{method:"POST",body:JSON.stringify(body)})).json();
-  if(m&&m.id){current=m.id;$("#sname").value="";await refreshList();paintThread();refreshScreen()}
+  if(m&&m.id){current=m.id;$("#sname").value="";await refreshList();refreshScreen()}
 };
 const ta=$("#msg");
-function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(120,ta.scrollHeight)+"px";$("#send").disabled=!ta.value.trim()||!current}
+function syncSend(){$("#send").disabled=!ta.value.trim()||!current}
+function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px";syncSend()}
 ta.addEventListener("input",autoGrow);
-ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
 $("#send").onclick=send;
 async function send(){const v=ta.value.trim();if(!current||!v)return;
-  await fetch("/api/send",{method:"POST",body:JSON.stringify({id:current,data:v,enter:true})});
-  ta.value="";autoGrow();setTimeout(refreshScreen,120)}
+  const id=current;
+  (sent[id]=sent[id]||[]).push(v);renderTranscript(false);
+  const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight;
+  ta.value="";autoGrow();
+  await fetch("/api/send",{method:"POST",body:JSON.stringify({id,data:v,enter:true})});
+  setTimeout(refreshScreen,120)}
 
-refreshList();refreshScreen();
+paintThread();refreshList().then(refreshScreen);
 setInterval(refreshList,1500);setInterval(refreshScreen,500);
 </script>
 </body>
