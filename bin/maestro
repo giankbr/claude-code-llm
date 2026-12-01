@@ -1,3 +1,11 @@
 #!/usr/bin/env bash
 # maestro — control plane for coding agents. Runs under Node (node-pty needs it).
-exec node "$(dirname "$0")/../src/orchestrator/cli/maestro.ts" "$@"
+# Resolve through symlinks so `maestro` works when linked onto PATH.
+SOURCE="${BASH_SOURCE[0]:-$0}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+exec node "$DIR/../src/orchestrator/cli/maestro.ts" "$@"
