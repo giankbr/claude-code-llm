@@ -115,6 +115,23 @@ maestro attach <id>   # raw bidirectional passthrough to the real terminal
 `attach` gives the overview (TUI) + real-terminal split that Herdr uses; true
 in-pane emulation is left to the GUI phase.
 
+## Multi-machine (SSH)
+
+Reach a daemon on another box over SSH — its unix socket is forwarded to a local
+one and every command routes through it (agents keep running there):
+
+```bash
+maestro machine add vps user@host     # resolves the remote ~/.maestro socket over ssh
+maestro machine ls
+maestro --machine vps run claude      # spawn on the remote daemon
+maestro --machine vps tui             # watch the remote agents
+maestro --machine vps attach t3
+```
+
+Needs key-based SSH (`BatchMode`) and `maestro` installed on the remote (its
+daemon is started best-effort via `ssh … maestro daemon start`). Machines live in
+`~/.maestro/machines.json`.
+
 ## Layout
 
 | File | Role |
@@ -137,4 +154,5 @@ in-pane emulation is left to the GUI phase.
 - [x] **Phase 4** — git-per-task: worktree+branch per session, diff/commit/push/pr/rm (T3-style)
 - [x] **Phase 5** — TUI multi-pane dashboard (blessed): sidebar · live output · input
 - [x] **Terminal emulation** — headless `@xterm/headless` per session; `screen` request renders a faithful preview in the TUI
-- [ ] next — SSH multi-machine, GUI (Tauri on the daemon), polish (config/tests)
+- [x] **SSH multi-machine** — `maestro machine add` + `--machine <name>` route over an SSH-forwarded socket
+- [ ] next — GUI (Tauri on the daemon), polish (config/tests)

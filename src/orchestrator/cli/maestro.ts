@@ -3,6 +3,7 @@ import {
   ensureDaemon,
   isDaemonRunning,
   OrchestratorClient,
+  useSocket,
 } from "../client.ts";
 import { daemonEntry } from "../paths.ts";
 import type { GitInfo, SessionMeta } from "../protocol.ts";
@@ -16,6 +17,8 @@ import {
   removeWorktree,
   repoRoot,
 } from "../git.ts";
+import { getMachine, loadMachines, putMachine, removeMachine } from "../machines.ts";
+import { ensureRemoteDaemon, openTunnel, remoteHome } from "../ssh.ts";
 
 const argv = process.argv.slice(2);
 
@@ -332,6 +335,34 @@ async function cmdAttach(args: string[]): Promise<void> {
   }
 }
 
+async function cmdMachine(args: string[]): Promise<void> {
+  const sub = args[0];
+  if (sub === "add") {
+    const name = args[1];
+    const target = args[2];
+    if (!name || !target) die("Usage: maestro machine add <name> <ssh-target>  (e.g. machine add vps user@host)");
+    let socket: string;
+    try {
+      socket = `${remoteHome(target!)}/.maestro/daemon.sock`;
+    } catch (err) {
+      die(`could not reach ${target} over ssh: ${err instanceof Error ? err.message : err}`);
+    }
+    putMachine(name!, { target: target!, socket: socket! });
+    console.log(accent(`added machine ${name}`) + pc.dim(` → ${target} (${socket!})`));
+  } else if (sub === "ls" || sub === "list" || sub === undefined) {
+    const map = loadMachines();
+    const names = Object.keys(map);
+    if (names.length === 0) return console.log(pc.dim("no machines — add one: maestro machine add <name> <ssh-target>"));
+    for (const n of names) console.log(`${accent(n.padEnd(12))} ${pc.dim(map[n]!.target)}`);
+  } else if (sub === "rm" || sub === "remove") {
+    const name = args[1];
+    if (!name) die("Usage: maestro machine rm <name>");
+    console.log(removeMachine(name!) ? pc.dim(`removed ${name}`) : pc.dim(`no such machine ${name}`));
+  } else {
+    die("Usage: maestro machine <add|ls|rm>");
+  }
+}
+
 async function cmdDaemon(args: string[]): Promise<void> {
   const sub = args[0];
   if (sub === "start") {
@@ -374,6 +405,8 @@ function help(): void {
       `  ${cmd("maestro pr")} <id>                   open a PR ${pc.dim("(gh)")}\n` +
       `  ${cmd("maestro kill")} <id>                 terminate a session\n` +
       `  ${cmd("maestro rm")} <id>                   kill + remove worktree ${pc.dim("(keeps branch)")}\n` +
+      `  ${cmd("maestro machine")} <add|ls|rm>        remote daemons over SSH\n` +
+      `  ${cmd("maestro --machine")} <name> <cmd>     run any command against a remote machine\n` +
       `  ${cmd("maestro daemon")} <start|stop|status>\n` +
       `\n  ${pc.dim("agent-to-agent: inside a session, spawn helpers with")} ${accent(
         "maestro run --name reviewer claude"
@@ -381,8 +414,34 @@ function help(): void {
   );
 }
 
+/** Set up an SSH tunnel to a remote machine's daemon and route the client to it. */
+async function connectMachine(name: string): Promise<void> {
+  const m = getMachine(name);
+  if (!m) die(`unknown machine "${name}" — add it: maestro machine add ${name} <ssh-target>`);
+  ensureRemoteDaemon(m!.target);
+  const tunnel = await openTunnel(m!.target, m!.socket);
+  useSocket(tunnel.localSocket);
+  const close = () => tunnel.close();
+  process.on("exit", close);
+  process.on("SIGINT", () => {
+    close();
+    process.exit(0);
+  });
+}
+
 async function main(): Promise<void> {
-  const [cmd, ...rest] = argv;
+  const args = [...argv];
+
+  // Global `--machine <name>`: route this command to a remote daemon over SSH.
+  const mi = args.indexOf("--machine");
+  if (mi !== -1) {
+    const name = args[mi + 1];
+    args.splice(mi, name ? 2 : 1);
+    if (!name) die("Usage: maestro --machine <name> <command>");
+    await connectMachine(name!);
+  }
+
+  const [cmd, ...rest] = args;
   switch (cmd) {
     case "run":
       return cmdRun(rest);
@@ -415,6 +474,8 @@ async function main(): Promise<void> {
       return cmdRm(rest);
     case "kill":
       return cmdKill(rest);
+    case "machine":
+      return cmdMachine(rest);
     case "daemon":
       return cmdDaemon(rest);
     case undefined:
