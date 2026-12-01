@@ -57,11 +57,17 @@ async function cmdRun(args: string[]): Promise<void> {
     head = args.slice(0, dashIdx);
     raw = args.slice(dashIdx + 1);
   }
-  const { rest, flags } = parseFlags(head, ["follow", "attach"]);
+  const { rest, flags } = parseFlags(head, ["follow", "attach", "bg", "no-parent"]);
+
+  // Link to the spawning agent's session unless opted out.
+  const parentId = flags["no-parent"]
+    ? undefined
+    : (flags.parent as string | undefined) || process.env.SENGIKU_SESSION;
 
   const options: Record<string, unknown> = {
     cwd: (flags.cwd as string) || process.cwd(),
     name: flags.name as string | undefined,
+    parentId,
   };
   if (raw.length > 0) {
     options.command = raw[0];
@@ -140,6 +146,17 @@ async function cmdKill(args: string[]): Promise<void> {
   });
 }
 
+async function cmdReport(args: string[]): Promise<void> {
+  const from = process.env.SENGIKU_SESSION;
+  if (!from) die("sg report must run inside an agent session (SENGIKU_SESSION unset)");
+  const text = args.join(" ");
+  if (!text) die("Usage: sg report <text...>");
+  await withClient(async (client) => {
+    await client.request({ type: "report", fromSessionId: from!, text });
+    console.log(pc.dim(`reported to parent`));
+  });
+}
+
 async function cmdDaemon(args: string[]): Promise<void> {
   const sub = args[0];
   if (sub === "start") {
@@ -172,8 +189,12 @@ function help(): void {
       `  ${cmd("sg ls")}                        list sessions\n` +
       `  ${cmd("sg logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("sg send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
+      `  ${cmd("sg report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
       `  ${cmd("sg kill")} <id>                 terminate a session\n` +
-      `  ${cmd("sg daemon")} <start|stop|status>\n`
+      `  ${cmd("sg daemon")} <start|stop|status>\n` +
+      `\n  ${pc.dim("agent-to-agent: inside a session, spawn helpers with")} ${accent(
+        "sg run --name reviewer claude"
+      )}\n  ${pc.dim("and have them finish with")} ${accent('sg report "done: ..."')}\n`
   );
 }
 
@@ -189,6 +210,8 @@ async function main(): Promise<void> {
       return cmdLogs(rest);
     case "send":
       return cmdSend(rest);
+    case "report":
+      return cmdReport(rest);
     case "kill":
       return cmdKill(rest);
     case "daemon":

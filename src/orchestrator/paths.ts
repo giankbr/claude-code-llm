@@ -14,3 +14,6 @@ export const LOG_PATH = path.join(STATE_DIR, "daemon.log");
 export function daemonEntry(): string {
   return new URL("./core/daemon.ts", import.meta.url).pathname;
 }
+
+/** Repo `bin/` dir — prepended to each session's PATH so agents can call `sg`. */
+export const BIN_DIR = new URL("../../bin/", import.meta.url).pathname;

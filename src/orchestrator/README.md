@@ -28,11 +28,27 @@ sg run -- <cmd> [args]        # spawn any raw command in a PTY
 sg ls                         # list sessions (id, status, agent, exit code, cwd)
 sg logs <id> [--follow] [--tail N]
 sg send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
+sg report <text>              # (inside a session) deliver a report to the parent
 sg kill <id>                  # SIGTERM, escalates to SIGKILL after 2s
 sg daemon <start|stop|status> # the daemon auto-starts on first `run`
 ```
 
 Session ids are `t1`, `t2`, … (counter persists across daemon restarts).
+
+## Agent-to-agent (lineage)
+
+Every session gets `SENGIKU_SESSION` and `sg` on its `PATH`, so an agent can
+spawn and steer helpers from inside its own turn:
+
+```bash
+sg run --name reviewer claude     # child auto-links to the current session as parent
+sg report "done: diff looks good" # child → parent's input: <sg from="t4 reviewer">…</sg>
+```
+
+- A child links to its parent automatically (`--no-parent` opts out, `--parent <id>` overrides).
+- `sg report` and automatic child-exit notices land in the **parent's PTY input**,
+  framed as `<sg from="t4 reviewer">…</sg>` (hc-style).
+- `sg ls` renders the parent→child forest (T3 "lineage").
 
 ## Layout
 
@@ -49,7 +65,7 @@ Session ids are `t1`, `t2`, … (counter persists across daemon restarts).
 ## Roadmap
 
 - [x] **Phase 1** — core daemon + PTY spawn, `sg` CLI (run/ls/logs/send/kill)
-- [ ] **Phase 2** — agent-to-agent (`sg run --bg`, reports piped to a parent) (hc-style)
+- [x] **Phase 2** — agent-to-agent: parent/child lineage, `sg report`, exit notices, tree `ls`
 - [ ] **Phase 3** — status protocol (OSC 7501: working/done/blocked) (Herdr-style)
 - [ ] **Phase 4** — git-per-task: worktree+branch per session, commit/push/PR (T3-style)
 - [ ] **Phase 5** — TUI multi-pane viewer

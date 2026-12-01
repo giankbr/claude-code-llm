@@ -68,8 +68,10 @@ export function panelLine(content: string, rawLen: number, width: number): strin
   return pc.dim("│ ") + content + " ".repeat(pad) + pc.dim(" │");
 }
 
-/** One session row: ●  t1   claude  "name"            2m   ~/path */
-export function sessionRow(s: SessionMeta): { line: string; rawLen: number } {
+/** One session row, optionally indented as a child: ●  t1  claude  "name"  2m  ~/path */
+export function sessionRow(s: SessionMeta, depth = 0): { line: string; rawLen: number } {
+  const treeRaw = depth > 0 ? "  ".repeat(depth - 1) + "└ " : "";
+  const tree = depth > 0 ? pc.dim("  ".repeat(depth - 1) + "└ ") : "";
   const glyph = statusGlyph(s.status, s.exitCode);
   const id = cell(s.id, 4, accent);
   const agent = cell(s.agent, 9, (t) => pc.bold(t));
@@ -79,10 +81,32 @@ export function sessionRow(s: SessionMeta): { line: string; rawLen: number } {
   const a = cell(age(s.createdAt), 4, pc.dim);
   const where = pc.dim(shortPath(s.cwd));
 
-  const line = `${glyph}  ${id} ${agent} ${name}${namePad} ${a} ${where}`;
+  const line = `${tree}${glyph}  ${id} ${agent} ${name}${namePad} ${a} ${where}`;
   const rawLen =
+    treeRaw.length +
     1 + 2 + 4 + 1 + 9 + 1 + nameRaw.length + namePad.length + 1 + 4 + 1 + shortPath(s.cwd).length;
   return { line, rawLen };
+}
+
+/** Order sessions as a parent→child forest (T3 lineage). */
+function forest(sessions: SessionMeta[]): Array<{ s: SessionMeta; depth: number }> {
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const children = new Map<string, SessionMeta[]>();
+  const roots: SessionMeta[] = [];
+  for (const s of sessions) {
+    if (s.parentId && byId.has(s.parentId)) {
+      (children.get(s.parentId) ?? children.set(s.parentId, []).get(s.parentId)!).push(s);
+    } else {
+      roots.push(s);
+    }
+  }
+  const out: Array<{ s: SessionMeta; depth: number }> = [];
+  const walk = (s: SessionMeta, depth: number) => {
+    out.push({ s, depth });
+    for (const c of children.get(s.id) ?? []) walk(c, depth + 1);
+  };
+  for (const r of roots) walk(r, 0);
+  return out;
 }
 
 /** Render the full `sg ls` panel. */
@@ -90,7 +114,7 @@ export function renderSessionList(sessions: SessionMeta[]): string {
   const running = sessions.filter((s) => s.status === "running").length;
   const title = `sg · ${sessions.length} agents · ${running} running`;
 
-  const rows = sessions.map(sessionRow);
+  const rows = forest(sessions).map(({ s, depth }) => sessionRow(s, depth));
   const width = Math.max(title.length + 4, ...rows.map((r) => r.rawLen), 46);
 
   const out: string[] = [panelTop(title, width)];

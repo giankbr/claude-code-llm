@@ -108,6 +108,11 @@ class Daemon {
           return send(sock, { id: req.id, ok: true });
         }
 
+        case "report": {
+          this.manager.report(req.fromSessionId, req.text);
+          return send(sock, { id: req.id, ok: true });
+        }
+
         case "shutdown":
           send(sock, { id: req.id, ok: true });
           return this.shutdown();

@@ -14,6 +14,8 @@ export type SpawnOptions = {
   cols?: number;
   rows?: number;
   env?: Record<string, string>;
+  /** Parent session id — set when one agent spawns another. */
+  parentId?: string;
 };
 
 export type SessionMeta = {
@@ -28,6 +30,7 @@ export type SessionMeta = {
   pid?: number;
   createdAt: number;
   lastDataAt?: number;
+  parentId?: string;
 };
 
 export type Request =
@@ -38,6 +41,8 @@ export type Request =
   | { id: string; type: "send"; sessionId: string; data: string; enter?: boolean }
   | { id: string; type: "kill"; sessionId: string; signal?: NodeJS.Signals }
   | { id: string; type: "resize"; sessionId: string; cols: number; rows: number }
+  /** Deliver a child's report into its parent session's input. */
+  | { id: string; type: "report"; fromSessionId: string; text: string }
   | { id: string; type: "shutdown" };
 
 export type Response =

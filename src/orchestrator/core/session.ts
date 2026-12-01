@@ -11,6 +11,7 @@ export type SessionSpec = {
   args: string[];
   cwd: string;
   name?: string;
+  parentId?: string;
   cols: number;
   rows: number;
   env: NodeJS.ProcessEnv;
@@ -27,6 +28,7 @@ export class AgentSession extends EventEmitter {
   readonly args: string[];
   readonly cwd: string;
   readonly name?: string;
+  readonly parentId?: string;
   readonly createdAt = Date.now();
 
   status: SessionStatus = "starting";
@@ -44,6 +46,7 @@ export class AgentSession extends EventEmitter {
     this.args = spec.args;
     this.cwd = spec.cwd;
     this.name = spec.name;
+    this.parentId = spec.parentId;
 
     this.term = pty.spawn(spec.command, spec.args, {
       name: "xterm-256color",
@@ -123,6 +126,7 @@ export class AgentSession extends EventEmitter {
       args: this.args,
       cwd: this.cwd,
       name: this.name,
+      parentId: this.parentId,
       status: this.status,
       exitCode: this.exitCode,
       pid: this.pid,

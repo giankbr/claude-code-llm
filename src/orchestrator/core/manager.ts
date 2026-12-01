@@ -1,7 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { AgentSession } from "./session.ts";
 import type { SessionMeta, SpawnOptions } from "../protocol.ts";
-import { COUNTER_PATH, STATE_DIR } from "../paths.ts";
+import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
+
+/** Frame a child's message the way it lands in the parent's input (hc-style). */
+function frameReport(from: AgentSession, text: string): string {
+  const label = from.name ? `${from.id} ${from.name}` : from.id;
+  return `\n<sg from="${label}">\n${text}\n</sg>\n`;
+}
 
 /** Built-in agent presets. `command` is resolved from PATH at spawn time. */
 const PRESETS: Record<string, { command: string; args: string[] }> = {
@@ -64,19 +70,51 @@ export class SessionManager {
 
   spawn(options: SpawnOptions): AgentSession {
     const { agent, command, args } = this.resolve(options);
+    const id = this.nextId();
+    const parentPath = process.env.PATH || "";
     const session = new AgentSession({
-      id: this.nextId(),
+      id,
       agent,
       command,
       args,
       cwd: options.cwd || process.cwd(),
       name: options.name,
+      parentId: options.parentId,
       cols: options.cols || 120,
       rows: options.rows || 32,
-      env: { ...process.env, ...(options.env || {}), TERM: "xterm-256color" },
+      env: {
+        ...process.env,
+        ...(options.env || {}),
+        TERM: "xterm-256color",
+        // Let the agent inside this session drive the orchestrator.
+        SENGIKU_SESSION: id,
+        SENGIKU_ORCH_SOCKET: SOCKET_PATH,
+        PATH: `${BIN_DIR}:${parentPath}`,
+      },
     });
     this.sessions.set(session.id, session);
+
+    // When a child exits, notify its parent (T3 "lineage" awareness).
+    if (session.parentId) {
+      session.on("exit", (code: number) => {
+        const parent = this.sessions.get(session.parentId!);
+        if (parent && parent.status === "running") {
+          const label = session.name ? `${session.id} ${session.name}` : session.id;
+          parent.write(`\n<sg from="${label}" event="exit" code="${code}"/>\n`);
+        }
+      });
+    }
     return session;
+  }
+
+  /** Deliver a child's report into its parent session's input. */
+  report(fromSessionId: string, text: string): void {
+    const from = this.sessions.get(fromSessionId);
+    if (!from) throw new Error(`No session ${fromSessionId}`);
+    if (!from.parentId) throw new Error(`Session ${fromSessionId} has no parent`);
+    const parent = this.sessions.get(from.parentId);
+    if (!parent) throw new Error(`Parent ${from.parentId} is gone`);
+    parent.write(frameReport(from, text));
   }
 
   get(id: string): AgentSession | undefined {
