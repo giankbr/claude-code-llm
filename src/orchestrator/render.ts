@@ -185,6 +185,7 @@ export function spawnedCard(s: SessionMeta): string {
     statusLabel(s.status, s.exitCode) +
     "\n" +
     pc.dim(`  pid ${s.pid} · ${shortPath(s.cwd)}`) +
+    (s.git ? "\n" + pc.dim("  branch ") + accent(s.git.branch) + pc.dim(` ← ${s.git.base}`) : "") +
     "\n" +
     pc.dim("  follow: ") +
     accent(`maestro logs ${s.id} --follow`)

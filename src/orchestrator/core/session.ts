@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import * as pty from "node-pty";
-import type { AgentState, SessionMeta, SessionStatus } from "../protocol.ts";
+import type { AgentState, GitInfo, SessionMeta, SessionStatus } from "../protocol.ts";
 
 const MAX_BUFFER = 256 * 1024; // keep the last 256KB of PTY output per session
 
@@ -27,6 +27,7 @@ export type SessionSpec = {
   cwd: string;
   name?: string;
   parentId?: string;
+  git?: GitInfo;
   cols: number;
   rows: number;
   env: NodeJS.ProcessEnv;
@@ -44,6 +45,7 @@ export class AgentSession extends EventEmitter {
   readonly cwd: string;
   readonly name?: string;
   readonly parentId?: string;
+  readonly git?: GitInfo;
   readonly createdAt = Date.now();
 
   status: SessionStatus = "starting";
@@ -66,6 +68,7 @@ export class AgentSession extends EventEmitter {
     this.cwd = spec.cwd;
     this.name = spec.name;
     this.parentId = spec.parentId;
+    this.git = spec.git;
 
     this.term = pty.spawn(spec.command, spec.args, {
       name: "xterm-256color",
@@ -185,6 +188,7 @@ export class AgentSession extends EventEmitter {
       cwd: this.cwd,
       name: this.name,
       parentId: this.parentId,
+      git: this.git,
       status: this.status,
       agentState: this.agentState,
       exitCode: this.exitCode,

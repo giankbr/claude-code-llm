@@ -80,6 +80,7 @@ export class SessionManager {
       cwd: options.cwd || process.cwd(),
       name: options.name,
       parentId: options.parentId,
+      git: options.git,
       cols: options.cols || 120,
       rows: options.rows || 32,
       env: {

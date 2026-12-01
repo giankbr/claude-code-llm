@@ -5,8 +5,17 @@ import {
   OrchestratorClient,
 } from "../client.ts";
 import { daemonEntry } from "../paths.ts";
-import type { SessionMeta } from "../protocol.ts";
+import type { GitInfo, SessionMeta } from "../protocol.ts";
 import { accent, renderSessionList, spawnedCard } from "../render.ts";
+import {
+  commitAll,
+  createWorktree,
+  diffSummary,
+  openPr,
+  pushBranch,
+  removeWorktree,
+  repoRoot,
+} from "../git.ts";
 
 const argv = process.argv.slice(2);
 
@@ -57,18 +66,37 @@ async function cmdRun(args: string[]): Promise<void> {
     head = args.slice(0, dashIdx);
     raw = args.slice(dashIdx + 1);
   }
-  const { rest, flags } = parseFlags(head, ["follow", "attach", "bg", "no-parent"]);
+  const { rest, flags } = parseFlags(head, [
+    "follow",
+    "attach",
+    "bg",
+    "no-parent",
+    "branch",
+    "worktree",
+  ]);
 
   // Link to the spawning agent's session unless opted out.
   const parentId = flags["no-parent"]
     ? undefined
     : (flags.parent as string | undefined) || process.env.MAESTRO_SESSION;
 
+  const cwd = (flags.cwd as string) || process.cwd();
   const options: Record<string, unknown> = {
-    cwd: (flags.cwd as string) || process.cwd(),
+    cwd,
     name: flags.name as string | undefined,
     parentId,
   };
+
+  // T3-style: give this session its own git worktree + branch.
+  let git: GitInfo | undefined;
+  if (flags.branch || flags.worktree) {
+    const repo = repoRoot(cwd);
+    if (!repo) die("--branch needs a git repository (run inside one, or pass --cwd)");
+    const key = Math.random().toString(36).slice(2, 8);
+    git = createWorktree(repo!, key, flags.name as string | undefined);
+    options.cwd = git.worktree;
+    options.git = git;
+  }
   if (raw.length > 0) {
     options.command = raw[0];
     options.args = raw.slice(1);
@@ -157,6 +185,76 @@ async function cmdReport(args: string[]): Promise<void> {
   });
 }
 
+async function sessionMeta(id: string): Promise<SessionMeta> {
+  return withClient(async (client) => {
+    const list = await client.request<SessionMeta[]>({ type: "list" });
+    const m = list.find((s) => s.id === id);
+    if (!m) die(`No session ${id}`);
+    return m!;
+  });
+}
+
+function requireGit(m: SessionMeta): GitInfo {
+  if (!m.git) die(`${m.id} has no branch — spawn it with 'maestro run --branch'`);
+  return m.git!;
+}
+
+async function cmdDiff(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro diff <id>");
+  const git = requireGit(await sessionMeta(id));
+  console.log(accent(git.branch) + pc.dim(` ← ${git.base}`));
+  console.log(diffSummary(git));
+}
+
+async function cmdCommit(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro commit <id> [-m <message>]");
+  // Everything after -m / --message is the commit message (quotes optional).
+  const tail = args.slice(1);
+  const mi = tail.findIndex((a) => a === "-m" || a === "--message");
+  const message = mi !== -1 ? tail.slice(mi + 1).join(" ") || undefined : undefined;
+  const git = requireGit(await sessionMeta(id));
+  const r = commitAll(git, message);
+  if (!r.ok) die(r.err || r.out || "commit failed");
+  console.log(accent("committed ") + pc.dim(git.branch) + "\n" + r.out);
+}
+
+async function cmdPush(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro push <id>");
+  const git = requireGit(await sessionMeta(id));
+  const r = pushBranch(git);
+  console.log(r.ok ? accent(`pushed ${git.branch}`) : pc.red(r.err || r.out));
+  if (!r.ok) process.exit(1);
+}
+
+async function cmdPr(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro pr <id>");
+  const git = requireGit(await sessionMeta(id));
+  const r = openPr(git);
+  if (!r.ok) die(r.err || r.out || "gh pr create failed (is `gh` installed and authed?)");
+  console.log(accent("PR opened") + "\n" + r.out);
+}
+
+async function cmdRm(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro rm <id>");
+  const m = await sessionMeta(id);
+  await withClient((client) => client.request({ type: "kill", sessionId: id }));
+  if (m.git) {
+    const r = removeWorktree(m.git);
+    console.log(
+      r.ok
+        ? pc.dim(`killed ${id}, removed worktree (branch ${m.git.branch} kept)`)
+        : pc.dim(`killed ${id}; worktree remove: ${r.err || r.out}`)
+    );
+  } else {
+    console.log(pc.dim(`killed ${id}`));
+  }
+}
+
 async function cmdState(args: string[]): Promise<void> {
   const st = (args[0] || "").toLowerCase();
   const valid = ["working", "idle", "done", "blocked"];
@@ -193,13 +291,18 @@ function help(): void {
     `${accent(pc.bold("maestro"))} ${pc.dim("· the control plane for coding agents")}\n\n` +
       `  ${cmd("maestro run")} <preset> [args]       spawn an agent ${pc.dim("(claude · codex · opencode · bash)")}\n` +
       `  ${cmd("maestro run")} -- <cmd> [args]       spawn a raw command\n` +
-      `      ${pc.dim("--name <label>  --cwd <dir>  --follow")}\n` +
+      `      ${pc.dim("--name <label>  --cwd <dir>  --follow  --branch")}\n` +
       `  ${cmd("maestro ls")}                        list sessions\n` +
       `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
       `  ${cmd("maestro report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
       `  ${cmd("maestro state")} <working|idle|done|blocked>  ${pc.dim("(from inside) report status")}\n` +
+      `  ${cmd("maestro diff")} <id>                 show the session branch's changes\n` +
+      `  ${cmd("maestro commit")} <id> ${pc.dim("[-m msg]")}      commit the session's worktree\n` +
+      `  ${cmd("maestro push")} <id>                 push the session branch\n` +
+      `  ${cmd("maestro pr")} <id>                   open a PR ${pc.dim("(gh)")}\n` +
       `  ${cmd("maestro kill")} <id>                 terminate a session\n` +
+      `  ${cmd("maestro rm")} <id>                   kill + remove worktree ${pc.dim("(keeps branch)")}\n` +
       `  ${cmd("maestro daemon")} <start|stop|status>\n` +
       `\n  ${pc.dim("agent-to-agent: inside a session, spawn helpers with")} ${accent(
         "maestro run --name reviewer claude"
@@ -223,6 +326,16 @@ async function main(): Promise<void> {
       return cmdReport(rest);
     case "state":
       return cmdState(rest);
+    case "diff":
+      return cmdDiff(rest);
+    case "commit":
+      return cmdCommit(rest);
+    case "push":
+      return cmdPush(rest);
+    case "pr":
+      return cmdPr(rest);
+    case "rm":
+      return cmdRm(rest);
     case "kill":
       return cmdKill(rest);
     case "daemon":

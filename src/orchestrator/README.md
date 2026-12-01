@@ -30,7 +30,12 @@ maestro logs <id> [--follow] [--tail N]
 maestro send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
 maestro report <text>              # (inside a session) deliver a report to the parent
 maestro state <working|idle|done|blocked>  # (inside a session) report status
+maestro diff <id>                  # the session branch's changes
+maestro commit <id> [-m <msg>]     # commit the session's worktree (auto msg if none)
+maestro push <id>                  # push the session branch
+maestro pr <id>                    # open a PR (gh, auto title/body)
 maestro kill <id>                  # SIGTERM, escalates to SIGKILL after 2s
+maestro rm <id>                    # kill + remove worktree (keeps the branch)
 maestro daemon <start|stop|status> # the daemon auto-starts on first `run`
 ```
 
@@ -65,6 +70,24 @@ printf '\e]7501;state=blocked\e\\' # or emit the escape directly (any language)
 Unknown aliases map through (`busy`→working, `waiting`→blocked). The sequence is
 stripped from logs, and split-across-chunk escapes are reassembled.
 
+## Git per task (T3-style)
+
+`maestro run --branch` gives a session its own git worktree and branch, so the
+agent works in isolation without touching your checkout:
+
+```bash
+maestro run --branch --name fix claude   # worktree under ~/.maestro/worktrees,
+                                          # branch maestro/fix-<key> off current HEAD
+maestro diff   <id>                       # status + diffstat vs base
+maestro commit <id> -m "fix the thing"    # stage + commit in the worktree
+maestro push   <id>                       # push -u origin <branch>
+maestro pr     <id>                       # gh pr create --fill
+maestro rm     <id>                       # kill + git worktree remove (branch kept)
+```
+
+Git runs client-side in the worktree; the daemon just stores each session's
+`{repo, branch, worktree, base}` so the commands can find it by id.
+
 ## Layout
 
 | File | Role |
@@ -82,6 +105,6 @@ stripped from logs, and split-across-chunk escapes are reassembled.
 - [x] **Phase 1** — core daemon + PTY spawn, `maestro` CLI (run/ls/logs/send/kill)
 - [x] **Phase 2** — agent-to-agent: parent/child lineage, `maestro report`, exit notices, tree `ls`
 - [x] **Phase 3** — status protocol (OSC 7501: working/idle/done/blocked), shown in `ls`
-- [ ] **Phase 4** — git-per-task: worktree+branch per session, commit/push/PR (T3-style)
+- [x] **Phase 4** — git-per-task: worktree+branch per session, diff/commit/push/pr/rm (T3-style)
 - [ ] **Phase 5** — TUI multi-pane viewer
 - [ ] later — SSH multi-machine, GUI

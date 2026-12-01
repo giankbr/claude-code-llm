@@ -5,6 +5,14 @@ export type SessionStatus = "starting" | "running" | "exited";
 /** Self-reported agent state via the OSC 7501 status protocol (Herdr-style). */
 export type AgentState = "working" | "idle" | "done" | "blocked";
 
+/** Per-session git worktree + branch (T3 "every thread on its own branch"). */
+export type GitInfo = {
+  repo: string;
+  branch: string;
+  worktree: string;
+  base: string;
+};
+
 export type SpawnOptions = {
   /** Preset name (claude, codex, opencode, bash, maestro) OR omitted when `command` is given. */
   agent?: string;
@@ -19,6 +27,8 @@ export type SpawnOptions = {
   env?: Record<string, string>;
   /** Parent session id — set when one agent spawns another. */
   parentId?: string;
+  /** Dedicated git worktree/branch, when the session was spawned with --branch. */
+  git?: GitInfo;
 };
 
 export type SessionMeta = {
@@ -35,6 +45,7 @@ export type SessionMeta = {
   createdAt: number;
   lastDataAt?: number;
   parentId?: string;
+  git?: GitInfo;
 };
 
 export type Request =
