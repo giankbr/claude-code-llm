@@ -18,6 +18,17 @@ function nextReqId(): string {
   return `r${Date.now()}-${reqCounter}`;
 }
 
+// Active daemon socket. Overridden (to a local SSH-forwarded socket) for a
+// remote machine; `remoteMode` then stops us from spawning a local daemon.
+let activeSocket = SOCKET_PATH;
+let remoteMode = false;
+
+/** Point the client at a different socket (e.g. an SSH-forwarded remote daemon). */
+export function useSocket(sock: string): void {
+  activeSocket = sock;
+  remoteMode = true;
+}
+
 /** Thin NDJSON client over the daemon's unix socket. */
 export class OrchestratorClient {
   private readonly sock: net.Socket;
@@ -28,7 +39,7 @@ export class OrchestratorClient {
 
   static connect(): Promise<OrchestratorClient> {
     return new Promise((resolve, reject) => {
-      const sock = net.connect(SOCKET_PATH);
+      const sock = net.connect(activeSocket);
       sock.setEncoding("utf8");
       sock.once("connect", () => resolve(new OrchestratorClient(sock)));
       sock.once("error", reject);
@@ -100,7 +111,7 @@ export class OrchestratorClient {
 
 /** True if a daemon answers a ping within `timeoutMs`. */
 export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
-  if (!existsSync(SOCKET_PATH)) return false;
+  if (!remoteMode && !existsSync(activeSocket)) return false;
   try {
     const client = await OrchestratorClient.connect();
     const ok = await Promise.race([
@@ -117,6 +128,10 @@ export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
 /** Start the daemon detached (under Node, for node-pty) and wait until it answers. */
 export async function ensureDaemon(): Promise<void> {
   if (await isDaemonRunning()) return;
+  // Never spawn a local daemon for a remote machine — the tunnel must reach one.
+  if (remoteMode) {
+    throw new Error("remote daemon not reachable — is `maestro daemon start` running there?");
+  }
   const node = process.env.MAESTRO_NODE || "node";
   const child = spawn(node, [daemonEntry()], {
     detached: true,
