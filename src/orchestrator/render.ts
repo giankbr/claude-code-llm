@@ -109,6 +109,21 @@ export function sanitizeForDisplay(s: string): string {
     .replace(BARE_CTRL, "");
 }
 
+// eslint-disable-next-line no-control-regex
+const CURSOR_FWD = /\x1b\[(\d*)C/g;
+
+/**
+ * Turn a terminal emulator's serialized screen (SerializeAddon output) into
+ * display text: cursor-forward gaps become real spaces, colour is kept. The
+ * emulator has already resolved cursor positioning, so this renders faithfully.
+ */
+export function screenToDisplay(serialized: string): string {
+  const spaced = serialized.replace(CURSOR_FWD, (_m, n: string) =>
+    " ".repeat(Math.min(400, parseInt(n || "1", 10)))
+  );
+  return sanitizeForDisplay(spaced).replace(/\n{3,}/g, "\n\n").replace(/[ \t]+\n/g, "\n");
+}
+
 /** Replace $HOME with ~ and keep the tail readable. */
 export function shortPath(p: string): string {
   const home = os.homedir();

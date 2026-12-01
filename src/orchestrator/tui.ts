@@ -1,10 +1,8 @@
 import path from "node:path";
 import blessed from "blessed";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
-import { age, sanitizeForDisplay, shortPath } from "./render.ts";
+import { age, screenToDisplay, shortPath } from "./render.ts";
 import type { SessionMeta } from "./protocol.ts";
-
-const MAX_LOG = 200 * 1024;
 
 type Item = { s: SessionMeta; depth: number };
 
@@ -136,15 +134,6 @@ export async function runTui(): Promise<void> {
   let items: Item[] = [];
   let selIdx = 0;
   let currentId: string | null = null;
-  let followClient: OrchestratorClient | null = null;
-  let logBuf = "";
-
-  const setLog = (text: string) => {
-    logBuf = text.length > MAX_LOG ? text.slice(text.length - MAX_LOG) : text;
-    logBox.setContent(sanitizeForDisplay(logBuf));
-    logBox.setScrollPerc(100);
-    screen.render();
-  };
 
   const renderSidebar = () => {
     if (items.length === 0) {
@@ -158,37 +147,42 @@ export async function runTui(): Promise<void> {
     screen.render();
   };
 
-  const switchFollow = async (id: string) => {
-    if (id === currentId) return;
-    currentId = id;
-    if (followClient) followClient.close();
-    logBuf = "";
-    logBox.setContent("");
+  const selectedId = (): string | null => items[selIdx]?.s.id ?? null;
+
+  // Poll the emulator-rendered screen of the selected session (faithful preview).
+  const renderScreen = async () => {
+    const id = currentId;
+    if (!id) {
+      logBox.setContent("");
+      logBox.setLabel(" output ");
+      screen.render();
+      return;
+    }
     const m = items.find((it) => it.s.id === id)?.s;
     const sub = m ? ` · ${m.git ? m.git.branch + " · " : ""}${shortPath(m.cwd)}` : "";
     logBox.setLabel(` output · ${id}${sub} `);
-    screen.render();
     try {
-      followClient = await OrchestratorClient.connect();
-      const snapshot = await followClient.follow({ sessionId: id }, (e) => {
-        if (e.sessionId !== currentId) return;
-        if (e.event === "data") setLog(logBuf + e.chunk);
-        else if (e.event === "exit") setLog(logBuf + `\n[exited ${e.exitCode}]\n`);
-      });
-      setLog(snapshot);
-    } catch (err) {
-      setLog(`(could not attach: ${err instanceof Error ? err.message : err})`);
+      const raw = await control.request<string>({ type: "screen", sessionId: id });
+      logBox.setContent(screenToDisplay(raw));
+      logBox.setScrollPerc(100);
+    } catch {
+      // session may be gone
     }
+    screen.render();
   };
 
-  const selectedId = (): string | null => items[selIdx]?.s.id ?? null;
+  const select = (id: string | null) => {
+    if (id === currentId) return;
+    currentId = id;
+    logBox.setContent("");
+    void renderScreen();
+  };
 
   const move = (delta: number) => {
     if (items.length === 0) return;
     selIdx = Math.min(items.length - 1, Math.max(0, selIdx + delta));
     renderSidebar();
-    const id = selectedId();
-    if (id) void switchFollow(id);
+    select(selectedId());
   };
 
   const refresh = async () => {
@@ -198,14 +192,13 @@ export async function runTui(): Promise<void> {
       if (selIdx >= items.length) selIdx = Math.max(0, items.length - 1);
       renderSidebar();
       const id = selectedId();
-      if (id && id !== currentId) void switchFollow(id);
+      if (id && id !== currentId) select(id);
     } catch {
       // daemon may have gone away
     }
   };
 
   const quit = () => {
-    if (followClient) followClient.close();
     control.close();
     screen.destroy();
     process.exit(0);
@@ -243,4 +236,5 @@ export async function runTui(): Promise<void> {
   sidebar.focus();
   await refresh();
   setInterval(refresh, 1000);
+  setInterval(renderScreen, 400); // faithful live preview of the selected session
 }

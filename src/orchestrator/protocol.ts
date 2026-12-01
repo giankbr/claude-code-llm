@@ -53,6 +53,8 @@ export type Request =
   | { id: string; type: "spawn"; options: SpawnOptions }
   | { id: string; type: "list" }
   | { id: string; type: "logs"; sessionId: string; tail?: number; follow?: boolean }
+  /** Faithfully rendered current screen (emulator), for previews. */
+  | { id: string; type: "screen"; sessionId: string }
   | { id: string; type: "send"; sessionId: string; data: string; enter?: boolean }
   | { id: string; type: "kill"; sessionId: string; signal?: NodeJS.Signals }
   | { id: string; type: "resize"; sessionId: string; cols: number; rows: number }

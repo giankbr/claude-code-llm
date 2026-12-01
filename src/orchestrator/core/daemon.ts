@@ -87,6 +87,12 @@ class Daemon {
           return;
         }
 
+        case "screen": {
+          const session = this.manager.get(req.sessionId);
+          if (!session) throw new Error(`No session ${req.sessionId}`);
+          return send(sock, { id: req.id, ok: true, data: session.screen() });
+        }
+
         case "send": {
           const session = this.manager.get(req.sessionId);
           if (!session) throw new Error(`No session ${req.sessionId}`);
