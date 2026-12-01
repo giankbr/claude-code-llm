@@ -81,6 +81,31 @@ export function age(ts: number): string {
   return `${Math.floor(h / 24)}d`;
 }
 
+/**
+ * Clean raw PTY output for a non-emulating display pane: keep SGR colour, drop
+ * everything a real terminal would *act on* rather than print (cursor moves,
+ * mode sets, OSC title/cwd, charset selects, bracketed paste, bare control
+ * bytes). Without this, those escapes leak as literal junk like `[K`, `]2;…`.
+ */
+/* eslint-disable no-control-regex */
+const OSC_ANY = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g; // OSC title/cwd/icon, BEL- or ST-terminated
+const CSI_NON_SGR = /\x1b\[[0-9;?<>=!]*[@-ln-~]/g; // every CSI except SGR colour (final 'm')
+const CHARSET_ESC = /\x1b[()][0-9A-Za-z]/g; // G0/G1 charset selects
+const LONE_ESC = /\x1b[^[\]]/g; // 2-byte escapes (save/restore cursor, keypad…), never CSI/OSC
+const BARE_CTRL = /[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f]/g; // control bytes except \t \n ESC
+/* eslint-enable no-control-regex */
+
+export function sanitizeForDisplay(s: string): string {
+  return s
+    .replace(OSC_ANY, "")
+    .replace(CSI_NON_SGR, "")
+    .replace(CHARSET_ESC, "")
+    .replace(LONE_ESC, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(BARE_CTRL, "");
+}
+
 /** Replace $HOME with ~ and keep the tail readable. */
 export function shortPath(p: string): string {
   const home = os.homedir();
