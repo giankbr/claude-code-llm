@@ -268,6 +268,68 @@ async function cmdTui(): Promise<void> {
   await runTui();
 }
 
+/** Full raw passthrough to a session's PTY (like `tmux attach`); detach with Ctrl-]. */
+async function cmdAttach(args: string[]): Promise<void> {
+  const id = args[0];
+  if (!id) die("Usage: maestro attach <id>   (detach: Ctrl-])");
+  await ensureDaemon();
+  const out = process.stdout;
+  const inp = process.stdin;
+
+  const outClient = await OrchestratorClient.connect();
+  const ctrlClient = await OrchestratorClient.connect();
+
+  const sendResize = () => {
+    if (out.columns && out.rows) {
+      ctrlClient.request({ type: "resize", sessionId: id, cols: out.columns, rows: out.rows }).catch(() => {});
+    }
+  };
+
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    try {
+      if (inp.isTTY) inp.setRawMode(false);
+    } catch {
+      // ignore
+    }
+    inp.pause();
+    out.write("\x1b[?1049l"); // leave alt-screen
+    outClient.close();
+    ctrlClient.close();
+    console.log(pc.dim(`\ndetached from ${id}`));
+    process.exit(0);
+  };
+
+  out.write("\x1b[?1049h\x1b[2J\x1b[H"); // alt-screen + clear
+  console.log(pc.dim(`attached to ${id} — Ctrl-] to detach`));
+
+  if (inp.isTTY) inp.setRawMode(true);
+  inp.resume();
+  inp.on("data", (buf: Buffer) => {
+    if (buf.length === 1 && buf[0] === 0x1d) return cleanup(); // Ctrl-]
+    ctrlClient.request({ type: "send", sessionId: id, data: buf.toString("utf8"), enter: false }).catch(() => {});
+  });
+  out.on("resize", sendResize);
+
+  try {
+    const snapshot = await outClient.follow({ sessionId: id }, (e) => {
+      if (e.sessionId !== id) return;
+      if (e.event === "data") out.write(e.chunk);
+      else if (e.event === "exit") {
+        out.write(`\r\n[exited ${e.exitCode}]\r\n`);
+        cleanup();
+      }
+    });
+    out.write(snapshot);
+    sendResize(); // nudge full-screen apps to repaint at our size
+  } catch (err) {
+    cleanup();
+    die(`attach failed: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
 async function cmdDaemon(args: string[]): Promise<void> {
   const sub = args[0];
   if (sub === "start") {
@@ -299,6 +361,7 @@ function help(): void {
       `      ${pc.dim("--name <label>  --cwd <dir>  --follow  --branch")}\n` +
       `  ${cmd("maestro ls")}                        list sessions\n` +
       `  ${cmd("maestro tui")}                       live multi-pane dashboard\n` +
+      `  ${cmd("maestro attach")} <id>               full-screen attach to a session ${pc.dim("(Ctrl-] detach)")}\n` +
       `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
       `  ${cmd("maestro report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
@@ -327,6 +390,9 @@ async function main(): Promise<void> {
     case "tui":
     case "ui":
       return cmdTui();
+    case "attach":
+    case "a":
+      return cmdAttach(rest);
     case "logs":
       return cmdLogs(rest);
     case "send":

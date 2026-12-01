@@ -123,7 +123,7 @@ export async function runTui(): Promise<void> {
     left: 0,
     right: 0,
     height: 3,
-    label: " send ▸  (↑↓/jk select · Tab focus · Enter send · x kill · q quit) ",
+    label: " send ▸  (↑↓/jk select · Tab focus · Enter send · x kill · q quit · `maestro attach <id>` for full-screen) ",
     inputOnFocus: true,
     border: { type: "line" },
     style: { border: { fg: "gray" } },

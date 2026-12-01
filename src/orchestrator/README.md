@@ -27,6 +27,7 @@ maestro run -- <cmd> [args]        # spawn any raw command in a PTY
   --name <label>  --cwd <dir>  --follow
 maestro ls                         # list sessions (id, status, agent, exit code, cwd)
 maestro tui                        # live multi-pane dashboard (sidebar · output · input)
+maestro attach <id>                # full-screen passthrough to a session (Ctrl-] to detach)
 maestro logs <id> [--follow] [--tail N]
 maestro send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
 maestro report <text>              # (inside a session) deliver a report to the parent
@@ -101,8 +102,18 @@ A live blessed dashboard (runs under Node):
 
 The output pane streams sanitized output — SGR colour is kept, but cursor-move,
 mode-set and OSC escapes are stripped (it is not a full terminal emulator), so a
-full-screen agent UI (e.g. interactive `claude`) shows its text without exact
-layout. True per-pane emulation is left to the GUI phase.
+full-screen agent UI (e.g. interactive `claude`) reads as a scrolling preview,
+not an exact screen.
+
+For full interaction with a full-screen agent, **attach**:
+
+```bash
+maestro attach <id>   # raw bidirectional passthrough to the real terminal
+                      # (the agent renders exactly); Ctrl-] to detach
+```
+
+`attach` gives the overview (TUI) + real-terminal split that Herdr uses; true
+in-pane emulation is left to the GUI phase.
 
 ## Layout
 

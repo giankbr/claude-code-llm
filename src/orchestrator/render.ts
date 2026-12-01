@@ -89,7 +89,8 @@ export function age(ts: number): string {
  */
 /* eslint-disable no-control-regex */
 const OSC_ANY = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g; // OSC title/cwd/icon, BEL- or ST-terminated
-const CSI_NON_SGR = /\x1b\[[0-9;?<>=!]*[@-ln-~]/g; // every CSI except SGR colour (final 'm')
+const CSI_PRIVATE = /\x1b\[[?<>=][0-9;]*[@-~]/g; // private/device CSI (e.g. [>4;2m, [?25l) — never colour
+const CSI_NON_SGR = /\x1b\[[0-9;]*[@-ln-~]/g; // every remaining CSI except SGR colour (final 'm')
 const CHARSET_ESC = /\x1b[()][0-9A-Za-z]/g; // G0/G1 charset selects
 const LONE_ESC = /\x1b[^[\]]/g; // 2-byte escapes (save/restore cursor, keypad…), never CSI/OSC
 const BARE_CTRL = /[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f]/g; // control bytes except \t \n ESC
@@ -98,6 +99,7 @@ const BARE_CTRL = /[\x00-\x08\x0b\x0c\x0e-\x1a\x1c-\x1f\x7f]/g; // control bytes
 export function sanitizeForDisplay(s: string): string {
   return s
     .replace(OSC_ANY, "")
+    .replace(CSI_PRIVATE, "")
     .replace(CSI_NON_SGR, "")
     .replace(CHARSET_ESC, "")
     .replace(LONE_ESC, "")
