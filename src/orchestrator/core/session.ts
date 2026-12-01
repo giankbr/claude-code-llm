@@ -1,6 +1,20 @@
 import { EventEmitter } from "node:events";
 import * as pty from "node-pty";
+import XtermHeadless from "@xterm/headless";
+import XtermSerialize from "@xterm/addon-serialize";
 import type { AgentState, GitInfo, SessionMeta, SessionStatus } from "../protocol.ts";
+
+// @xterm/* are CJS; pull the ctors off the default export.
+const { Terminal } = XtermHeadless as unknown as { Terminal: new (opts: unknown) => XtermTerminal };
+const { SerializeAddon } = XtermSerialize as unknown as { SerializeAddon: new () => XtermSerializeAddon };
+
+type XtermTerminal = {
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  loadAddon(addon: unknown): void;
+  dispose(): void;
+};
+type XtermSerializeAddon = { serialize(opts?: { scrollback?: number }): string };
 
 const MAX_BUFFER = 256 * 1024; // keep the last 256KB of PTY output per session
 
@@ -58,6 +72,9 @@ export class AgentSession extends EventEmitter {
   private buffer = "";
   /** Holds an OSC 7501 fragment split across PTY chunks. */
   private oscPending = "";
+  /** Headless terminal emulator — renders a faithful screen for previews. */
+  private readonly emu: XtermTerminal;
+  private readonly ser: XtermSerializeAddon;
 
   constructor(spec: SessionSpec) {
     super();
@@ -79,8 +96,13 @@ export class AgentSession extends EventEmitter {
     });
     this.status = "running";
 
+    this.emu = new Terminal({ cols: spec.cols, rows: spec.rows, allowProposedApi: true, scrollback: 1000 });
+    this.ser = new SerializeAddon();
+    this.emu.loadAddon(this.ser);
+
     this.term.onData((chunk) => {
       this.lastDataAt = Date.now();
+      this.emu.write(chunk); // feed the emulator the true stream
       const clean = this.extractOsc(chunk);
       if (!clean) return;
       this.buffer += clean;
@@ -96,6 +118,14 @@ export class AgentSession extends EventEmitter {
       this.emit("exit", exitCode);
       this.emit("status", this.status);
     });
+  }
+
+  dispose(): void {
+    try {
+      this.emu.dispose();
+    } catch {
+      // ignore
+    }
   }
 
   /** Strip any complete OSC 7501 sequences (applying them) and return the rest. */
@@ -146,8 +176,18 @@ export class AgentSession extends EventEmitter {
   resize(cols: number, rows: number): void {
     try {
       this.term.resize(cols, rows);
+      this.emu.resize(cols, rows);
     } catch {
       // terminal may have exited
+    }
+  }
+
+  /** Faithfully rendered current screen (emulator output), for previews. */
+  screen(): string {
+    try {
+      return this.ser.serialize({ scrollback: 400 });
+    } catch {
+      return this.buffer;
     }
   }
 

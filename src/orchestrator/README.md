@@ -100,12 +100,12 @@ A live blessed dashboard (runs under Node):
 - **Input bar** — type and press Enter to send a line to that session.
 - Keys: `↑/↓` navigate, `Tab` toggle list/input, `k` kill, `q` quit.
 
-The output pane streams sanitized output — SGR colour is kept, but cursor-move,
-mode-set and OSC escapes are stripped (it is not a full terminal emulator), so a
-full-screen agent UI (e.g. interactive `claude`) reads as a scrolling preview,
-not an exact screen.
+The output pane shows a **faithfully rendered screen**: each session runs through
+a headless terminal emulator (`@xterm/headless`) on the daemon, and the TUI polls
+its serialized screen (`screen` request), so full-screen agents like interactive
+`claude` render with correct layout and colour — not a smushed tail.
 
-For full interaction with a full-screen agent, **attach**:
+For full *interaction* with a full-screen agent, **attach**:
 
 ```bash
 maestro attach <id>   # raw bidirectional passthrough to the real terminal
@@ -136,4 +136,5 @@ in-pane emulation is left to the GUI phase.
 - [x] **Phase 3** — status protocol (OSC 7501: working/idle/done/blocked), shown in `ls`
 - [x] **Phase 4** — git-per-task: worktree+branch per session, diff/commit/push/pr/rm (T3-style)
 - [x] **Phase 5** — TUI multi-pane dashboard (blessed): sidebar · live output · input
-- [ ] later — full per-pane terminal emulation, SSH multi-machine, GUI (Tauri on the daemon)
+- [x] **Terminal emulation** — headless `@xterm/headless` per session; `screen` request renders a faithful preview in the TUI
+- [ ] next — SSH multi-machine, GUI (Tauri on the daemon), polish (config/tests)
