@@ -263,6 +263,11 @@ async function cmdState(args: string[]): Promise<void> {
   process.stdout.write(`\x1b]7501;state=${st}\x1b\\`);
 }
 
+async function cmdTui(): Promise<void> {
+  const { runTui } = await import("../tui.ts");
+  await runTui();
+}
+
 async function cmdDaemon(args: string[]): Promise<void> {
   const sub = args[0];
   if (sub === "start") {
@@ -293,6 +298,7 @@ function help(): void {
       `  ${cmd("maestro run")} -- <cmd> [args]       spawn a raw command\n` +
       `      ${pc.dim("--name <label>  --cwd <dir>  --follow  --branch")}\n` +
       `  ${cmd("maestro ls")}                        list sessions\n` +
+      `  ${cmd("maestro tui")}                       live multi-pane dashboard\n` +
       `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
       `  ${cmd("maestro report")} <text>              ${pc.dim("(from inside a session) report to parent")}\n` +
@@ -318,6 +324,9 @@ async function main(): Promise<void> {
     case "ls":
     case "list":
       return cmdList();
+    case "tui":
+    case "ui":
+      return cmdTui();
     case "logs":
       return cmdLogs(rest);
     case "send":

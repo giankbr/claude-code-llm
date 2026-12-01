@@ -26,6 +26,7 @@ maestro run claude                 # spawn a preset agent (claude|codex|opencode
 maestro run -- <cmd> [args]        # spawn any raw command in a PTY
   --name <label>  --cwd <dir>  --follow
 maestro ls                         # list sessions (id, status, agent, exit code, cwd)
+maestro tui                        # live multi-pane dashboard (sidebar · output · input)
 maestro logs <id> [--follow] [--tail N]
 maestro send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
 maestro report <text>              # (inside a session) deliver a report to the parent
@@ -88,6 +89,20 @@ maestro rm     <id>                       # kill + git worktree remove (branch k
 Git runs client-side in the worktree; the daemon just stores each session's
 `{repo, branch, worktree, base}` so the commands can find it by id.
 
+## TUI (`maestro tui`)
+
+A live blessed dashboard (runs under Node):
+
+- **Sidebar** — the session forest with status glyphs and self-reported state,
+  updated every second.
+- **Output pane** — streams the highlighted session's PTY output live.
+- **Input bar** — type and press Enter to send a line to that session.
+- Keys: `↑/↓` navigate, `Tab` toggle list/input, `k` kill, `q` quit.
+
+The output pane shows streamed output; it is not a full terminal emulator, so a
+full-screen agent UI (e.g. interactive `claude`) renders roughly — true
+per-pane emulation is left to the GUI phase.
+
 ## Layout
 
 | File | Role |
@@ -98,6 +113,8 @@ Git runs client-side in the worktree; the daemon just stores each session's
 | `core/manager.ts` | `SessionManager`: presets, spawn, id counter, lifecycle |
 | `core/daemon.ts` | unix-socket server, request dispatch, log-follow subscriptions |
 | `client.ts` | `OrchestratorClient`, `isDaemonRunning`, `ensureDaemon` (auto-start) |
+| `git.ts` | per-session worktree/branch helpers (client-side) |
+| `tui.ts` | blessed multi-pane dashboard |
 | `cli/maestro.ts` | the `maestro` command |
 
 ## Roadmap
@@ -106,5 +123,5 @@ Git runs client-side in the worktree; the daemon just stores each session's
 - [x] **Phase 2** — agent-to-agent: parent/child lineage, `maestro report`, exit notices, tree `ls`
 - [x] **Phase 3** — status protocol (OSC 7501: working/idle/done/blocked), shown in `ls`
 - [x] **Phase 4** — git-per-task: worktree+branch per session, diff/commit/push/pr/rm (T3-style)
-- [ ] **Phase 5** — TUI multi-pane viewer
-- [ ] later — SSH multi-machine, GUI
+- [x] **Phase 5** — TUI multi-pane dashboard (blessed): sidebar · live output · input
+- [ ] later — full per-pane terminal emulation, SSH multi-machine, GUI (Tauri on the daemon)
