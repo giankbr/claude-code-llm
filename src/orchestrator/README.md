@@ -28,6 +28,7 @@ maestro run -- <cmd> [args]        # spawn any raw command in a PTY
 maestro ls                         # list sessions (id, status, agent, exit code, cwd)
 maestro tui                        # live multi-pane dashboard (sidebar · output · input)
 maestro attach <id>                # full-screen passthrough to a session (Ctrl-] to detach)
+maestro web [--port N]             # browser GUI (dark, T3/Troupe-style) at 127.0.0.1:4123
 maestro logs <id> [--follow] [--tail N]
 maestro send <id> <text> [--raw]   # write input to a session (adds Enter unless --raw)
 maestro report <text>              # (inside a session) deliver a report to the parent
@@ -115,6 +116,18 @@ maestro attach <id>   # raw bidirectional passthrough to the real terminal
 `attach` gives the overview (TUI) + real-terminal split that Herdr uses; true
 in-pane emulation is left to the GUI phase.
 
+## Browser GUI (`maestro web`)
+
+A dark, T3/Troupe-style GUI in the browser — a tiny local HTTP server
+(`127.0.0.1:4123`) that proxies the daemon (poll-based, no extra deps):
+
+- grouped session sidebar with live status dots,
+- an output pane that renders the emulator screen (ANSI→HTML, colour kept),
+- spawn / send / kill controls.
+
+It reuses the same daemon as the CLI/TUI, so sessions are shared. A Tauri desktop
+shell can later just point a WebView at this URL — the GUI itself is done here.
+
 ## Multi-machine (SSH)
 
 Reach a daemon on another box over SSH — its unix socket is forwarded to a local
@@ -155,4 +168,5 @@ daemon is started best-effort via `ssh … maestro daemon start`). Machines live
 - [x] **Phase 5** — TUI multi-pane dashboard (blessed): sidebar · live output · input
 - [x] **Terminal emulation** — headless `@xterm/headless` per session; `screen` request renders a faithful preview in the TUI
 - [x] **SSH multi-machine** — `maestro machine add` + `--machine <name>` route over an SSH-forwarded socket
-- [ ] next — GUI (Tauri on the daemon), polish (config/tests)
+- [x] **GUI** — `maestro web` browser GUI (dark, T3/Troupe-style) over the daemon; Tauri shell is a thin wrapper later
+- [ ] next — polish (tests, config), then a native Tauri shell

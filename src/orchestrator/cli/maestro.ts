@@ -271,6 +271,13 @@ async function cmdTui(): Promise<void> {
   await runTui();
 }
 
+async function cmdWeb(args: string[]): Promise<void> {
+  const { flags } = parseFlags(args);
+  const port = flags.port ? Number(flags.port) : 4123;
+  const { runWeb } = await import("../web.ts");
+  await runWeb(port);
+}
+
 /** Full raw passthrough to a session's PTY (like `tmux attach`); detach with Ctrl-]. */
 async function cmdAttach(args: string[]): Promise<void> {
   const id = args[0];
@@ -394,6 +401,7 @@ function help(): void {
       `      ${pc.dim("--name <label>  --cwd <dir>  --follow  --branch")}\n` +
       `  ${cmd("maestro ls")}                        list sessions\n` +
       `  ${cmd("maestro tui")}                       live multi-pane dashboard\n` +
+      `  ${cmd("maestro web")} ${pc.dim("[--port N]")}             browser GUI (dark, T3/Troupe-style)\n` +
       `  ${cmd("maestro attach")} <id>               full-screen attach to a session ${pc.dim("(Ctrl-] detach)")}\n` +
       `  ${cmd("maestro logs")} <id> ${pc.dim("[--follow] [--tail N]")}\n` +
       `  ${cmd("maestro send")} <id> <text> ${pc.dim("[--raw]")}      write input to a session\n` +
@@ -451,6 +459,8 @@ async function main(): Promise<void> {
     case "tui":
     case "ui":
       return cmdTui();
+    case "web":
+      return cmdWeb(rest);
     case "attach":
     case "a":
       return cmdAttach(rest);
