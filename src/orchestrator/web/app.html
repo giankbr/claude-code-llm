@@ -34,7 +34,7 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{background:var(--bg);color:var(--fg);font:14px/20px var(--fsans);-webkit-font-smoothing:antialiased;
-    display:grid;grid-template-rows:44px 1fr;height:100vh;overflow:hidden}
+    display:grid;grid-template-rows:1fr;height:100vh;overflow:hidden}
   ::selection{background:rgba(59,158,255,.25)}
   *::-webkit-scrollbar{width:8px;height:8px}
   *::-webkit-scrollbar-thumb{background:rgba(229,229,230,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
@@ -70,24 +70,61 @@
   select.field{appearance:none;-webkit-appearance:none;border:0;background:var(--muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
     box-shadow:var(--shadow-control);padding:0 28px 0 10px;font-weight:500;cursor:pointer}
 
-  /* ---- top bar ---- */
-  .topbar{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border)}
-  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
-  .brand svg{color:var(--fg)}
-  .spawnbar{margin-left:auto;display:flex;gap:8px;align-items:center}
-
   .body{display:grid;grid-template-columns:248px 1fr 280px;min-height:0;min-width:0}
+  .body.solo{grid-template-columns:248px 1fr}
+  .body.solo .ctx{display:none}
   @media(max-width:1100px){.body{grid-template-columns:248px 1fr}.ctx{display:none}}
 
-  /* ---- rail (sidebar-v2 spec: width 248, rows 30, 12/16, keycap on open chat) ---- */
+  /* ---- rail (sidebar-v2 spec: width 248, nav rows 28, rows 30, 12/16, keycap on open chat) ---- */
   aside{border-right:1px solid var(--border);min-height:0;display:flex;flex-direction:column}
-  .sec-h{height:40px;padding:12px 18px 0;color:var(--mfg);font-size:12px;line-height:16px;display:flex;gap:8px}
+  .brand{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 20px;font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
+  .nav{padding:0 8px 2px;display:flex;flex-direction:column;gap:1px;flex:0 0 auto}
+  .nrow{height:28px;width:100%;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .nrow:hover,.nrow.search:focus-within{background:var(--hover)}
+  .nrow.on{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .nrow svg{color:var(--mfg)}
+  .nrow.search{cursor:text}
+  .nrow.search input{flex:1;min-width:0;border:0;background:transparent;font-size:12px;line-height:16px;padding:0;color:var(--fg)}
+  .nrow.search input::placeholder{color:var(--fg2)}
+  .nrow.search input:focus-visible{outline:none}
+  .nrow.search kbd{font-size:12px;line-height:16px;color:var(--mfg);background:none;box-shadow:none;padding:0}
+  .sec-h{height:40px;flex:0 0 auto;padding:12px 18px 0;color:var(--mfg);font-size:12px;line-height:16px;display:flex;gap:8px}
   .sec-h .n{margin-left:auto}
   .rail{overflow:auto;padding:2px 8px 12px;flex:1}
-  .prow{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:6px;color:var(--fg2);font-size:12px;line-height:16px}
+  .pwrap{position:relative}
+  .prow{height:30px;width:100%;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .prow:hover{background:var(--hover)}
   .prow svg{color:var(--mfg)}
+  .prow .chev{display:none;transition:transform .15s var(--ease-out)}
+  .pwrap:hover .prow .fold,.pwrap:focus-within .prow .fold{display:none}
+  .pwrap:hover .prow .chev,.pwrap:focus-within .prow .chev{display:block}
+  .pwrap.open .prow .chev{transform:rotate(90deg)}
   .prow .pname{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
+  .pwrap:hover .prow,.pwrap:focus-within .prow{padding-right:36px}
+  /* row action: a sibling of the row button, shown on hover or focus */
+  .padd{position:absolute;right:10px;top:5px;width:20px;height:20px;display:none;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--mfg);cursor:pointer}
+  .pwrap:hover .padd,.pwrap:focus-within .padd{display:grid}
+  .padd:hover{background:var(--hover-pop);color:var(--fg)}
+  .pwrap:hover .ptrail,.pwrap:focus-within .ptrail{display:none}
+  .ptrail{display:flex;align-items:center;gap:6px;flex:0 0 auto}
   .pgroup{padding-bottom:4px;display:flex;flex-direction:column;gap:1px}
+  .more{height:28px;width:100%;padding:0 12px 0 35px;border:0;border-radius:6px;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;text-align:left;cursor:pointer}
+  .more:hover{background:var(--hover);color:var(--fg2)}
+  .foot{height:40px;flex:0 0 auto;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 20px;color:var(--mfg);font-size:12px;line-height:16px}
+  .foot.bad{color:var(--destructive)}
+
+  /* ---- launcher: a new thread starts from its first message ---- */
+  .launch{max-width:736px;margin:0 auto;padding-top:min(22vh,180px)}
+  .launch h1{margin:0 0 20px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.01em;text-align:center;color:var(--fg)}
+  .launch .cbox{max-width:none}
+  .launch .cfoot{flex-wrap:wrap}
+  .lsel{appearance:none;-webkit-appearance:none;height:32px;border:0;border-radius:8px;color:var(--mfg);font-size:12px;line-height:16px;padding:0 24px 0 8px;cursor:pointer;
+    background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center}
+  .lsel:hover{background-color:var(--hover-pop);color:var(--fg)}
+  .lin{height:32px;border:0;border-radius:8px;background:transparent;color:var(--fg2);font:12px/16px var(--fmono);padding:0 8px;min-width:0;flex:1 1 180px}
+  .lin::placeholder{color:var(--mfg);font-family:var(--fsans)}
+  .lin:hover,.lin:focus{background:var(--hover-pop)}
+  .lerr{margin-top:10px;color:var(--destructive);font-size:12px;line-height:16px}
   .crow{height:30px;width:100%;display:flex;align-items:center;gap:9px;padding:0 12px 0 35px;border:0;border-radius:6px;background:transparent;
     color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
   .crow:hover{background:var(--hover)}
@@ -117,10 +154,41 @@
   /* user turn: Troupe Bubble variant="tinted" */
   .msg.user{display:flex;justify-content:flex-end}
   .bubble{width:fit-content;max-width:80%;border-radius:16px;padding:10px 16px;background:var(--popover);color:var(--fg);font-size:14px;line-height:1.625;white-space:pre-wrap;overflow-wrap:anywhere}
-  /* agent turn: no bubble, full width */
-  .worked{color:var(--mfg);font-size:12px;line-height:16px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
-  #screen{margin:0;font:12.5px/1.6 var(--fmono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+  /* agent turn: no bubble, full-width prose */
+  .worked{color:var(--mfg);font-size:12px;line-height:16px;display:flex;align-items:center;gap:6px}
+  .md{font-size:14px;line-height:1.65;color:var(--fg);overflow-wrap:anywhere}
+  .md>*{margin:0}.md>*+*{margin-top:12px}
+  .md h1,.md h2,.md h3,.md h4{font-weight:600;letter-spacing:-.01em;line-height:1.35;margin-top:20px}
+  .md h1{font-size:18px}.md h2{font-size:16px}.md h3,.md h4{font-size:14px}
+  .md>:first-child{margin-top:0}
+  .md ul,.md ol{padding-left:22px}.md li+li{margin-top:4px}
+  .md a{color:var(--primary);text-decoration:none}.md a:hover{text-decoration:underline}
+  .md code{font:12.5px/1.5 var(--fmono);background:var(--muted);border-radius:4px;padding:1px 5px}
+  .md pre{background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);border-radius:8px;padding:12px 14px;overflow:auto}
+  .md pre code{background:none;padding:0;white-space:pre}
+  .md table{border-collapse:collapse;width:100%;font-size:14px}
+  .md th,.md td{text-align:left;padding:8px 16px 8px 0;border-bottom:1px solid var(--border);vertical-align:top}
+  .md th{font-weight:500;color:var(--fg2)}
+  .md .tw{overflow-x:auto}
+  /* tool calls: one quiet 12/16 row each */
+  .tools{display:flex;flex-direction:column;gap:1px}
+  .tool{height:26px;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--mfg);min-width:0}
+  .tool .verb{color:var(--fg2);flex:0 0 auto}
+  .tool .det{font-family:var(--fmono);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool .mark{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .tool.err .mark{color:var(--destructive)}
+  .note{color:var(--mfg);font-size:12px;line-height:18px}
+  /* terminal view: the agent's real screen, kept on a grid */
+  .termpanel{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);overflow:hidden}
+  .termpanel .th{height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--mfg);font-size:12px;line-height:16px;border-bottom:1px solid var(--border)}
+  #screen{margin:0;padding:12px 14px;font:12.5px/1.5 var(--fmono);white-space:pre;overflow-x:auto;color:var(--fg);background:var(--bg)}
   #screen:empty::after{content:"No output yet";color:var(--mfg);font-family:var(--fsans);font-size:12px}
+  .wide{max-width:980px}
+  /* Chat / Terminal switch (segmented track, keycap on the active one) */
+  .seg{display:inline-flex;gap:2px;margin-right:8px}
+  .seg button{height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:pointer}
+  .seg button:hover{background:var(--hover-pop);color:var(--fg)}
+  .seg button[aria-pressed="true"]{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
   .empty{max-width:736px;margin:0 auto;padding:96px 0;text-align:center;color:var(--mfg);font-size:14px}
   .empty .big{font-size:22px;line-height:28px;color:var(--fg);font-weight:500;letter-spacing:-.01em;margin-bottom:8px}
 
@@ -156,25 +224,17 @@
 </style>
 </head>
 <body>
-<div class="topbar">
-  <div class="brand">
-    <svg class="i i16" viewBox="0 0 24 24"><path d="M4 18V7l8 7 8-7v11"/></svg>maestro
-  </div>
-  <div class="spawnbar">
-    <select class="field" id="agent" aria-label="Agent">
-      <option value="claude">claude</option>
-      <option value="codex">codex</option>
-      <option value="opencode">opencode</option>
-      <option value="bash">bash</option>
-    </select>
-    <input class="field" id="sname" placeholder="Name" size="14" aria-label="Thread name" />
-    <button class="btn primary" id="spawn"><svg class="i i16" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread</button>
-  </div>
-</div>
 <div class="body">
   <aside>
+    <div class="brand"><svg class="i i16" viewBox="0 0 24 24"><path d="M4 18V7l8 7 8-7v11"/></svg>maestro</div>
+    <nav class="nav" aria-label="Main">
+      <button class="nrow" id="n-new"><svg class="i i14" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread</button>
+      <label class="nrow search"><svg class="i i14" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="Search" aria-label="Search threads" autocomplete="off" spellcheck="false" /><kbd id="q-kbd"></kbd></label>
+    </nav>
     <div class="sec-h"><span>Projects</span><span class="n nums" id="count"></span></div>
     <div class="rail" id="threads"></div>
+    <div class="foot" id="foot"></div>
   </aside>
   <main>
     <div class="crumb" id="crumb"></div>
@@ -194,9 +254,18 @@
 <script>
 const $=(s)=>document.querySelector(s);
 let sessions=[], current=null;
-// Messages the user sent this page-session, per thread (the daemon only exposes
-// the agent's live screen, not a turn log, so user turns are tracked here).
-const sent={}; let painted=null;
+// chat: what /api/messages returned for the open thread (structured turns from
+// the agent's transcript). view: the user's Chat/Terminal pick per thread.
+// pending: messages sent from here that the transcript has not recorded yet.
+let chat={available:false,items:[]}, chatKey="", painted=null;
+const view={}, pending={};
+// rail state: launching = the New thread screen is open; launchCwd = folder it
+// starts in; q = search text; collapsed = folded projects (kept across reloads).
+let launching=false, launchCwd="", launchErr="", q="", online=true, showSettled=false;
+const expanded=new Set(); const LIMIT=5;
+let collapsed=new Set();
+try{collapsed=new Set(JSON.parse(localStorage.getItem("maestro.collapsed")||"[]"))}catch{}
+function saveCollapsed(){try{localStorage.setItem("maestro.collapsed",JSON.stringify([...collapsed]))}catch{}}
 
 /* ---- ANSI → HTML (keeps colour, drops control) ---- */
 const FG={30:"#5b6069",31:"#ef4444",32:"#22c55e",33:"#eab305",34:"#3b9eff",35:"#a78bfa",36:"#38bdf8",37:"#e5e5e6",
@@ -244,7 +313,53 @@ const P={
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  tool:'<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L3 18l3 3 6.3-6.3a4 4 0 0 0 5.2-5.2l-2.7 2.7-2.5-2.5z"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
 };
+/* tool name → [icon, past-tense verb] */
+const TOOL={Read:["file","Read"],Edit:["file","Edited"],MultiEdit:["file","Edited"],Write:["file","Wrote"],NotebookEdit:["file","Edited"],
+  Bash:["term","Ran"],Grep:["search","Searched"],Glob:["search","Listed"],WebFetch:["globe","Fetched"],WebSearch:["globe","Searched the web"],
+  Agent:["spark","Delegated"],Task:["spark","Delegated"]};
+
+/* ---- markdown → HTML. Everything is escaped first; only http(s) links become anchors. ---- */
+function inline(s){
+  return s.split(/(`[^`\n]+`)/).map(part=>{
+    if(part.length>2&&part[0]==="`"&&part[part.length-1]==="`")return "<code>"+esc(part.slice(1,-1))+"</code>";
+    return esc(part)
+      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\s][^*\n]*)\*(?=[\s).,;:!?]|$)/g,"$1<em>$2</em>");
+  }).join("");
+}
+function md(src){
+  const out=[];const lines=src.replace(/\r\n/g,"\n").split("\n");let i=0;
+  const isRow=l=>/^\s*\|.*\|\s*$/.test(l), isSep=l=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  const cells=l=>l.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+  while(i<lines.length){
+    const l=lines[i];
+    if(/^\s*```/.test(l)){const buf=[];i++;while(i<lines.length&&!/^\s*```/.test(lines[i]))buf.push(lines[i++]);i++;
+      out.push("<pre><code>"+esc(buf.join("\n"))+"</code></pre>");continue}
+    if(!l.trim()){i++;continue}
+    const h=/^(#{1,4})\s+(.*)$/.exec(l);
+    if(h){const n=h[1].length;out.push(`<h${n}>${inline(h[2])}</h${n}>`);i++;continue}
+    if(isRow(l)&&i+1<lines.length&&isSep(lines[i+1])){
+      const head=cells(l);i+=2;const rows=[];while(i<lines.length&&isRow(lines[i]))rows.push(cells(lines[i++]));
+      out.push('<div class="tw"><table><thead><tr>'+head.map(c=>"<th>"+inline(c)+"</th>").join("")+"</tr></thead><tbody>"+
+        rows.map(r=>"<tr>"+r.map(c=>"<td>"+inline(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue}
+    const ul=/^\s*[-*]\s+/, ol=/^\s*\d+[.)]\s+/;
+    if(ul.test(l)||ol.test(l)){const re=ul.test(l)?ul:ol,tag=re===ul?"ul":"ol";const li=[];
+      while(i<lines.length&&(re.test(lines[i])||(/^\s{2,}\S/.test(lines[i])&&li.length))){
+        if(re.test(lines[i]))li.push(lines[i].replace(re,""));else li[li.length-1]+="\n"+lines[i].trim();i++}
+      out.push(`<${tag}>`+li.map(x=>"<li>"+inline(x).replace(/\n/g,"<br>")+"</li>").join("")+`</${tag}>`);continue}
+    const p=[];while(i<lines.length&&lines[i].trim()&&!/^\s*```/.test(lines[i])&&!/^#{1,4}\s/.test(lines[i])&&!ul.test(lines[i])&&!ol.test(lines[i])&&!(isRow(lines[i])&&i+1<lines.length&&isSep(lines[i+1])))p.push(lines[i++]);
+    out.push("<p>"+p.map(inline).join("<br>")+"</p>");
+  }
+  return out.join("");
+}
 const AGENT_ICON={claude:"spark",codex:"hex",opencode:"code",bash:"term"};
 function icon(name,cls){return `<svg class="i ${cls||"i14"}" viewBox="0 0 24 24" aria-hidden="true">${P[name]||P.term}</svg>`}
 const SPIN='<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
@@ -279,32 +394,119 @@ function stateBadge(s){
   return `<span class="state"><span class="lamp" style="background:rgba(138,143,152,.5)"></span>Idle</span>`;
 }
 
+function chatRow(s){
+  return `<button class="crow${!launching&&s.id===current?" sel":""}" data-id="${esc(s.id)}" title="${esc(s.name||s.agent)}">
+    <span class="ag">${icon(AGENT_ICON[s.agent]||"term")}</span>
+    <span class="ttl">${esc(s.name||s.agent)}</span>
+    <span class="trail">${trail(s)}</span></button>`;
+}
+function matches(s){
+  if(!q)return true;
+  return [s.name,s.agent,repoName(s),s.git&&s.git.branch,s.id].some(v=>v&&String(v).toLowerCase().includes(q));
+}
+/* project row right slot, fixed order: live work, then needs you */
+function projectTrail(list){
+  const run=list.some(s=>status(s)==="working"), need=list.filter(s=>status(s)==="needs").length;
+  return (run?`<span class="run" role="img" aria-label="Working" title="A thread is working">${SPIN}</span>`:"")+
+    (need?`<span class="needs nums" title="${need===1?"1 thread needs you":need+" threads need you"}"><span class="lamp" style="background:var(--warning)"></span>${need}</span>`:"");
+}
 function renderThreads(){
-  const el=$("#threads");$("#count").textContent=sessions.length||"";
-  if(!sessions.length){el.innerHTML='<div class="rail-empty">No threads yet. Start one with New thread.</div>';return}
+  const el=$("#threads");
+  $("#n-new").classList.toggle("on",launching);
+  const live=sessions.filter(s=>s.status!=="exited"), settled=sessions.filter(s=>s.status==="exited");
+  $("#count").textContent=live.length||"";
+  if(!sessions.length){el.innerHTML='<div class="rail-empty">No threads yet.</div>';return}
+  const shown=live.filter(matches), shownSettled=settled.filter(matches);
+  if(q&&!shown.length&&!shownSettled.length){el.innerHTML=`<div class="rail-empty">No thread matches "${esc(q)}".</div>`;return}
   const groups=new Map();
-  for(const s of sessions){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
+  for(const s of shown){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
   let html="";
   for(const [g,list] of groups){
-    html+=`<div class="pgroup"><div class="prow">${icon("folder","i16")}<span class="pname">${esc(g)}</span></div>`;
-    for(const s of list){
-      html+=`<button class="crow${s.id===current?" sel":""}" data-id="${esc(s.id)}" title="${esc(s.name||s.agent)}">
-        <span class="ag">${icon(AGENT_ICON[s.agent]||"term")}</span>
-        <span class="ttl">${esc(s.name||s.agent)}</span>
-        <span class="trail">${trail(s)}</span></button>`;
+    const open=!!q||!collapsed.has(g);
+    const cwd=(list[0].git&&list[0].git.repo)||list[0].cwd||"";
+    html+=`<div class="pgroup"><div class="pwrap${open?" open":""}">
+      <button class="prow" data-g="${esc(g)}" aria-expanded="${open}" title="${esc(shortCwd(cwd))}">
+        <span class="fold">${icon("folder","i16")}</span><span class="chev">${icon("chev","i16")}</span>
+        <span class="pname">${esc(g)}</span><span class="ptrail">${open?"":projectTrail(list)}</span></button>
+      <button class="padd" data-cwd="${esc(cwd)}" aria-label="New thread in ${esc(g)}" title="New thread in ${esc(g)}">${icon("plus","i12")}</button></div>`;
+    if(open){
+      const all=!!q||expanded.has(g)||list.length<=LIMIT;
+      // keep the open thread visible even when it sits past the fold
+      const vis=all?list:list.filter((s,i)=>i<LIMIT||s.id===current);
+      html+=vis.map(chatRow).join("");
+      if(!all)html+=`<button class="more" data-more="${esc(g)}">Show ${list.length-vis.length} more</button>`;
     }
     html+="</div>";
   }
+  if(shownSettled.length){
+    const open=!!q||showSettled;
+    html+=`<div class="pgroup"><div class="pwrap${open?" open":""}"><button class="prow" id="settled" aria-expanded="${open}">
+      <span class="fold">${icon("check","i16")}</span><span class="chev">${icon("chev","i16")}</span>
+      <span class="pname">Settled</span><span class="ptrail"><span class="age nums">${shownSettled.length}</span></span></button></div>
+      ${open?shownSettled.map(chatRow).join(""):""}</div>`;
+  }
   el.innerHTML=html;
   el.querySelectorAll(".crow").forEach(d=>d.onclick=()=>select(d.dataset.id));
+  el.querySelectorAll(".prow[data-g]").forEach(d=>d.onclick=()=>{const g=d.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);saveCollapsed();renderThreads()});
+  el.querySelectorAll(".padd").forEach(d=>d.onclick=()=>openLauncher(d.dataset.cwd));
+  el.querySelectorAll(".more").forEach(d=>d.onclick=()=>{expanded.add(d.dataset.more);renderThreads()});
+  const st=$("#settled");if(st)st.onclick=()=>{showSettled=!showSettled;renderThreads()};
+}
+function renderFoot(){
+  const f=$("#foot");f.className="foot"+(online?"":" bad");
+  f.innerHTML=online?`<span class="lamp" style="background:var(--success)"></span>Daemon connected`
+    :`<span class="lamp" style="background:var(--destructive)"></span>Daemon unreachable. Retrying.`;
+}
+
+/* ---- launcher ---- */
+function openLauncher(cwd){launching=true;launchCwd=cwd||"";launchErr="";painted=null;renderThreads();paintThread();const t=$("#l-msg");if(t)t.focus()}
+function renderLauncher(){
+  $("#threadbody").innerHTML=`<div class="launch"><h1>What should we work on?</h1>
+    <div class="cbox">
+      <textarea id="l-msg" rows="2" placeholder="Describe the task. It becomes the first message." aria-label="First message"></textarea>
+      <div class="cfoot">
+        <select class="lsel" id="l-agent" aria-label="Agent"><option>claude</option><option>codex</option><option>opencode</option><option>bash</option></select>
+        <input class="lin" id="l-cwd" placeholder="Folder (default: where maestro runs)" aria-label="Folder" value="${esc(launchCwd)}" spellcheck="false" />
+        <button class="btn primary send" id="l-send" aria-label="Start thread" title="Start thread"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+    </div>
+    ${launchErr?`<div class="lerr" role="alert">${esc(launchErr)}</div>`:""}
+    <div class="note" style="margin-top:12px">Leave the message empty to open the agent with nothing sent.</div></div>`;
+  const t=$("#l-msg");
+  t.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();launch()}});
+  $("#l-send").onclick=launch;
+}
+async function launch(){
+  const text=$("#l-msg").value.trim(), agent=$("#l-agent").value, cwd=$("#l-cwd").value.trim();
+  const body={agent};
+  if(cwd)body.cwd=cwd; // the server expands a leading ~ and checks the folder exists
+  if(text)body.name=text.replace(/\s+/g," ").split(" ").slice(0,7).join(" ").slice(0,56);
+  // claude and codex take the first prompt as an argument, so nothing is typed
+  // into a terminal that is still starting. Other agents get it typed after a pause.
+  const asArg=text&&(agent==="claude"||agent==="codex")&&!text.startsWith("-");
+  if(asArg)body.args=[text];
+  $("#l-send").disabled=true;
+  try{
+    const m=await(await fetch("/api/spawn",{method:"POST",body:JSON.stringify(body)})).json();
+    if(!m||!m.id)throw new Error((m&&m.error)||"The daemon did not start the thread.");
+    launching=false;launchErr="";current=m.id;chat={available:false,items:[]};chatKey="";painted=null;
+    if(text&&!asArg)setTimeout(()=>fetch("/api/send",{method:"POST",body:JSON.stringify({id:m.id,data:text,enter:true})}).catch(()=>{}),1200);
+    await refreshList();refreshChat();refreshScreen();
+  }catch(e){launchErr="Could not start the thread: "+(e&&e.message||e);painted=null;paintThread()}
 }
 
 function renderCrumb(){
   const s=sessions.find(x=>x.id===current);const c=$("#crumb");
   if(!s){c.innerHTML="";return}
+  const m=mode();
+  const seg=chat.available?`<span class="seg" role="group" aria-label="View">
+    <button data-v="chat" aria-pressed="${m==="chat"}">Chat</button><button data-v="term" aria-pressed="${m==="term"}">Terminal</button></span>`:"";
   c.innerHTML=`<span class="repo">${icon("folder")}${esc(repoName(s))}</span><span class="slash">/</span>
-    <span class="title">${esc(s.name||s.agent)}</span><span class="sp"></span>${stateBadge(s)}`;
+    <span class="title">${esc(s.name||s.agent)}</span><span class="sp"></span>${seg}${stateBadge(s)}`;
+  c.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view[current]=b.dataset.v;painted=null;paintThread();refreshScreen()});
 }
+/* chat when the thread has a transcript and the user has not picked Terminal */
+function mode(){return chat.available&&view[current]!=="term"?"chat":"term"}
 
 function renderCtx(){
   const el=$("#ctx");const s=sessions.find(x=>x.id===current);
@@ -333,34 +535,80 @@ function renderCtx(){
 
 /* paint the center column: crumb, transcript shell, composer */
 function paintThread(){
-  renderCrumb();renderCtx();
-  const s=sessions.find(x=>x.id===current);
+  const s=launching?null:sessions.find(x=>x.id===current);
+  document.querySelector(".body").classList.toggle("solo",!s);
   $("#composer").style.display=s?"block":"none";
-  if(s)$("#modeltag").innerHTML=`${icon(AGENT_ICON[s.agent]||"term")}${esc(s.agent)}`;
-  if(!s){painted=null;$("#threadbody").innerHTML='<div class="empty"><div class="big">No thread open</div>Start one with New thread, or pick one from the list.</div>';return}
-  const fresh=painted!==current||!$("#screen");painted=current;
-  if(fresh)renderTranscript(true);else renderWorked();
+  if(!s){
+    // no open thread: the launcher is the screen
+    $("#crumb").innerHTML=`<span class="title">New thread</span>`;$("#ctx").innerHTML="";
+    const key="launcher:"+launchCwd+":"+launchErr;
+    if(painted!==key){painted=key;renderLauncher()}
+    return}
+  renderCrumb();renderCtx();
+  $("#modeltag").innerHTML=`${icon(AGENT_ICON[s.agent]||"term")}${esc(s.agent)}`;
+  const key=current+":"+mode()+":"+(mode()==="chat"?chatKey+":"+status(s)+":"+(pending[current]||[]).length:"");
+  if(key!==painted){painted=key;mode()==="chat"?renderChat(s):renderTerminal()}
   syncSend();
 }
-function workedHtml(s){return status(s)==="working"?`${SPIN}<span>${esc(s.agent)} is working</span>`:`${icon("clock","i12")}<span>${esc(s.agent)} output</span>`}
-function renderWorked(){const s=sessions.find(x=>x.id===current);const w=$("#worked");if(s&&w)w.innerHTML=workedHtml(s)}
 
-/* chat transcript: user bubbles, then the agent's live output as the response */
-function renderTranscript(fresh){
-  const s=sessions.find(x=>x.id===current);if(!s)return;
-  const prev=!fresh&&$("#screen")?$("#screen").innerHTML:"";
-  const users=(sent[current]||[]).map(t=>`<div class="msg user"><div class="bubble">${esc(t)}</div></div>`).join("");
-  $("#threadbody").innerHTML=`<div class="chatcol">${users}
-    <div class="msg assistant"><div class="worked" id="worked">${workedHtml(s)}</div><pre id="screen">${prev}</pre></div></div>`;
+/* chat view: real turns from the transcript */
+function renderChat(s){
+  const tb=$("#threadbody");const had=!!tb.querySelector(".chatcol");
+  const atB=!had||tb.scrollTop+tb.clientHeight>=tb.scrollHeight-60;const top=tb.scrollTop;
+  let html="",tools=[];
+  const flush=()=>{if(tools.length){html+=`<div class="tools">${tools.join("")}</div>`;tools=[]}};
+  let users=0;
+  for(const it of chat.items){
+    if(it.kind==="tool"){
+      const [ic,verb]=TOOL[it.name]||["tool",it.name];
+      const mark=it.status==="running"?SPIN:it.status==="error"?'<span class="lamp" style="background:var(--destructive)"></span>Failed':"";
+      tools.push(`<div class="tool${it.status==="error"?" err":""}">${icon(ic)}<span class="verb">${esc(verb)}</span><span class="det" title="${esc(it.detail)}">${esc(it.detail)}</span><span class="mark">${mark}</span></div>`);
+      continue}
+    flush();
+    if(it.kind==="user"){users++;html+=`<div class="msg user"><div class="bubble">${esc(it.text)}</div></div>`}
+    else html+=`<div class="md">${md(it.text)}</div>`;
+  }
+  flush();
+  // drop pending messages the transcript has caught up with
+  const pend=pending[current]=(pending[current]||[]).filter(p=>users<=p.base);
+  for(const p of pend)html+=`<div class="msg user"><div class="bubble">${esc(p.text)}</div></div>`;
+  const st=status(s);
+  if(st==="working")html+=`<div class="worked">${SPIN}<span>Working</span></div>`;
+  else if(st==="needs")html+=`<div class="note">${esc(s.agent)} is waiting for you. If it is asking a question on screen, open Terminal to see it.</div>`;
+  else if(!chat.items.length&&!pend.length)html+=`<div class="note">No messages yet. Send one below. If ${esc(s.agent)} is still starting up or showing a prompt, open Terminal to see it.</div>`;
+  tb.innerHTML=`<div class="chatcol">${html}</div>`;
+  tb.scrollTop=atB?tb.scrollHeight:top;
 }
 
-function select(id){current=id;renderThreads();paintThread();refreshScreen()}
+/* terminal view: the agent's live screen */
+function renderTerminal(){
+  $("#threadbody").innerHTML=`<div class="chatcol wide"><div class="termpanel">
+    <div class="th">${icon("term")}<span>Terminal</span></div><pre id="screen"></pre></div></div>`;
+}
+
+function select(id){launching=false;current=id;chat={available:false,items:[]};chatKey="";painted=null;renderThreads();paintThread();refreshChat();refreshScreen()}
 
 async function refreshList(){
-  try{sessions=await(await fetch("/api/list")).json();
+  try{const r=await fetch("/api/list");if(!r.ok)throw new Error("list failed");
+    const list=await r.json();if(!Array.isArray(list))throw new Error("bad list");
+    sessions=list;online=true;
     if(current&&!sessions.some(x=>x.id===current))current=null;
-    if(!current&&sessions[0])current=sessions[0].id;
+    // open a running thread on arrival; otherwise the launcher stays up
+    const first=sessions.find(x=>x.status!=="exited");
+    if(!current&&!launching&&first){current=first.id;chat={available:false,items:[]};chatKey="";refreshChat()}
     renderThreads();paintThread();
+  }catch{online=false}
+  renderFoot();
+}
+async function refreshChat(){
+  if(!current)return;
+  const id=current;
+  try{const r=await(await fetch("/api/messages?id="+encodeURIComponent(id))).json();
+    if(id!==current)return; // thread switched while the request was in flight
+    const key=JSON.stringify(r);
+    if(key===chatKey)return;
+    const was=mode();chatKey=key;chat={available:!!r.available,items:r.items||[]};
+    paintThread();if(was!==mode())refreshScreen();
   }catch{}
 }
 async function refreshScreen(){
@@ -374,11 +622,13 @@ async function refreshScreen(){
     if(atB)tb.scrollTop=tb.scrollHeight}catch{}
 }
 
-$("#spawn").onclick=async()=>{
-  const body={agent:$("#agent").value,name:$("#sname").value||undefined};
-  const m=await(await fetch("/api/spawn",{method:"POST",body:JSON.stringify(body)})).json();
-  if(m&&m.id){current=m.id;$("#sname").value="";await refreshList();refreshScreen()}
-};
+$("#n-new").onclick=()=>{const s=sessions.find(x=>x.id===current);openLauncher(s?((s.git&&s.git.repo)||s.cwd):"")};
+const qi=$("#q");
+$("#q-kbd").textContent=/Mac|iPhone|iPad/.test(navigator.platform)?"⌘K":"Ctrl K";
+qi.addEventListener("input",()=>{q=qi.value.trim().toLowerCase();renderThreads()});
+qi.addEventListener("keydown",e=>{if(e.key==="Escape"){qi.value="";q="";renderThreads();qi.blur()}
+  else if(e.key==="Enter"){const first=document.querySelector("#threads .crow");if(first)first.click()}});
+document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();qi.focus();qi.select()}});
 const ta=$("#msg");
 function syncSend(){$("#send").disabled=!ta.value.trim()||!current}
 function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px";syncSend()}
@@ -387,14 +637,17 @@ ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposin
 $("#send").onclick=send;
 async function send(){const v=ta.value.trim();if(!current||!v)return;
   const id=current;
-  (sent[id]=sent[id]||[]).push(v);renderTranscript(false);
-  const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight;
+  if(mode()==="chat"){
+    const base=chat.items.filter(x=>x.kind==="user").length;
+    (pending[id]=pending[id]||[]).push({text:v,base});
+    paintThread();const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight;
+  }
   ta.value="";autoGrow();
   await fetch("/api/send",{method:"POST",body:JSON.stringify({id,data:v,enter:true})});
-  setTimeout(refreshScreen,120)}
+  setTimeout(()=>{refreshChat();refreshScreen()},150)}
 
-paintThread();refreshList().then(refreshScreen);
-setInterval(refreshList,1500);setInterval(refreshScreen,500);
+renderFoot();paintThread();refreshList().then(refreshScreen);
+setInterval(refreshList,1500);setInterval(refreshChat,1200);setInterval(refreshScreen,500);
 </script>
 </body>
 </html>

@@ -1,7 +1,10 @@
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import type { SessionMeta, SpawnOptions } from "./protocol.ts";
+import { readChat } from "./transcript.ts";
 
 // Named app.html (not index.html) because the repo .gitignore ignores index.html.
 const PAGE = new URL("./web/app.html", import.meta.url).pathname;
@@ -40,8 +43,21 @@ export async function runWeb(port = 4123): Promise<void> {
         const id = url.searchParams.get("id") || "";
         return json(res, 200, { screen: await client.request<string>({ type: "screen", sessionId: id }) });
       }
+      if (req.method === "GET" && url.pathname === "/api/messages") {
+        const id = url.searchParams.get("id") || "";
+        const meta = (await client.request<SessionMeta[]>({ type: "list" })).find((s) => s.id === id);
+        return json(res, 200, meta ? readChat(meta) : { available: false, items: [] });
+      }
       if (req.method === "POST" && url.pathname === "/api/spawn") {
         const opts = JSON.parse((await readBody(req)) || "{}") as SpawnOptions;
+        if (opts.cwd) {
+          // The page sends the folder as typed: expand ~ and refuse a missing one
+          // here, so the user gets the reason instead of a dead session.
+          opts.cwd = path.resolve(opts.cwd.replace(/^~(?=\/|$)/, os.homedir()));
+          if (!existsSync(opts.cwd) || !statSync(opts.cwd).isDirectory()) {
+            return json(res, 400, { error: `Folder not found: ${opts.cwd}` });
+          }
+        }
         return json(res, 200, await client.request<SessionMeta>({ type: "spawn", options: opts }));
       }
       if (req.method === "POST" && url.pathname === "/api/send") {

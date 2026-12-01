@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { AgentSession } from "./session.ts";
 import type { SessionMeta, SpawnOptions } from "../protocol.ts";
@@ -16,6 +17,8 @@ const PRESETS: Record<string, { command: string; args: string[] }> = {
   opencode: { command: "opencode", args: [] },
   bash: { command: process.env.SHELL || "bash", args: [] },
 };
+
+const CLAUDE_SESSION_FLAGS = new Set(["--session-id", "--resume", "-r", "--continue", "-c"]);
 
 export class SessionManager {
   private readonly sessions = new Map<string, AgentSession>();
@@ -65,7 +68,13 @@ export class SessionManager {
         `Unknown agent "${name}". Presets: ${Object.keys(PRESETS).join(", ")}. Or pass a raw command.`
       );
     }
-    return { agent: name, command: preset.command, args: [...preset.args, ...(options.args || [])] };
+    const args = [...preset.args, ...(options.args || [])];
+    // Give claude a known session id so its transcript can be found and shown
+    // as chat. Left alone when the caller picks or resumes a session.
+    if (name === "claude" && !args.some((a) => CLAUDE_SESSION_FLAGS.has(a))) {
+      args.push("--session-id", randomUUID());
+    }
+    return { agent: name, command: preset.command, args };
   }
 
   spawn(options: SpawnOptions): AgentSession {
