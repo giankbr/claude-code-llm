@@ -169,4 +169,5 @@ daemon is started best-effort via `ssh … maestro daemon start`). Machines live
 - [x] **Terminal emulation** — headless `@xterm/headless` per session; `screen` request renders a faithful preview in the TUI
 - [x] **SSH multi-machine** — `maestro machine add` + `--machine <name>` route over an SSH-forwarded socket
 - [x] **GUI** — `maestro web` browser GUI (dark, T3/Troupe-style) over the daemon; Tauri shell is a thin wrapper later
-- [ ] next — polish (tests, config), then a native Tauri shell
+- [x] **Polish** — unit tests (`bun test`) for the pure render/sidebar/sanitize logic
+- [ ] next — native Tauri shell (wrap the web GUI), config file, more coverage

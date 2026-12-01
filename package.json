@@ -37,6 +37,7 @@
     "prepare": "husky",
     "postinstall": "node scripts/fix-pty.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
     "commitlint": "commitlint --edit",
     "eval": "bun run src/eval/index.ts",
     "daemon": "node src/orchestrator/core/daemon.ts",
