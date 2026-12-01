@@ -52,6 +52,7 @@ export type SessionSpec = {
  * and `status` (SessionStatus). Buffers recent output for late subscribers.
  */
 export class AgentSession extends EventEmitter {
+  readonly transport = "pty" as const;
   readonly id: string;
   readonly agent: string;
   readonly command: string;
@@ -235,6 +236,7 @@ export class AgentSession extends EventEmitter {
       pid: this.pid,
       createdAt: this.createdAt,
       lastDataAt: this.lastDataAt,
+      transport: "pty",
     };
   }
 }

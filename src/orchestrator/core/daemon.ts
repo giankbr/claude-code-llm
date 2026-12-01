@@ -1,7 +1,7 @@
 import net from "node:net";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { SessionManager } from "./manager.ts";
-import type { AgentSession } from "./session.ts";
+import { SessionManager, type Session } from "./manager.ts";
+import { AcpSession } from "./acp-session.ts";
 import {
   drainLines,
   encodeLine,
@@ -12,7 +12,7 @@ import {
 import { PID_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
 
 /** Per-connection state: which sessions this socket follows, with its cleanup handlers. */
-type Follow = { session: AgentSession; onData: (c: string) => void; onExit: (code: number) => void };
+type Follow = { session: Session; onData: (c: string) => void; onExit: (code: number) => void };
 
 function send(sock: net.Socket, msg: Response | Event): void {
   if (!sock.destroyed) sock.write(encodeLine(msg));
@@ -43,7 +43,11 @@ class Daemon {
       buf += chunk;
       const { items, rest } = drainLines<Request>(buf);
       buf = rest;
-      for (const req of items) this.dispatch(sock, req, follows, unfollow);
+      for (const req of items) {
+        this.dispatch(sock, req, follows, unfollow).catch((err) => {
+          send(sock, { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+        });
+      }
     });
 
     const cleanup = () => {
@@ -53,82 +57,107 @@ class Daemon {
     sock.on("error", cleanup);
   }
 
-  private dispatch(
+  private async dispatch(
     sock: net.Socket,
     req: Request,
     follows: Map<string, Follow>,
-    unfollow: (id: string) => void
-  ): void {
-    try {
-      switch (req.type) {
-        case "ping":
-          return send(sock, { id: req.id, ok: true, data: { pong: true, pid: process.pid } });
+    _unfollow: (id: string) => void
+  ): Promise<void> {
+    const ok = (data?: unknown) => send(sock, { id: req.id, ok: true, data });
+    switch (req.type) {
+      case "ping":
+        return ok({ pong: true, pid: process.pid });
 
-        case "spawn": {
-          const session = this.manager.spawn(req.options);
-          return send(sock, { id: req.id, ok: true, data: session.meta() });
+      case "spawn":
+        return ok((await this.manager.spawn(req.options)).meta());
+
+      case "list":
+        return ok(this.manager.list());
+
+      case "agents":
+        return ok(await this.manager.agents());
+
+      case "logs": {
+        const session = this.need(req.sessionId);
+        if (session instanceof AcpSession) {
+          const text = session.transcript();
+          ok(req.tail && req.tail > 0 ? text.slice(-req.tail) : text);
+        } else {
+          ok(session.snapshot(req.tail));
         }
-
-        case "list":
-          return send(sock, { id: req.id, ok: true, data: this.manager.list() });
-
-        case "logs": {
-          const session = this.manager.get(req.sessionId);
-          if (!session) throw new Error(`No session ${req.sessionId}`);
-          send(sock, { id: req.id, ok: true, data: session.snapshot(req.tail) });
-          if (req.follow) {
-            const onData = (c: string) => send(sock, { event: "data", sessionId: session.id, chunk: c });
-            const onExit = (code: number) =>
-              send(sock, { event: "exit", sessionId: session.id, exitCode: code });
-            session.on("data", onData);
-            session.on("exit", onExit);
-            follows.set(session.id, { session, onData, onExit });
-          }
-          return;
+        if (req.follow) {
+          // Structured sessions have no byte stream; followers still get the exit.
+          const onData = (c: string) => send(sock, { event: "data", sessionId: session.id, chunk: c });
+          const onExit = (code: number) => send(sock, { event: "exit", sessionId: session.id, exitCode: code });
+          session.on("data", onData);
+          session.on("exit", onExit);
+          follows.set(session.id, { session, onData, onExit });
         }
-
-        case "screen": {
-          const session = this.manager.get(req.sessionId);
-          if (!session) throw new Error(`No session ${req.sessionId}`);
-          return send(sock, { id: req.id, ok: true, data: session.screen() });
-        }
-
-        case "send": {
-          const session = this.manager.get(req.sessionId);
-          if (!session) throw new Error(`No session ${req.sessionId}`);
-          session.write(req.enter ? req.data + "\r" : req.data);
-          return send(sock, { id: req.id, ok: true });
-        }
-
-        case "resize": {
-          const session = this.manager.get(req.sessionId);
-          if (!session) throw new Error(`No session ${req.sessionId}`);
-          session.resize(req.cols, req.rows);
-          return send(sock, { id: req.id, ok: true });
-        }
-
-        case "kill": {
-          const session = this.manager.get(req.sessionId);
-          if (!session) throw new Error(`No session ${req.sessionId}`);
-          session.kill(req.signal || "SIGTERM");
-          return send(sock, { id: req.id, ok: true });
-        }
-
-        case "report": {
-          this.manager.report(req.fromSessionId, req.text);
-          return send(sock, { id: req.id, ok: true });
-        }
-
-        case "shutdown":
-          send(sock, { id: req.id, ok: true });
-          return this.shutdown();
-
-        default:
-          return send(sock, { id: (req as Request).id, ok: false, error: "Unknown request type" });
+        return;
       }
-    } catch (err) {
-      send(sock, { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+
+      case "screen": {
+        const session = this.need(req.sessionId);
+        return ok(session instanceof AcpSession ? session.transcript() : session.screen());
+      }
+
+      case "send": {
+        const session = this.need(req.sessionId);
+        if (session instanceof AcpSession) {
+          // A whole line is a message for the agent; raw keystrokes have no meaning here.
+          if (!req.enter) throw new Error("Not a terminal session");
+          session.prompt(req.data);
+        } else {
+          session.write(req.enter ? req.data + "\r" : req.data);
+        }
+        return ok();
+      }
+
+      case "resize":
+        this.manager.pty(req.sessionId).resize(req.cols, req.rows);
+        return ok();
+
+      case "kill":
+        this.need(req.sessionId).kill(req.signal || "SIGTERM");
+        return ok();
+
+      case "report":
+        this.manager.report(req.fromSessionId, req.text);
+        return ok();
+
+      case "thread":
+        return ok(this.manager.acp(req.sessionId).snapshot(req.since));
+
+      case "prompt":
+        if (typeof req.text !== "string") throw new Error("The message is empty");
+        this.manager.acp(req.sessionId).prompt(req.text);
+        return ok();
+
+      case "cancel":
+        this.manager.acp(req.sessionId).cancel();
+        return ok();
+
+      case "permission":
+        this.manager.acp(req.sessionId).permission(String(req.requestId), req.optionId ?? null);
+        return ok();
+
+      case "setConfig":
+        await this.manager.acp(req.sessionId).setConfig(String(req.configId), String(req.value));
+        return ok();
+
+      case "shutdown":
+        ok();
+        return this.shutdown();
+
+      default:
+        return send(sock, { id: (req as Request).id, ok: false, error: "Unknown request type" });
     }
+  }
+
+  private need(id: string): Session {
+    const session = this.manager.get(id);
+    if (!session) throw new Error(`No session ${id}`);
+    return session;
   }
 
   async start(): Promise<void> {
@@ -144,6 +173,16 @@ class Daemon {
     });
 
     writeFileSync(PID_PATH, String(process.pid));
+    // One misbehaving agent (a broken pipe, a rejected request nobody awaited)
+    // must not end every other session with it.
+    process.on("unhandledRejection", (err) => {
+      // eslint-disable-next-line no-console
+      console.error("[maestro] unhandled rejection:", err);
+    });
+    process.on("uncaughtException", (err) => {
+      // eslint-disable-next-line no-console
+      console.error("[maestro] uncaught exception:", err);
+    });
     process.on("SIGINT", () => this.shutdown());
     process.on("SIGTERM", () => this.shutdown());
     // eslint-disable-next-line no-console

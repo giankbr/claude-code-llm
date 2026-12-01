@@ -20,13 +20,15 @@
     --border:#242526; --field-border:#636465; --popover-edge:#3e3f40;
     --fg:#e5e5e6; --fg2:#d0d6e0; --mfg:#8a8f98; --dfg:#828283;
     --primary:#3b9eff; --primary-fill:#0d74ce; --primary-fill-hover:#0e6abe;
-    --success:#22c55e; --warning:#eab305; --destructive:#ef4444; --diff-added:#69d390;
+    --success:#22c55e; --warning:#eab305; --destructive:#ef4444; --diff-added:#69d390; --diff-removed:#f47f7f;
+    --diff-added-bg:rgba(105,211,144,.11); --diff-removed-bg:rgba(239,68,68,.13);
     --hover:rgba(229,229,230,.03); --hover-pop:rgba(229,229,230,.06);
     --radius:8px;
     --ease-out:cubic-bezier(.23,1,.32,1);
     --shadow-emboss:0 1px 2px rgba(0,0,0,.22),0 4px 8px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 1px rgba(0,0,0,.16);
     --shadow-emboss-hover:0 1px 2px rgba(0,0,0,.26),0 5px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(0,0,0,.2);
     --shadow-control:0 0 0 .5px var(--popover-edge),0 1px 2px rgba(0,0,0,.5);
+    --shadow-pop:0 0 0 .5px var(--popover-edge),0 12px 32px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4);
     --keycap-shadow:inset 0 1px 0 rgba(229,229,230,.08),0 1px 2px rgba(0,0,0,.25);
     --fsans:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
     --fmono:"Paper Mono","JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -39,17 +41,20 @@
   *::-webkit-scrollbar{width:8px;height:8px}
   *::-webkit-scrollbar-thumb{background:rgba(229,229,230,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
   *::-webkit-scrollbar-thumb:hover{background:rgba(229,229,230,.24);background-clip:padding-box}
+  *::-webkit-scrollbar-corner{background:transparent}
   button,select,input,textarea{font:inherit;color:inherit;outline:none}
   :focus-visible{outline:2px solid rgba(229,229,230,.45);outline-offset:2px}
+  [hidden]{display:none!important}
   svg.i{flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
   .i14{width:14px;height:14px}.i16{width:16px;height:16px}.i12{width:12px;height:12px}
   .nums{font-variant-numeric:tabular-nums}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
   /* spinner: in progress is a spinner + a word, never a colour */
   .spin{width:12px;height:12px;flex:0 0 auto;animation:spin .8s linear infinite}
   .spin circle{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:22 40}
   @keyframes spin{to{transform:rotate(360deg)}}
-  @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 
   /* buttons (Troupe button.tsx): primary = filled emboss, secondary = raised control, ghost */
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border:0;cursor:pointer;
@@ -62,32 +67,37 @@
   .btn.primary:disabled{background:var(--muted);color:var(--dfg);box-shadow:none;cursor:default;scale:1}
   .btn.secondary{background:var(--muted);color:var(--fg);box-shadow:var(--shadow-control)}
   .btn.secondary:hover{background:#272829}
-  .btn.xs{height:28px;padding:0 8px;border-radius:6px;font-size:12px;line-height:16px}
+  .btn.secondary:disabled{background:var(--muted);color:var(--dfg);cursor:default;scale:1}
+  .btn.ghost{background:transparent;color:var(--fg2)}
+  .btn.ghost:hover{background:var(--hover-pop);color:var(--fg)}
+  .btn.ghost:disabled{color:var(--dfg);background:transparent;cursor:default;scale:1}
+  .btn.xs{height:28px;padding:0 8px;border-radius:6px;font-size:12px;line-height:16px;gap:6px}
   .btn.block{width:100%;justify-content:flex-start}
   .btn.danger:hover{color:var(--destructive)}
-  .field{height:32px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--field-border);font-size:14px;color:var(--fg)}
-  .field::placeholder{color:var(--mfg)}
-  select.field{appearance:none;-webkit-appearance:none;border:0;background:var(--muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
-    box-shadow:var(--shadow-control);padding:0 28px 0 10px;font-weight:500;cursor:pointer}
+  .iconbtn{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--mfg);cursor:pointer;flex:0 0 auto}
+  .iconbtn:hover{background:var(--hover-pop);color:var(--fg)}
 
   .body{display:grid;grid-template-columns:248px 1fr 280px;min-height:0;min-width:0}
   .body.solo{grid-template-columns:248px 1fr}
   .body.solo .ctx{display:none}
-  @media(max-width:1100px){.body{grid-template-columns:248px 1fr}.ctx{display:none}}
+  .narrow{display:none!important}
+  @media(max-width:1100px){
+    .body{grid-template-columns:248px 1fr}
+    .body .ctx{display:none}
+    .narrow{display:inline-flex!important}
+    /* the right panel becomes a drawer, so changes stay reachable */
+    .body.ctx-open:not(.solo) .ctx{display:flex;position:fixed;top:0;right:0;bottom:0;width:320px;max-width:calc(100vw - 48px);z-index:30;background:var(--bg);box-shadow:-16px 0 40px rgba(0,0,0,.55)}
+  }
 
   /* ---- rail (sidebar-v2 spec: width 248, nav rows 28, rows 30, 12/16, keycap on open chat) ---- */
   aside{border-right:1px solid var(--border);min-height:0;display:flex;flex-direction:column}
   .brand{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 20px;font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--fg)}
   .nav{padding:0 8px 2px;display:flex;flex-direction:column;gap:1px;flex:0 0 auto}
   .nrow{height:28px;width:100%;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
-  .nrow:hover,.nrow.search:focus-within{background:var(--hover)}
+  .nrow:hover{background:var(--hover)}
   .nrow.on{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
   .nrow svg{color:var(--mfg)}
-  .nrow.search{cursor:text}
-  .nrow.search input{flex:1;min-width:0;border:0;background:transparent;font-size:12px;line-height:16px;padding:0;color:var(--fg)}
-  .nrow.search input::placeholder{color:var(--fg2)}
-  .nrow.search input:focus-visible{outline:none}
-  .nrow.search kbd{font-size:12px;line-height:16px;color:var(--mfg);background:none;box-shadow:none;padding:0}
+  .nrow .k{margin-left:auto;font-size:12px;line-height:16px;color:var(--mfg)}
   .sec-h{height:40px;flex:0 0 auto;padding:12px 18px 0;color:var(--mfg);font-size:12px;line-height:16px;display:flex;gap:8px}
   .sec-h .n{margin-left:auto}
   .rail{overflow:auto;padding:2px 8px 12px;flex:1}
@@ -112,37 +122,36 @@
   .more:hover{background:var(--hover);color:var(--fg2)}
   .foot{height:40px;flex:0 0 auto;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 20px;color:var(--mfg);font-size:12px;line-height:16px}
   .foot.bad{color:var(--destructive)}
+  .crow{height:30px;width:100%;display:flex;align-items:center;gap:9px;padding:0 12px 0 35px;border:0;border-radius:6px;background:transparent;
+    color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .crow:hover{background:var(--hover)}
+  .crow.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .crow .ag{color:var(--mfg);display:flex}
+  .crow .ttl{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
+  .trail{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .age{color:var(--mfg);font-size:12px}
+  .run{color:var(--primary);display:flex}
+  .needs{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 6px;border-radius:6px;background:rgba(234,179,5,.1);color:var(--warning);font-size:12px;line-height:16px;font-weight:500;flex:0 0 auto;white-space:nowrap}
+  .lamp{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+  .slot{width:12px;height:12px;display:grid;place-items:center;flex:0 0 auto}
+  .rail-empty{color:var(--mfg);font-size:12px;line-height:16px;padding:8px 12px}
 
   /* ---- launcher: a new thread starts from its first message ---- */
   .launch{max-width:736px;margin:0 auto;padding-top:min(22vh,180px)}
   .launch h1{margin:0 0 20px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:-.01em;text-align:center;color:var(--fg)}
   .launch .cbox{max-width:none}
   .launch .cfoot{flex-wrap:wrap}
-  .lsel{appearance:none;-webkit-appearance:none;height:32px;border:0;border-radius:8px;color:var(--mfg);font-size:12px;line-height:16px;padding:0 24px 0 8px;cursor:pointer;
-    background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center}
-  .lsel:hover{background-color:var(--hover-pop);color:var(--fg)}
   .lin{height:32px;border:0;border-radius:8px;background:transparent;color:var(--fg2);font:12px/16px var(--fmono);padding:0 8px;min-width:0;flex:1 1 180px}
   .lin::placeholder{color:var(--mfg);font-family:var(--fsans)}
   .lin:hover,.lin:focus{background:var(--hover-pop)}
-  .lerr{margin-top:10px;color:var(--destructive);font-size:12px;line-height:16px}
-  .crow{height:30px;width:100%;display:flex;align-items:center;gap:9px;padding:0 12px 0 35px;border:0;border-radius:6px;background:transparent;
-    color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
-  .crow:hover{background:var(--hover)}
-  .crow.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
-  .crow .ag{color:var(--mfg)}
-  .crow .ttl{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
-  .trail{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-  .age{color:var(--mfg);font-size:12px}
-  .run{color:var(--primary);display:flex}
-  .needs{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 6px;border-radius:6px;background:rgba(234,179,5,.1);color:var(--warning);font-size:12px;line-height:16px;font-weight:500}
-  .lamp{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
-  .slot{width:12px;height:12px;display:grid;place-items:center;flex:0 0 auto}
-  .rail-empty{color:var(--mfg);font-size:12px;line-height:16px;padding:8px 12px}
+  .lerr{margin-top:10px;color:var(--destructive);font-size:12px;line-height:16px;display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
+  .lerr svg{margin-top:1px}
 
   /* ---- thread ---- */
-  main{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto}
-  .crumb{display:flex;align-items:center;gap:8px;padding:0 16px;height:44px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px}
-  .crumb .repo{color:var(--mfg);display:flex;align-items:center;gap:6px}
+  main{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto;position:relative}
+  .crumb{display:flex;align-items:center;gap:8px;padding:0 16px;height:44px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px;min-width:0}
+  .crumb .repo{color:var(--mfg);display:flex;align-items:center;gap:6px;flex:0 0 auto;max-width:30%;min-width:0}
+  .crumb .repo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .crumb .slash{color:var(--mfg);opacity:.6}
   .crumb .title{color:var(--fg2);font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .crumb .sp{margin-left:auto}
@@ -155,7 +164,9 @@
   .msg.user{display:flex;justify-content:flex-end}
   .bubble{width:fit-content;max-width:80%;border-radius:16px;padding:10px 16px;background:var(--popover);color:var(--fg);font-size:14px;line-height:1.625;white-space:pre-wrap;overflow-wrap:anywhere}
   /* agent turn: no bubble, full-width prose */
-  .worked{color:var(--mfg);font-size:12px;line-height:16px;display:flex;align-items:center;gap:6px}
+  .worked{color:var(--mfg);font-size:12px;line-height:16px;display:flex;align-items:center;gap:6px;min-height:16px}
+  .worked.bad{color:var(--destructive)}
+  #acp-tail:empty{display:none}
   .md{font-size:14px;line-height:1.65;color:var(--fg);overflow-wrap:anywhere}
   .md>*{margin:0}.md>*+*{margin-top:12px}
   .md h1,.md h2,.md h3,.md h4{font-weight:600;letter-spacing:-.01em;line-height:1.35;margin-top:20px}
@@ -170,14 +181,68 @@
   .md th,.md td{text-align:left;padding:8px 16px 8px 0;border-bottom:1px solid var(--border);vertical-align:top}
   .md th{font-weight:500;color:var(--fg2)}
   .md .tw{overflow-x:auto}
-  /* tool calls: one quiet 12/16 row each */
+  /* tool calls: one quiet 12/16 row each; rows with output are buttons */
   .tools{display:flex;flex-direction:column;gap:1px}
-  .tool{height:26px;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--mfg);min-width:0}
-  .tool .verb{color:var(--fg2);flex:0 0 auto}
-  .tool .det{font-family:var(--fmono);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tool .mark{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto}
-  .tool.err .mark{color:var(--destructive)}
-  .note{color:var(--mfg);font-size:12px;line-height:18px}
+  .tool{height:26px;width:100%;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--mfg);min-width:0;
+    border:0;background:transparent;text-align:left;padding:0 6px;margin:0 -6px;width:calc(100% + 12px);border-radius:6px}
+  button.tool{cursor:pointer;transition:background-color .15s var(--ease-out)}
+  button.tool:hover{background:var(--hover-pop)}
+  .tool:focus-visible,.trow:focus-visible{outline-offset:-2px}
+  .tool .verb{color:var(--fg2);flex:0 1 auto;min-width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool .det{font-family:var(--fmono);flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool .mark{margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:12px;justify-content:flex-end}
+  .tool .fail{display:inline-flex;align-items:center;gap:6px;color:var(--destructive)}
+  .chv{color:var(--mfg);display:grid;place-items:center;width:12px;height:12px;flex:0 0 auto}
+  .chv svg{transition:transform .15s var(--ease-out)}
+  [aria-expanded="true"]>.chv svg{transform:rotate(90deg)}
+  .tbody{margin:4px 0 8px;border-radius:8px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);overflow:hidden}
+  .tbody>*+*{border-top:1px solid var(--border)}
+  .tout{margin:0;padding:10px 12px;font:12px/18px var(--fmono);color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+  .dhead{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;font:12px/16px var(--fmono);color:var(--mfg);border-bottom:1px solid var(--border)}
+  .dhead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+  .dnote{padding:8px 12px;color:var(--mfg);font-size:12px;line-height:16px;border-bottom:1px solid var(--border)}
+  /* diff: lines keep their own width so the tint runs the full scroll width */
+  .dscroll{overflow:auto;max-height:360px}
+  .dlines{display:inline-block;min-width:100%;padding:6px 0;font:12px/18px var(--fmono);color:var(--fg2);white-space:pre;tab-size:2}
+  .dl{display:block;padding:0 12px 0 0}
+  .dl .sg{display:inline-block;width:28px;text-align:center;color:var(--mfg);user-select:none}
+  .dl.add{background:var(--diff-added-bg)} .dl.add .sg{color:var(--diff-added)}
+  .dl.del{background:var(--diff-removed-bg)} .dl.del .sg{color:var(--diff-removed)}
+  .dl.hunk,.dl.meta{color:var(--mfg);padding-left:12px}
+  .dl.hunk{margin:4px 0}
+  /* thought: a quiet row that opens to the text */
+  .thought{display:flex;flex-direction:column}
+  .trow{align-self:flex-start;height:26px;display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:pointer;padding:0 6px;margin:0 -6px;border-radius:6px;transition:background-color .15s var(--ease-out)}
+  .trow:hover{background:var(--hover-pop);color:var(--fg2)}
+  .ttext{margin:4px 0 0;padding:0 0 0 12px;border-left:1px solid var(--border);color:var(--mfg);font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+  /* plan: checklist card */
+  .plan,.perm{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge)}
+  .plan{padding:6px}
+  .plan-h{display:flex;align-items:center;gap:8px;height:26px;padding:0 6px;font-size:12px;line-height:16px;color:var(--mfg)}
+  .plan-h .v{margin-left:auto}
+  .plan ul{list-style:none;margin:0;padding:0}
+  .plan li{display:flex;gap:10px;align-items:flex-start;padding:5px 6px;font-size:14px;line-height:20px;color:var(--fg)}
+  .plan li.done{color:var(--mfg)}
+  .plan .pm{width:14px;height:20px;display:grid;place-items:center;flex:0 0 auto;color:var(--mfg)}
+  .plan .pm i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--dfg)}
+  .plan li.now .pm{color:var(--primary)}
+  .plan li span.t{min-width:0;overflow-wrap:anywhere}
+  /* permission: the agent is waiting on the user */
+  .perm{padding:12px 14px;box-shadow:0 0 0 1px rgba(234,179,5,.45),0 4px 16px rgba(0,0,0,.4)}
+  .perm-h{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--mfg)}
+  .perm-t{margin-top:8px;font-size:14px;line-height:20px;color:var(--fg);font-weight:500;overflow-wrap:anywhere}
+  .perm-d{margin-top:2px;font:12px/16px var(--fmono);color:var(--mfg);overflow-wrap:anywhere}
+  .perm-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .perm-b .btn{max-width:100%}
+  .perm-b .btn span{overflow:hidden;text-overflow:ellipsis}
+  .perm-e{margin-top:10px;color:var(--destructive);font-size:12px;line-height:16px;overflow-wrap:anywhere}
+  .permdone,.note{color:var(--mfg);font-size:12px;line-height:16px}
+  .permdone{display:flex;align-items:center;gap:8px;min-width:0}
+  .permdone b{font-weight:500;color:var(--fg2);flex:0 0 auto}
+  .permdone span.t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .note{line-height:18px;overflow-wrap:anywhere}
+  .nerr{display:flex;gap:8px;align-items:flex-start;color:var(--destructive);font-size:14px;line-height:20px;overflow-wrap:anywhere}
+  .nerr svg{margin-top:3px}
   /* terminal view: the agent's real screen, kept on a grid */
   .termpanel{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);overflow:hidden}
   .termpanel .th{height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--mfg);font-size:12px;line-height:16px;border-bottom:1px solid var(--border)}
@@ -191,86 +256,219 @@
   .seg button[aria-pressed="true"]{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
   .empty{max-width:736px;margin:0 auto;padding:96px 0;text-align:center;color:var(--mfg);font-size:14px}
   .empty .big{font-size:22px;line-height:28px;color:var(--fg);font-weight:500;letter-spacing:-.01em;margin-bottom:8px}
+  .empty .worked{justify-content:center;font-size:14px;line-height:20px}
+  .empty-thread{padding:72px 0;text-align:center;color:var(--mfg);font-size:14px;line-height:20px}
 
   /* composer */
   .composer{padding:8px 20px 16px}
+  .cnotes{max-width:736px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+  .cnotes:not(:empty){padding-bottom:8px}
+  .cnote{display:flex;align-items:flex-start;gap:8px;padding:8px 10px 8px 12px;border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);font-size:12px;line-height:16px;color:var(--fg2)}
+  .cnote>svg{margin-top:1px}
+  .cnote .t{min-width:0;flex:1;overflow-wrap:anywhere;padding:0}
+  .cnote.bad{color:var(--destructive)}
+  .cnote.ask{align-items:center;padding:4px 4px 4px 10px}
+  .cnote .btn{flex:0 0 auto}
   .cbox{max-width:736px;margin:0 auto;border-radius:14px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge),0 4px 16px rgba(0,0,0,.4);padding:12px 12px 8px 14px}
   .cbox textarea{display:block;width:100%;border:0;background:transparent;resize:none;font-size:14px;line-height:20px;max-height:140px;padding:0}
   .cbox textarea::placeholder{color:var(--mfg)}
   /* the box carries the focus edge, not the bare textarea */
   .cbox textarea:focus-visible{outline:none}
-  .cbox:focus-within{box-shadow:0 0 0 1px var(--field-border),0 4px 16px rgba(0,0,0,.4)}
-  .cfoot{display:flex;align-items:center;gap:2px;margin-top:8px}
-  .pill{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px;border-radius:8px;border:0;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:default}
-  button.pill{cursor:pointer}
-  button.pill:hover{background:var(--hover-pop);color:var(--fg)}
-  .send{margin-left:auto;width:32px;height:32px;padding:0}
+  .cbox:has(textarea:focus-visible){box-shadow:0 0 0 1px var(--field-border),0 4px 16px rgba(0,0,0,.4)}
+  .cfoot{display:flex;align-items:center;gap:2px;margin-top:8px;min-width:0;margin-left:-6px}
+  .pills{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
+  .pill{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 8px;border-radius:8px;border:0;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:default;min-width:0;flex:0 1 auto;white-space:nowrap}
+  .pill>span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  button.pill{cursor:pointer;transition:background-color .15s var(--ease-out)}
+  button.pill:hover,button.pill[aria-expanded="true"]{background:var(--hover-pop);color:var(--fg)}
+  button.pill:disabled{cursor:default;color:var(--dfg);background:transparent}
+  button.pill[aria-checked="true"]{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .pill .box{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1.5px var(--dfg);display:grid;place-items:center;flex:0 0 auto}
+  .pill[aria-checked="true"] .box{box-shadow:none;background:var(--fg);color:var(--bg)}
+  .pill .box svg{width:10px;height:10px;stroke-width:3;display:none}
+  .pill[aria-checked="true"] .box svg{display:block}
+  .cright{margin-left:auto;display:flex;align-items:center;gap:10px;flex:0 0 auto;padding-left:8px;min-width:0}
+  .creason{color:var(--mfg);font-size:12px;line-height:16px;text-align:right}
+  .usage{color:var(--mfg);font-size:12px;line-height:16px;white-space:nowrap}
+  .send{width:32px;height:32px;padding:0;flex:0 0 auto}
   .send svg{width:18px;height:18px;stroke-width:2}
+  .send svg.sq{width:12px;height:12px;fill:currentColor;stroke:none}
+
+  /* popover surfaces: config menu and palette. Selection is a neutral fill. */
+  .menu{position:fixed;z-index:60;min-width:200px;max-width:320px;overflow:auto;padding:4px;border-radius:10px;background:var(--popover);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;gap:1px;animation:pop .12s var(--ease-out)}
+  @keyframes pop{from{opacity:0;transform:translateY(2px)}}
+  .mi{display:flex;flex-direction:column;gap:1px;width:100%;border:0;background:transparent;text-align:left;padding:6px 8px;border-radius:6px;font-size:12px;line-height:16px;color:var(--fg2);cursor:pointer}
+  .mi:hover,.mi:focus-visible{background:var(--hover-pop);color:var(--fg)}
+  .mi:focus-visible{outline-offset:-2px}
+  .mi.on{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .mi[aria-disabled="true"]{color:var(--dfg);cursor:default}
+  .mi[aria-disabled="true"]:hover{background:transparent;color:var(--dfg)}
+  .mi .d{color:var(--mfg)}
+  .mi span{overflow-wrap:anywhere}
+  .pal-back{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:min(18vh,160px) 16px 16px}
+  .pal{width:560px;max-width:100%;max-height:min(480px,calc(100vh - 200px));display:flex;flex-direction:column;border-radius:12px;background:var(--popover);box-shadow:var(--shadow-pop);overflow:hidden;animation:pop .14s var(--ease-out)}
+  .pal-in{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 auto;padding:0 12px 0 14px;border-bottom:1px solid var(--border);color:var(--mfg)}
+  .pal-in input{flex:1;min-width:0;border:0;background:transparent;font-size:14px;line-height:20px;color:var(--fg);padding:0}
+  .pal-in input::placeholder{color:var(--mfg)}
+  .pal-in input:focus-visible{outline:none}
+  .pal-list{overflow:auto;padding:4px;min-height:0}
+  .pal-g{padding:8px 10px 4px;color:var(--mfg);font-size:12px;line-height:16px}
+  .pal-i{height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;font-size:12px;line-height:16px;color:var(--fg2);cursor:pointer;min-width:0}
+  .pal-i svg{color:var(--mfg)}
+  .pal-i.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .pal-i .l{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pal-i .s{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mfg)}
+  .pal-i .r{margin-left:auto;flex:0 0 auto;color:var(--mfg);display:flex;align-items:center;gap:6px}
+  .pal-none{padding:20px 10px;text-align:center;color:var(--mfg);font-size:12px;line-height:16px;overflow-wrap:anywhere}
 
   /* ---- right panel ---- */
-  .ctx{border-left:1px solid var(--border);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:16px}
-  .grp{display:flex;flex-direction:column;gap:6px}
-  .grp-h{color:var(--mfg);font-size:12px;line-height:16px;padding:0 4px 2px}
-  .panel{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);padding:4px;display:flex;flex-direction:column;gap:1px}
-  .prow2{min-height:28px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:12px;line-height:16px;color:var(--fg2)}
+  .ctx{border-left:1px solid var(--border);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:16px;min-width:0}
+  .ctxhead{align-items:center;justify-content:space-between;color:var(--fg2);font-size:12px;line-height:16px;font-weight:500;padding:0 0 0 4px;margin-bottom:-8px}
+  .grp{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .grp-h{color:var(--mfg);font-size:12px;line-height:16px;padding:0 4px 2px;display:flex;align-items:center;gap:8px;min-height:18px}
+  .grp-h .v{margin-left:auto}
+  .panel{border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);padding:4px;display:flex;flex-direction:column;gap:1px;min-width:0}
+  .prow2{min-height:28px;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:12px;line-height:16px;color:var(--fg2);min-width:0;text-decoration:none}
   .prow2 svg{color:var(--mfg)}
-  .prow2 .k{color:var(--mfg)}
+  .prow2 .k{color:var(--mfg);flex:0 0 auto}
   .prow2 .v{margin-left:auto;text-align:right;color:var(--fg2);min-width:0;overflow-wrap:anywhere}
+  .prow2 .tr{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  a.prow2:hover{background:var(--hover-pop);color:var(--fg)}
+  a.prow2:focus-visible,.frow:focus-visible{outline-offset:-2px}
   .mono{font-family:var(--fmono);font-size:12px}
-  .add{color:var(--diff-added)} .del{color:var(--destructive)}
+  .add{color:var(--diff-added)} .del{color:var(--diff-removed)}
   .count{display:inline-flex;align-items:center;justify-content:center;height:16px;min-width:16px;padding:0 4px;border-radius:999px;background:var(--primary-fill);color:#fff;font-size:12px;font-weight:600;line-height:1}
-  .hint{color:var(--mfg);font-size:12px;line-height:18px;padding:0 4px}
+  .hint{color:var(--mfg);font-size:12px;line-height:18px;padding:0 4px;overflow-wrap:anywhere}
+  .hint.bad{color:var(--destructive)}
+  .hint .worked{display:inline-flex}
+  /* changed files: status letter, path (folder fades first), +/- */
+  .frow{height:28px;width:100%;display:flex;align-items:center;gap:8px;padding:0 8px;border:0;border-radius:6px;background:transparent;font-size:12px;line-height:16px;color:var(--fg2);text-align:left;cursor:pointer;min-width:0;transition:background-color .15s var(--ease-out)}
+  .frow:hover{background:var(--hover-pop);color:var(--fg)}
+  .frow.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .fst{width:12px;flex:0 0 auto;text-align:center;font:500 12px/16px var(--fmono);color:var(--mfg)}
+  .fst.a{color:var(--diff-added)} .fst.d{color:var(--diff-removed)}
+  .fpath{display:flex;min-width:0;flex:1 1 0;font-family:var(--fmono)}
+  .fdir{color:var(--mfg);min-width:0;flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fname{flex:0 1 auto;min-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fnum{flex:0 0 auto;white-space:nowrap}
+  .cmsg{display:block;width:100%;min-height:56px;max-height:160px;resize:vertical;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:14px;line-height:20px;color:var(--fg)}
+  .cmsg::placeholder{color:var(--mfg)}
+  .cmsg:hover{border-color:var(--popover-edge)}
+  .cmsg:focus-visible{outline:none;border-color:var(--field-border)}
+  .gacts{display:flex;flex-wrap:wrap;gap:6px}
+  .gacts .btn{flex:1 1 auto}
+  .gacts .btn.full{flex-basis:100%}
+  .steps{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);font-size:12px;line-height:16px;color:var(--fg2)}
+  .step{display:flex;gap:8px;align-items:flex-start;min-width:0}
+  .step svg{margin-top:1px;color:var(--mfg)}
+  .step .t{min-width:0;overflow-wrap:anywhere}
+  .step b{font-weight:500;color:var(--fg)}
+  .step.bad,.step.bad b,.step.bad svg{color:var(--destructive)}
+  .step.skip,.step.skip b{color:var(--mfg)}
+  .steps a{color:var(--primary);text-decoration:none;overflow-wrap:anywhere}
+  .steps a:hover{text-decoration:underline}
   kbd{display:inline-block;background:var(--muted);box-shadow:var(--keycap-shadow);border-radius:4px;padding:0 5px;font:12px/18px var(--fmono);color:var(--fg2)}
+
+  /* file diff: a large panel over the thread area */
+  .diffp{position:absolute;left:0;right:0;top:44px;bottom:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;min-height:0}
+  .diffh{height:40px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px;min-width:0}
+  .diffh .dp{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg2);direction:rtl;text-align:left}
+  .diffh .sp{margin-left:auto}
+  .diffb{flex:1;min-height:0;overflow:auto}
+  .diffb .dlines{padding:10px 0 24px}
+  .diffb .dnote{border-bottom:1px solid var(--border)}
+  .diffb .worked,.diffb .nerr{padding:20px 16px}
+  .diffb:focus-visible{outline-offset:-2px}
 </style>
 </head>
 <body>
-<div class="body">
+<div class="body solo" id="body">
   <aside>
-    <div class="brand"><svg class="i i16" viewBox="0 0 24 24"><path d="M4 18V7l8 7 8-7v11"/></svg>maestro</div>
+    <div class="brand"><svg class="i i16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7l8 7 8-7v11"/></svg>maestro</div>
     <nav class="nav" aria-label="Main">
-      <button class="nrow" id="n-new"><svg class="i i14" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thread</button>
-      <label class="nrow search"><svg class="i i14" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" placeholder="Search" aria-label="Search threads" autocomplete="off" spellcheck="false" /><kbd id="q-kbd"></kbd></label>
+      <button class="nrow" id="n-new"><svg class="i i14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New thread</button>
+      <button class="nrow" id="n-search" aria-haspopup="dialog"><svg class="i i14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<span class="k" id="q-kbd"></span></button>
     </nav>
     <div class="sec-h"><span>Projects</span><span class="n nums" id="count"></span></div>
     <div class="rail" id="threads"></div>
-    <div class="foot" id="foot"></div>
+    <div class="foot" id="foot" role="status"></div>
   </aside>
   <main>
     <div class="crumb" id="crumb"></div>
     <div class="threadbody" id="threadbody"></div>
-    <div class="composer" id="composer" style="display:none">
+    <div class="composer" id="composer" hidden>
+      <div class="cnotes" id="cnotes"></div>
       <div class="cbox">
-        <textarea id="msg" rows="1" placeholder="Ask anything" aria-label="Message"></textarea>
+        <textarea id="msg" rows="1" placeholder="Ask anything" aria-label="Message" aria-describedby="creason"></textarea>
         <div class="cfoot">
-          <span class="pill" id="modeltag"></span>
-          <button class="btn primary send" id="send" disabled aria-label="Send message" title="Send"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <div class="pills" id="pills"></div>
+          <div class="cright">
+            <span class="creason" id="creason" aria-live="polite"></span>
+            <span class="usage nums" id="usage"></span>
+            <button class="btn primary send" id="send" disabled aria-label="Send message" title="Send"></button>
+          </div>
         </div>
       </div>
     </div>
+    <div class="diffp" id="diffp" role="dialog" aria-label="File diff" hidden>
+      <div class="diffh" id="d-head"></div>
+      <div class="diffb" id="d-body" tabindex="0"></div>
+    </div>
   </main>
-  <div class="ctx" id="ctx"></div>
+  <div class="ctx" id="ctx" aria-label="Thread details"></div>
+</div>
+<div class="pal-back" id="pal" hidden>
+  <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="pal-in"><svg class="i i16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="pal-q" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Search threads and actions" placeholder="Search threads and actions" autocomplete="off" spellcheck="false" /><kbd>Esc</kbd></div>
+    <div class="pal-list" id="pal-list" role="listbox" aria-label="Results"></div>
+  </div>
 </div>
 <script>
 const $=(s)=>document.querySelector(s);
-let sessions=[], current=null;
-// chat: what /api/messages returned for the open thread (structured turns from
-// the agent's transcript). view: the user's Chat/Terminal pick per thread.
-// pending: messages sent from here that the transcript has not recorded yet.
-let chat={available:false,items:[]}, chatKey="", painted=null;
-const view={}, pending={};
-// rail state: launching = the New thread screen is open; launchCwd = folder it
-// starts in; q = search text; collapsed = folded projects (kept across reloads).
-let launching=false, launchCwd="", launchErr="", q="", online=true, showSettled=false;
+const isMac=/Mac|iPhone|iPad/.test(navigator.platform);
+
+/* ---------- state ---------- */
+let sessions=[], current=null, listLoaded=false, online=true, painted=null;
+// PTY sessions. chat: what /api/messages returned for the open thread
+// (structured turns from the agent's transcript). view: the user's
+// Chat/Terminal pick per thread. pending: messages sent from here that the
+// transcript has not recorded yet.
+let chat={available:false,items:[]}, chatKey="", ptyErr="";
+const view={}, pending={}, drafts={};
+// ACP sessions. One cache per session: items merged by id in creation order.
+const threads=new Map();
+function thr(id){let t=threads.get(id);
+  if(!t){t={rev:0,items:new Map(),order:[],state:null,loaded:false,err:"",busy:false,again:false,open:new Set(),perm:{},cfg:{},sendErr:"",sending:false,stopping:false};threads.set(id,t)}
+  return t}
+const gits=new Map();
+function gitOf(id){let g=gits.get(id);if(!g){g={status:null,loaded:false,err:"",busy:false,running:"",result:null};gits.set(id,g)}return g}
+// launcher
+let launching=false, launchCwd="", launchAgent="", launchWorktree=false, launchBusy=false, agents=null, agentsErr="";
+// rail: collapsed = folded projects (kept across reloads)
+let showSettled=false;
 const expanded=new Set(); const LIMIT=5;
 let collapsed=new Set();
 try{collapsed=new Set(JSON.parse(localStorage.getItem("maestro.collapsed")||"[]"))}catch{}
 function saveCollapsed(){try{localStorage.setItem("maestro.collapsed",JSON.stringify([...collapsed]))}catch{}}
 
+/* ---------- net: errors carry the server's own sentence ---------- */
+async function api(path,body){
+  let r;
+  try{r=await fetch(path,body===undefined?undefined:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
+  catch{const e=new Error("Cannot reach maestro. Check that it is still running.");e.offline=true;throw e}
+  let data=null;try{data=await r.json()}catch{}
+  if(!r.ok)throw new Error(data&&typeof data.error==="string"&&data.error?data.error:`The request failed (${r.status}).`);
+  return data;
+}
+const enc=encodeURIComponent;
+
 /* ---- ANSI → HTML (keeps colour, drops control) ---- */
 const FG={30:"#5b6069",31:"#ef4444",32:"#22c55e",33:"#eab305",34:"#3b9eff",35:"#a78bfa",36:"#38bdf8",37:"#e5e5e6",
   90:"#8a8f98",91:"#fca5a5",92:"#86efac",93:"#fde047",94:"#93c5fd",95:"#d8b4fe",96:"#7dd3fc",97:"#ffffff"};
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function num(x){const n=Number(x);return Number.isFinite(n)?n:0}
+function safeUrl(u){return typeof u==="string"&&/^https?:\/\//i.test(u)?u:""}
 function xterm256(n){ if(n>=232){const v=8+(n-232)*10;return `rgb(${v},${v},${v})`}
   if(n<16){const base=["#000","#ef4444","#22c55e","#eab305","#3b9eff","#a78bfa","#38bdf8","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#7dd3fc","#fff"];return base[n]}
   n-=16;const r=Math.floor(n/36),g=Math.floor((n%36)/6),b=n%6;const f=x=>x?55+x*40:0;return `rgb(${f(r)},${f(g)},${f(b)})`}
@@ -290,8 +488,8 @@ function ansiToHtml(raw){
         if(c===1)style+="font-weight:600;";else if(c===2)style+="opacity:.6;";
         else if(c===3)style+="font-style:italic;";else if(c===4)style+="text-decoration:underline;";
         else if(FG[c])style+="color:"+FG[c]+";";
-        else if(c===38&&codes[k+1]===5){style+="color:"+xterm256(codes[k+2])+";";k+=2}
-        else if(c===38&&codes[k+1]===2){style+=`color:rgb(${codes[k+2]},${codes[k+3]},${codes[k+4]});`;k+=4}}
+        else if(c===38&&codes[k+1]===5){style+="color:"+xterm256(num(codes[k+2])&255)+";";k+=2}
+        else if(c===38&&codes[k+1]===2){style+=`color:rgb(${num(codes[k+2])},${num(codes[k+3])},${num(codes[k+4])});`;k+=4}}
       if(style){close();out+='<span style="'+style+'">';open=true}
       i=e+m[0].length;continue;
     }
@@ -307,23 +505,43 @@ const P={
   branch:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9a6 6 0 0 1-6 6H6"/>',
   spark:'<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
   hex:'<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>',
-  code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  gem:'<path d="M12 3c.6 5 4 8.4 9 9-5 .6-8.400 4-9 9-.6-5-4-8.400-9-9 5-.6 8.400-4 9-9z"/>',
+  code:'<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/>',
   term:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
-  power:'<path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  power:'<path d="M18.400 6.600a9 9 0 1 1-12.800 0M12 2v10"/>',
   check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  move:'<path d="M4 12h16M14 6l6 6-6 6"/>',
+  swap:'<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
-  tool:'<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L3 18l3 3 6.3-6.3a4 4 0 0 0 5.2-5.2l-2.7 2.7-2.5-2.5z"/>',
+  tool:'<path d="M14.500 6.500a4 4 0 0 0-5.200 5.200L3 18l3 3 6.300-6.300a4 4 0 0 0 5.200-5.200l-2.700 2.700-2.500-2.500z"/>',
+  bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0 0 12 3z"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>',
+  alert:'<path d="M12 4 2.500 20h19zM12 10v4M12 17h.010"/>',
+  ext:'<path d="M14 5h5v5M19 5l-8 8M11 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4"/>',
+  panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="1.500"/>',
   chev:'<path d="m9 6 6 6-6 6"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
 };
-/* tool name → [icon, past-tense verb] */
-const TOOL={Read:["file","Read"],Edit:["file","Edited"],MultiEdit:["file","Edited"],Write:["file","Wrote"],NotebookEdit:["file","Edited"],
+/* PTY transcript: tool name → [icon, past-tense verb] */
+const TOOL={Read:["file","Read"],Edit:["pencil","Edited"],MultiEdit:["pencil","Edited"],Write:["file","Wrote"],NotebookEdit:["pencil","Edited"],
   Bash:["term","Ran"],Grep:["search","Searched"],Glob:["search","Listed"],WebFetch:["globe","Fetched"],WebSearch:["globe","Searched the web"],
   Agent:["spark","Delegated"],Task:["spark","Delegated"]};
+/* ACP ToolKind → icon */
+const KIND={read:"file",edit:"pencil",delete:"trash",move:"move",search:"search",execute:"term",think:"bulb",fetch:"globe",switch_mode:"swap",other:"tool"};
+const AGENT_ICON={claude:"spark",codex:"hex",opencode:"code",gemini:"gem",bash:"term"};
+function icon(name,cls){return `<svg class="i ${cls||"i14"}" viewBox="0 0 24 24" aria-hidden="true">${P[name]||P.term}</svg>`}
+const SPIN='<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
+const SEND_SVG='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const STOP_SVG='<svg class="i sq" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/></svg>';
+const lamp=(c)=>`<span class="lamp" style="background:var(--${c})"></span>`;
 
 /* ---- markdown → HTML. Everything is escaped first; only http(s) links become anchors. ---- */
 function inline(s){
@@ -336,7 +554,7 @@ function inline(s){
   }).join("");
 }
 function md(src){
-  const out=[];const lines=src.replace(/\r\n/g,"\n").split("\n");let i=0;
+  const out=[];const lines=String(src??"").replace(/\r\n/g,"\n").split("\n");let i=0;
   const isRow=l=>/^\s*\|.*\|\s*$/.test(l), isSep=l=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
   const cells=l=>l.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
   while(i<lines.length){
@@ -360,9 +578,67 @@ function md(src){
   }
   return out.join("");
 }
-const AGENT_ICON={claude:"spark",codex:"hex",opencode:"code",bash:"term"};
-function icon(name,cls){return `<svg class="i ${cls||"i14"}" viewBox="0 0 24 24" aria-hidden="true">${P[name]||P.term}</svg>`}
-const SPIN='<svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>';
+
+/* ---- diffs ---- */
+function splitLines(s){if(!s)return[];const a=String(s).replace(/\r\n/g,"\n").split("\n");if(a[a.length-1]==="")a.pop();return a}
+const dline=(cls,sign,text)=>`<span class="dl ${cls}"><span class="sg">${sign}</span>${esc(text)}</span>`;
+/* line diff of two texts as [type, line] with type " " | "-" | "+"; null when too large to compute here */
+function diffOps(a,b){
+  let s=0;while(s<a.length&&s<b.length&&a[s]===b[s])s++;
+  let ea=a.length,eb=b.length;while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--}
+  const n=ea-s,m=eb-s;
+  if(n*m>2000000)return null;
+  const w=m+1,L=new Uint16Array((n+1)*w);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+    L[i*w+j]=a[s+i]===b[s+j]?L[(i+1)*w+j+1]+1:Math.max(L[(i+1)*w+j],L[i*w+j+1]);
+  const ops=[];for(let k=0;k<s;k++)ops.push([" ",a[k]]);
+  let i=0,j=0;
+  while(i<n&&j<m){
+    if(a[s+i]===b[s+j]){ops.push([" ",a[s+i]]);i++;j++}
+    else if(L[(i+1)*w+j]>=L[i*w+j+1]){ops.push(["-",a[s+i]]);i++}
+    else{ops.push(["+",b[s+j]]);j++}}
+  while(i<n)ops.push(["-",a[s+i++]]);
+  while(j<m)ops.push(["+",b[s+j++]]);
+  for(let k=ea;k<a.length;k++)ops.push([" ",a[k]]);
+  return ops;
+}
+/* a tool's { oldText, newText } as a unified-style view with 3 lines of context */
+function toolDiffHtml(c){
+  const oldText=String(c.oldText??""),newText=String(c.newText??"");
+  const a=splitLines(oldText),b=splitLines(newText);
+  const ops=oldText.length+newText.length>400000?null:diffOps(a,b);
+  const head=`<div class="dhead">${icon("file","i12")}<span title="${esc(c.path)}">&lrm;${esc(c.path)}</span></div>`;
+  if(!ops){
+    const cap=3000,shown=b.slice(0,cap);
+    return head+`<div class="dnote">This change is too large to compare here. Showing the new text only${b.length>cap?`, first ${cap.toLocaleString()} of ${b.length.toLocaleString()} lines`:""}.</div>
+      <div class="dscroll"><div class="dlines">${shown.map(l=>dline("eq"," ",l)).join("")}</div></div>`}
+  if(!ops.some(o=>o[0]!==" "))return head+`<div class="dnote" style="border:0">No differences.</div>`;
+  const keep=new Uint8Array(ops.length);
+  ops.forEach((o,k)=>{if(o[0]!==" ")for(let x=Math.max(0,k-3);x<=Math.min(ops.length-1,k+3);x++)keep[x]=1});
+  let html="",ol=1,nl=1,gap=true;
+  ops.forEach((o,k)=>{
+    if(keep[k]){
+      if(gap){html+=`<span class="dl hunk">@@ -${ol} +${nl} @@</span>`;gap=false}
+      html+=dline(o[0]==="+"?"add":o[0]==="-"?"del":"eq",o[0]==="+"?"+":o[0]==="-"?"&minus;":" ",o[1]);
+    }else gap=true;
+    if(o[0]!=="+")ol++;if(o[0]!=="-")nl++;
+  });
+  return head+`<div class="dscroll"><div class="dlines">${html}</div></div>`;
+}
+/* git's own unified diff, line by line */
+function unifiedHtml(diff){
+  const lines=splitLines(diff),cap=6000;let inHunk=false,html="";
+  for(const l of lines.slice(0,cap)){
+    if(l.startsWith("diff --git"))inHunk=false;
+    if(l.startsWith("@@")){inHunk=true;html+=`<span class="dl hunk">${esc(l)}</span>`;continue}
+    if(!inHunk){html+=`<span class="dl meta">${esc(l)}</span>`;continue}
+    if(l[0]==="+")html+=dline("add","+",l.slice(1));
+    else if(l[0]==="-")html+=dline("del","&minus;",l.slice(1));
+    else if(l[0]==="\\")html+=`<span class="dl meta">${esc(l.slice(2))}</span>`;
+    else html+=dline("eq"," ",l.slice(1));
+  }
+  return {html,more:lines.length>cap?lines.length-cap:0};
+}
 
 /* ---- helpers ---- */
 function ageStr(ts){const x=Math.max(0,(Date.now()-ts)/1000);
@@ -370,199 +646,653 @@ function ageStr(ts){const x=Math.max(0,(Date.now()-ts)/1000);
 function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";return p.split("/").filter(Boolean).pop()||"~"}
 function shortCwd(p){return(p||"").replace(/^\/Users\/[^/]+/,"~")}
 function branchShort(b){return(b||"").replace(/^maestro\//,"")}
+const titleOf=(s)=>s.title||s.name||s.agent;
+const isAcp=(s)=>!!s&&s.transport==="acp";
+const cur=()=>sessions.find(x=>x.id===current)||null;
+const narrow=()=>window.matchMedia("(max-width:1100px)").matches;
+function nearBottom(el){return el.scrollTop+el.clientHeight>=el.scrollHeight-60}
+/* Replace a chrome region only when its markup changed, and put keyboard
+   focus back on the same control (matched by data-k) when it was inside. */
+function setHtml(el,html){
+  if(!el||el._h===html)return false;
+  const a=document.activeElement,k=a&&el.contains(a)?a.dataset.k:null;
+  el.innerHTML=html;el._h=html;
+  if(k)for(const n of el.querySelectorAll("[data-k]"))if(n.dataset.k===k){n.focus();break}
+  return true;
+}
 /* one status per thread: failed → needs you → working → done → idle */
 function status(s){
-  if(s.status==="exited")return s.exitCode?"failed":"done";
+  if(s.status==="exited")return s.exitCode||s.error?"failed":"done";
   if(s.agentState==="blocked")return "needs";
   if(s.status==="starting"||s.agentState==="working")return "working";
   if(s.agentState==="done")return "done";
   return "idle";
 }
+const failWord=(s)=>s.error?"Failed":"Exited "+num(s.exitCode);
 function trail(s){
   const st=status(s);
-  if(st==="failed")return `<span class="slot" role="img" aria-label="Failed" title="Exited ${esc(s.exitCode)}"><span class="lamp" style="background:var(--destructive)"></span></span>`;
-  if(st==="needs")return `<span class="needs"><span class="lamp" style="background:var(--warning)"></span>Needs you</span>`;
-  if(st==="working")return `<span class="run" role="img" aria-label="Working" title="Working">${SPIN}</span>`;
+  if(st==="failed")return `<span class="slot" role="img" aria-label="${failWord(s)}" title="${failWord(s)}">${lamp("destructive")}</span>`;
+  if(st==="needs")return `<span class="needs">${lamp("warning")}Needs you</span>`;
+  if(st==="working")return `<span class="run" role="img" aria-label="${s.status==="starting"?"Starting":"Working"}" title="${s.status==="starting"?"Starting":"Working"}">${SPIN}</span>`;
   return `<span class="age nums">${ageStr(s.createdAt)}</span>`;
 }
+function stateWord(s){const st=status(s);
+  return st==="failed"?failWord(s):st==="needs"?"Needs you":st==="working"?(s.status==="starting"?"Starting":"Working"):st==="done"?"Done":"Idle"}
 function stateBadge(s){
-  const st=status(s);
-  if(st==="failed")return `<span class="state bad"><span class="lamp" style="background:var(--destructive)"></span>Exited ${esc(s.exitCode)}</span>`;
-  if(st==="needs")return `<span class="state warn"><span class="lamp" style="background:var(--warning)"></span>Needs you</span>`;
-  if(st==="working")return `<span class="state">${SPIN}Working</span>`;
-  if(st==="done")return `<span class="state"><span class="lamp" style="background:var(--success)"></span>Done</span>`;
-  return `<span class="state"><span class="lamp" style="background:rgba(138,143,152,.5)"></span>Idle</span>`;
+  const st=status(s),w=stateWord(s);
+  if(st==="failed")return `<span class="state bad">${lamp("destructive")}${w}</span>`;
+  if(st==="needs")return `<span class="state warn">${lamp("warning")}${w}</span>`;
+  if(st==="working")return `<span class="state">${SPIN}${w}</span>`;
+  if(st==="done")return `<span class="state">${lamp("success")}${w}</span>`;
+  return `<span class="state"><span class="lamp" style="background:rgba(138,143,152,.5)"></span>${w}</span>`;
 }
 
+/* ---------- rail ---------- */
 function chatRow(s){
-  return `<button class="crow${!launching&&s.id===current?" sel":""}" data-id="${esc(s.id)}" title="${esc(s.name||s.agent)}">
+  return `<button class="crow${!launching&&s.id===current?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" title="${esc(titleOf(s))}"${!launching&&s.id===current?' aria-current="true"':""}>
     <span class="ag">${icon(AGENT_ICON[s.agent]||"term")}</span>
-    <span class="ttl">${esc(s.name||s.agent)}</span>
+    <span class="ttl">${esc(titleOf(s))}</span>
     <span class="trail">${trail(s)}</span></button>`;
-}
-function matches(s){
-  if(!q)return true;
-  return [s.name,s.agent,repoName(s),s.git&&s.git.branch,s.id].some(v=>v&&String(v).toLowerCase().includes(q));
 }
 /* project row right slot, fixed order: live work, then needs you */
 function projectTrail(list){
   const run=list.some(s=>status(s)==="working"), need=list.filter(s=>status(s)==="needs").length;
   return (run?`<span class="run" role="img" aria-label="Working" title="A thread is working">${SPIN}</span>`:"")+
-    (need?`<span class="needs nums" title="${need===1?"1 thread needs you":need+" threads need you"}"><span class="lamp" style="background:var(--warning)"></span>${need}</span>`:"");
+    (need?`<span class="needs nums" title="${need===1?"1 thread needs you":need+" threads need you"}">${lamp("warning")}${need}<span class="sr"> need you</span></span>`:"");
 }
 function renderThreads(){
   const el=$("#threads");
   $("#n-new").classList.toggle("on",launching);
   const live=sessions.filter(s=>s.status!=="exited"), settled=sessions.filter(s=>s.status==="exited");
   $("#count").textContent=live.length||"";
-  if(!sessions.length){el.innerHTML='<div class="rail-empty">No threads yet.</div>';return}
-  const shown=live.filter(matches), shownSettled=settled.filter(matches);
-  if(q&&!shown.length&&!shownSettled.length){el.innerHTML=`<div class="rail-empty">No thread matches "${esc(q)}".</div>`;return}
+  const needs=live.filter(s=>status(s)==="needs").length;
+  document.title=needs?`(${needs}) Needs you · maestro`:"maestro";
+  if(!listLoaded){setHtml(el,online?`<div class="rail-empty worked">${SPIN}Loading threads</div>`:`<div class="rail-empty">Threads will show here once the daemon answers.</div>`);return}
+  if(!sessions.length){setHtml(el,'<div class="rail-empty">No threads yet.</div>');return}
   const groups=new Map();
-  for(const s of shown){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
+  for(const s of live){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
   let html="";
   for(const [g,list] of groups){
-    const open=!!q||!collapsed.has(g);
+    const open=!collapsed.has(g);
     const cwd=(list[0].git&&list[0].git.repo)||list[0].cwd||"";
     html+=`<div class="pgroup"><div class="pwrap${open?" open":""}">
-      <button class="prow" data-g="${esc(g)}" aria-expanded="${open}" title="${esc(shortCwd(cwd))}">
+      <button class="prow" data-g="${esc(g)}" data-k="g:${esc(g)}" aria-expanded="${open}" title="${esc(shortCwd(cwd))}">
         <span class="fold">${icon("folder","i16")}</span><span class="chev">${icon("chev","i16")}</span>
         <span class="pname">${esc(g)}</span><span class="ptrail">${open?"":projectTrail(list)}</span></button>
-      <button class="padd" data-cwd="${esc(cwd)}" aria-label="New thread in ${esc(g)}" title="New thread in ${esc(g)}">${icon("plus","i12")}</button></div>`;
+      <button class="padd" data-cwd="${esc(cwd)}" data-k="a:${esc(g)}" aria-label="New thread in ${esc(g)}" title="New thread in ${esc(g)}">${icon("plus","i12")}</button></div>`;
     if(open){
-      const all=!!q||expanded.has(g)||list.length<=LIMIT;
+      const all=expanded.has(g)||list.length<=LIMIT;
       // keep the open thread visible even when it sits past the fold
       const vis=all?list:list.filter((s,i)=>i<LIMIT||s.id===current);
       html+=vis.map(chatRow).join("");
-      if(!all)html+=`<button class="more" data-more="${esc(g)}">Show ${list.length-vis.length} more</button>`;
+      if(!all)html+=`<button class="more" data-more="${esc(g)}" data-k="m:${esc(g)}">Show ${list.length-vis.length} more</button>`;
     }
     html+="</div>";
   }
-  if(shownSettled.length){
-    const open=!!q||showSettled;
-    html+=`<div class="pgroup"><div class="pwrap${open?" open":""}"><button class="prow" id="settled" aria-expanded="${open}">
+  if(settled.length){
+    html+=`<div class="pgroup"><div class="pwrap${showSettled?" open":""}"><button class="prow" data-settled="1" data-k="settled" aria-expanded="${showSettled}">
       <span class="fold">${icon("check","i16")}</span><span class="chev">${icon("chev","i16")}</span>
-      <span class="pname">Settled</span><span class="ptrail"><span class="age nums">${shownSettled.length}</span></span></button></div>
-      ${open?shownSettled.map(chatRow).join(""):""}</div>`;
+      <span class="pname">Settled</span><span class="ptrail"><span class="age nums">${settled.length}</span></span></button></div>
+      ${showSettled?settled.map(chatRow).join(""):""}</div>`;
   }
-  el.innerHTML=html;
-  el.querySelectorAll(".crow").forEach(d=>d.onclick=()=>select(d.dataset.id));
-  el.querySelectorAll(".prow[data-g]").forEach(d=>d.onclick=()=>{const g=d.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);saveCollapsed();renderThreads()});
-  el.querySelectorAll(".padd").forEach(d=>d.onclick=()=>openLauncher(d.dataset.cwd));
-  el.querySelectorAll(".more").forEach(d=>d.onclick=()=>{expanded.add(d.dataset.more);renderThreads()});
-  const st=$("#settled");if(st)st.onclick=()=>{showSettled=!showSettled;renderThreads()};
+  setHtml(el,html);
 }
+$("#threads").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.id)select(b.dataset.id);
+  else if(b.dataset.g!==undefined){const g=b.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);saveCollapsed();renderThreads()}
+  else if(b.dataset.cwd!==undefined)openLauncher(b.dataset.cwd);
+  else if(b.dataset.more!==undefined){expanded.add(b.dataset.more);renderThreads()}
+  else if(b.dataset.settled){showSettled=!showSettled;renderThreads()}
+});
 function renderFoot(){
   const f=$("#foot");f.className="foot"+(online?"":" bad");
-  f.innerHTML=online?`<span class="lamp" style="background:var(--success)"></span>Daemon connected`
-    :`<span class="lamp" style="background:var(--destructive)"></span>Daemon unreachable. Retrying.`;
+  setHtml(f,online?`${lamp("success")}Daemon connected`:`${lamp("destructive")}Daemon unreachable. Retrying.`);
 }
 
-/* ---- launcher ---- */
-function openLauncher(cwd){launching=true;launchCwd=cwd||"";launchErr="";painted=null;renderThreads();paintThread();const t=$("#l-msg");if(t)t.focus()}
+/* ---------- menu: a small popover list (config pills, agent picker) ---------- */
+let menu=null;
+function closeMenu(refocus){
+  if(!menu)return;const m=menu;menu=null;
+  m.el.remove();document.removeEventListener("mousedown",m.out,true);window.removeEventListener("resize",m.close);
+  if(m.anchor.isConnected){m.anchor.setAttribute("aria-expanded","false");if(refocus)m.anchor.focus()}
+}
+/* items: { name, description?, current?, disabled? }; onPick(index) */
+function openMenu(anchor,label,items,onPick){
+  if(menu){const same=menu.anchor===anchor;closeMenu(same);if(same)return}
+  const el=document.createElement("div");el.className="menu";el.setAttribute("role","menu");el.setAttribute("aria-label",label);
+  el.innerHTML=items.map((it,i)=>`<button type="button" class="mi${it.current?" on":""}" role="menuitemradio" aria-checked="${!!it.current}" data-i="${i}" tabindex="-1"${it.disabled?' aria-disabled="true"':""}>
+    <span>${esc(it.name)}</span>${it.description?`<span class="d">${esc(it.description)}</span>`:""}</button>`).join("");
+  document.body.appendChild(el);
+  const r=anchor.getBoundingClientRect(),above=r.top-16,below=innerHeight-r.bottom-16,up=above>=Math.min(el.offsetHeight,200)||above>below;
+  el.style.maxHeight=Math.max(120,Math.min(340,up?above:below))+"px";
+  el.style.left=Math.max(8,Math.min(r.left,innerWidth-el.offsetWidth-8))+"px";
+  if(up)el.style.bottom=(innerHeight-r.top+6)+"px";else el.style.top=(r.bottom+6)+"px";
+  const btns=[...el.children];
+  const pick=(b)=>{if(!b||b.getAttribute("aria-disabled")==="true")return;const i=Number(b.dataset.i);closeMenu(true);onPick(i)};
+  el.addEventListener("click",e=>pick(e.target.closest(".mi")));
+  el.addEventListener("keydown",e=>{
+    const i=btns.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"){e.preventDefault();btns[(i+1)%btns.length].focus()}
+    else if(e.key==="ArrowUp"){e.preventDefault();btns[(i-1+btns.length)%btns.length].focus()}
+    else if(e.key==="Home"){e.preventDefault();btns[0].focus()}
+    else if(e.key==="End"){e.preventDefault();btns[btns.length-1].focus()}
+    else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeMenu(true)}
+    else if(e.key==="Tab"){e.preventDefault();closeMenu(true)}
+  });
+  const m={el,anchor,close:()=>closeMenu(false)};
+  m.out=(e)=>{if(!el.contains(e.target)&&!anchor.contains(e.target))closeMenu(false)};
+  document.addEventListener("mousedown",m.out,true);window.addEventListener("resize",m.close);
+  anchor.setAttribute("aria-expanded","true");menu=m;
+  (btns.find(b=>b.classList.contains("on"))||btns[0]||el).focus();
+}
+
+/* ---------- launcher ---------- */
+async function loadAgents(){
+  try{const a=await api("/api/agents");if(!Array.isArray(a))throw new Error("The agent list came back in an unexpected shape.");
+    agents=a;agentsErr=""}catch(e){agentsErr=e.message}
+  if(launching)syncLauncher();
+}
+function pickedAgent(){
+  if(!agents)return null;
+  return agents.find(a=>a.id===launchAgent&&a.available)||agents.find(a=>a.id==="claude"&&a.available)||agents.find(a=>a.available)||null;
+}
+function openLauncher(cwd){
+  if(current)drafts[current]=ta.value;
+  closeDiff(false);closeDrawer();
+  launching=true;launchCwd=cwd||"";painted=null;renderThreads();paintThread();
+  if(!agents||agentsErr)loadAgents();
+  const t=$("#l-msg");if(t)t.focus();
+}
 function renderLauncher(){
   $("#threadbody").innerHTML=`<div class="launch"><h1>What should we work on?</h1>
     <div class="cbox">
       <textarea id="l-msg" rows="2" placeholder="Describe the task. It becomes the first message." aria-label="First message"></textarea>
       <div class="cfoot">
-        <select class="lsel" id="l-agent" aria-label="Agent"><option>claude</option><option>codex</option><option>opencode</option><option>bash</option></select>
-        <input class="lin" id="l-cwd" placeholder="Folder (default: where maestro runs)" aria-label="Folder" value="${esc(launchCwd)}" spellcheck="false" />
-        <button class="btn primary send" id="l-send" aria-label="Start thread" title="Start thread"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button type="button" class="pill" id="l-agent" aria-haspopup="menu" aria-expanded="false"></button>
+        <input class="lin" id="l-cwd" placeholder="Folder (default: where maestro runs)" aria-label="Folder" title="Folder the thread works in" value="${esc(launchCwd)}" spellcheck="false" autocomplete="off" />
+        <button type="button" class="pill" id="l-wt" role="switch" aria-checked="${launchWorktree}" title="Give this thread its own git worktree and branch"><span class="box">${icon("check")}</span><span>New worktree</span></button>
+        <div class="cright"><button class="btn primary send" id="l-send" aria-label="Start thread" title="Start thread">${SEND_SVG}</button></div>
       </div>
     </div>
-    ${launchErr?`<div class="lerr" role="alert">${esc(launchErr)}</div>`:""}
-    <div class="note" style="margin-top:12px">Leave the message empty to open the agent with nothing sent.</div></div>`;
-  const t=$("#l-msg");
-  t.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();launch()}});
+    <div class="lerr" id="l-err" role="alert" hidden></div>
+    <div class="note" id="l-note" style="margin-top:12px"></div></div>`;
+  $("#l-msg").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();launch()}});
   $("#l-send").onclick=launch;
+  $("#l-wt").onclick=()=>{launchWorktree=!launchWorktree;$("#l-wt").setAttribute("aria-checked",launchWorktree)};
+  $("#l-agent").onclick=()=>{
+    if(!agents)return;
+    const cur=pickedAgent();
+    openMenu($("#l-agent"),"Agent",agents.map(a=>({name:a.name||a.id,description:a.available?"":(a.reason||"Not available"),disabled:!a.available,current:cur&&a.id===cur.id})),
+      i=>{launchAgent=agents[i].id;syncLauncher()});
+  };
+  syncLauncher();
+}
+/* update the launcher's changing parts without touching what the user typed */
+function syncLauncher(){
+  const pill=$("#l-agent");if(!pill)return;
+  const a=pickedAgent(),note=$("#l-note"),send=$("#l-send");
+  if(!agents){
+    pill.disabled=true;
+    pill.innerHTML=agentsErr?`${icon("alert")}<span>No agents</span>`:`${SPIN}<span>Loading agents</span>`;
+    note.innerHTML=agentsErr?`Could not load the agents: ${esc(agentsErr)} <button type="button" class="btn ghost xs" id="l-retry">Try again</button>`:"";
+    const r=$("#l-retry");if(r)r.onclick=()=>{agentsErr="";syncLauncher();loadAgents()};
+  }else{
+    pill.disabled=false;
+    pill.innerHTML=a?`${icon(AGENT_ICON[a.id]||"term")}<span>${esc(a.name||a.id)}</span>${icon("down","i12")}`:`${icon("alert")}<span>No agent available</span>${icon("down","i12")}`;
+    pill.title=a?"Agent: "+(a.name||a.id):"Choose an agent";
+    note.textContent=a?"Leave the message empty to open the agent with nothing sent.":"None of the agents can start on this machine. Open the list to see why.";
+  }
+  send.disabled=!a||launchBusy;
+  send.innerHTML=launchBusy?SPIN:SEND_SVG;
+  send.title=launchBusy?"Starting the thread":a?"Start thread":"No agent is available";
 }
 async function launch(){
-  const text=$("#l-msg").value.trim(), agent=$("#l-agent").value, cwd=$("#l-cwd").value.trim();
-  const body={agent};
+  const a=pickedAgent();if(!a||launchBusy)return;
+  const text=$("#l-msg").value.trim(), cwd=$("#l-cwd").value.trim(), err=$("#l-err");
+  const body={agent:a.id};
   if(cwd)body.cwd=cwd; // the server expands a leading ~ and checks the folder exists
-  if(text)body.name=text.replace(/\s+/g," ").split(" ").slice(0,7).join(" ").slice(0,56);
-  // claude and codex take the first prompt as an argument, so nothing is typed
-  // into a terminal that is still starting. Other agents get it typed after a pause.
-  const asArg=text&&(agent==="claude"||agent==="codex")&&!text.startsWith("-");
-  if(asArg)body.args=[text];
-  $("#l-send").disabled=true;
+  if(text){body.name=text.replace(/\s+/g," ").split(" ").slice(0,7).join(" ").slice(0,56);body.prompt=text}
+  if(launchWorktree)body.worktree=true;
+  launchBusy=true;err.hidden=true;syncLauncher();
   try{
-    const m=await(await fetch("/api/spawn",{method:"POST",body:JSON.stringify(body)})).json();
-    if(!m||!m.id)throw new Error((m&&m.error)||"The daemon did not start the thread.");
-    launching=false;launchErr="";current=m.id;chat={available:false,items:[]};chatKey="";painted=null;
-    if(text&&!asArg)setTimeout(()=>fetch("/api/send",{method:"POST",body:JSON.stringify({id:m.id,data:text,enter:true})}).catch(()=>{}),1200);
-    await refreshList();refreshChat();refreshScreen();
-  }catch(e){launchErr="Could not start the thread: "+(e&&e.message||e);painted=null;paintThread()}
+    const m=await api("/api/spawn",body);
+    if(!m||!m.id)throw new Error("The daemon did not start the thread.");
+    launchBusy=false;launching=false;launchCwd="";current=m.id;
+    if(!sessions.some(x=>x.id===m.id))sessions=[m,...sessions];
+    resetPty();painted=null;renderThreads();paintThread();ta.focus();
+    refreshList();pollThread();refreshGit();refreshChat();refreshScreen();
+  }catch(e){
+    // keep the form as typed; only the reason is added
+    launchBusy=false;
+    if($("#l-err")){err.innerHTML=`${icon("alert")}<span>${esc(e.message)}</span>`;err.hidden=false;syncLauncher()}
+  }
 }
 
+/* ---------- crumb ---------- */
 function renderCrumb(){
-  const s=sessions.find(x=>x.id===current);const c=$("#crumb");
-  if(!s){c.innerHTML="";return}
-  const m=mode();
-  const seg=chat.available?`<span class="seg" role="group" aria-label="View">
-    <button data-v="chat" aria-pressed="${m==="chat"}">Chat</button><button data-v="term" aria-pressed="${m==="term"}">Terminal</button></span>`:"";
-  c.innerHTML=`<span class="repo">${icon("folder")}${esc(repoName(s))}</span><span class="slash">/</span>
-    <span class="title">${esc(s.name||s.agent)}</span><span class="sp"></span>${seg}${stateBadge(s)}`;
-  c.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view[current]=b.dataset.v;painted=null;paintThread();refreshScreen()});
+  const s=cur();const c=$("#crumb");
+  if(!s||launching){setHtml(c,launching||listLoaded?`<span class="title">New thread</span>`:"");return}
+  const m=viewMode(s),g=gitOf(s.id).status,n=g&&g.isRepo?g.files.length:0;
+  const seg=!isAcp(s)&&chat.available?`<span class="seg" role="group" aria-label="View">
+    <button data-v="chat" data-k="v:chat" aria-pressed="${m==="chat"}">Chat</button><button data-v="term" data-k="v:term" aria-pressed="${m==="term"}">Terminal</button></span>`:"";
+  setHtml(c,`<span class="repo" title="${esc(shortCwd(s.cwd))}">${icon("folder")}<span>${esc(repoName(s))}</span></span><span class="slash">/</span>
+    <span class="title" title="${esc(titleOf(s))}">${esc(titleOf(s))}</span><span class="sp"></span>${seg}
+    <button class="btn ghost xs narrow" id="c-chg" data-k="chg" aria-haspopup="dialog" title="Changes and session details">${icon("panel")}Changes${n?`<span class="count nums">${n}</span>`:""}</button>
+    ${stateBadge(s)}`);
 }
-/* chat when the thread has a transcript and the user has not picked Terminal */
-function mode(){return chat.available&&view[current]!=="term"?"chat":"term"}
+$("#crumb").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.v)setView(b.dataset.v);
+  else if(b.id==="c-chg")openChanges();
+});
+/* "acp" for structured sessions; PTY: chat when it has a transcript and the user has not picked Terminal */
+function viewMode(s){return isAcp(s)?"acp":chat.available&&view[s.id]!=="term"?"chat":"term"}
+function setView(v){if(!current)return;view[current]=v;painted=null;paintThread();refreshScreen()}
 
+/* ---------- right panel: changes, session, actions ---------- */
+let ctxFor=null, killArmed=0;
+const ST={modified:["M","Modified",""],added:["A","Added","a"],deleted:["D","Deleted","d"],renamed:["R","Renamed",""],untracked:["U","Untracked","a"]};
+const stOf=(f)=>ST[f.status]||["?",String(f.status||"Changed"),""];
+const STEP={commit:"Commit",push:"Push",pr:"Pull request"};
+const PLAN={commit:["commit"],push:["push"],commit_push:["commit","push"],create_pr:["pr"],commit_push_pr:["commit","push","pr"]};
 function renderCtx(){
-  const el=$("#ctx");const s=sessions.find(x=>x.id===current);
-  if(!s){el.innerHTML="";return}
-  const g=s.git, changed=g?(g.added||0)+(g.removed||0):0;
-  el.innerHTML=`
-    <div class="grp">
-      <button class="btn secondary xs block" id="x-attach">${icon("copy")}<span id="x-attach-l">Copy attach command</span></button>
-      <button class="btn secondary xs block danger" id="x-kill">${icon("power")}Kill session</button>
-    </div>
-    ${g?`<div class="grp"><div class="grp-h">Git</div><div class="panel">
-      <div class="prow2">${icon("branch")}<span class="mono">${esc(branchShort(g.branch))}</span><span class="v k">from ${esc(g.base)}</span></div>
-      ${g.added!=null||g.removed!=null?`<div class="prow2"><span>Changes</span>${changed?`<span class="count nums">${changed}</span>`:""}<span class="v mono nums"><span class="add">+${g.added||0}</span> <span class="del">-${g.removed||0}</span></span></div>`:""}
-    </div></div>`:""}
-    <div class="grp"><div class="grp-h">Session</div><div class="panel">
-      <div class="prow2"><span class="k">Agent</span><span class="v">${esc(s.agent)}</span></div>
-      <div class="prow2"><span class="k">ID</span><span class="v mono">${esc(s.id)}</span></div>
-      <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
-      <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
-      <div class="prow2"><span class="k">Folder</span><span class="v mono">${esc(shortCwd(s.cwd))}</span></div>
-    </div></div>
-    <div class="hint">For the full terminal, run <kbd>maestro attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`;
-  $("#x-kill").onclick=async()=>{await fetch("/api/kill",{method:"POST",body:JSON.stringify({id:s.id})});current=null;await refreshList();paintThread()};
-  $("#x-attach").onclick=()=>navigator.clipboard?.writeText(`maestro attach ${s.id}`).then(()=>{const l=$("#x-attach-l");if(l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}});
+  const el=$("#ctx");const s=cur();
+  if(!s||launching){if(ctxFor!==null){el.innerHTML="";ctxFor=null}return}
+  if(ctxFor!==s.id){
+    ctxFor=s.id;killArmed=0;
+    el.innerHTML=`
+      <div class="ctxhead narrow"><span>Details</span><button class="iconbtn" id="x-close" aria-label="Close details" title="Close (Esc)">${icon("x")}</button></div>
+      <div class="grp" id="g-changes" tabindex="-1" aria-label="Changes">
+        <div class="grp-h" id="g-head"></div>
+        <div id="g-body" class="grp"></div>
+        <textarea class="cmsg" id="g-msg" rows="2" placeholder="Commit message" aria-label="Commit message" hidden></textarea>
+        <div class="gacts" id="g-acts" hidden></div>
+        <div id="g-result" role="status"></div>
+      </div>
+      <div class="grp"><div class="grp-h">Session</div><div class="panel" id="s-info"></div></div>
+      <div class="grp">
+        ${isAcp(s)?"":`<button class="btn secondary xs block" id="x-attach">${icon("copy")}<span id="x-attach-l">Copy attach command</span></button>`}
+        <button class="btn secondary xs block danger" id="x-kill">${icon("power")}<span id="x-kill-l">Kill session</span></button>
+      </div>
+      ${isAcp(s)?"":`<div class="hint">For the full terminal, run <kbd>maestro attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`}`;
+    $("#x-close").onclick=()=>closeDrawer(true);
+    // attaching is a terminal feature; a structured session has no terminal to attach to
+    const at=$("#x-attach");if(at)at.onclick=copyAttach;
+    $("#x-kill").onclick=()=>{
+      // two presses: the first arms it for a few seconds
+      if(Date.now()<killArmed){killArmed=0;killSession()}
+      else{killArmed=Date.now()+3000;$("#x-kill-l").textContent="Press again to kill";
+        setTimeout(()=>{const l=$("#x-kill-l");if(l&&Date.now()>=killArmed)l.textContent="Kill session"},3100)}};
+    $("#g-msg").addEventListener("input",syncGitButtons);
+  }
+  $("#x-kill").hidden=s.status==="exited";
+  setHtml($("#s-info"),`
+    <div class="prow2"><span class="k">Agent</span><span class="v">${esc(s.agent)}</span></div>
+    <div class="prow2"><span class="k">ID</span><span class="v mono">${esc(s.id)}</span></div>
+    <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
+    <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
+    <div class="prow2"><span class="k">Folder</span><span class="v mono" title="${esc(s.cwd)}">${esc(shortCwd(s.cwd))}</span></div>`);
+  renderGit();
 }
-
-/* paint the center column: crumb, transcript shell, composer */
-function paintThread(){
-  const s=launching?null:sessions.find(x=>x.id===current);
-  document.querySelector(".body").classList.toggle("solo",!s);
-  $("#composer").style.display=s?"block":"none";
-  if(!s){
-    // no open thread: the launcher is the screen
-    $("#crumb").innerHTML=`<span class="title">New thread</span>`;$("#ctx").innerHTML="";
-    const key="launcher:"+launchCwd+":"+launchErr;
-    if(painted!==key){painted=key;renderLauncher()}
+function copyAttach(){
+  const s=cur();if(!s||!navigator.clipboard)return;
+  navigator.clipboard.writeText(`maestro attach ${s.id}`).then(()=>{const l=$("#x-attach-l");if(l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}},()=>{});
+}
+async function killSession(){
+  const s=cur();if(!s)return;
+  try{await api("/api/kill",{id:s.id})}catch(e){if(isAcp(s))thr(s.id).sendErr=e.message;else ptyErr=e.message}
+  await refreshList();pollThread();
+}
+function gitOffers(st){
+  const files=st.files.length>0;
+  const base=st.base||(["main","master"].includes(st.branch)?st.branch:"");
+  const canPr=!!st.branch&&!st.pr&&st.branch!==base&&(!!st.base||!["main","master"].includes(st.branch));
+  const canPush=!files&&!!st.branch&&(st.hasUpstream===false||num(st.ahead)>0);
+  // a pull request needs the branch on the remote: go through commit and push unless it is already there
+  const prAction=files||st.hasUpstream===false||num(st.ahead)>0?"commit_push_pr":"create_pr";
+  return {files,canPr,canPush,prAction};
+}
+function renderGit(){
+  const s=cur();if(!s||ctxFor!==s.id)return;
+  const g=gitOf(s.id),st=g.status,head=$("#g-head"),body=$("#g-body"),msg=$("#g-msg"),acts=$("#g-acts"),res=$("#g-result");
+  if(!g.loaded||!st.isRepo){
+    head.hidden=true;msg.hidden=true;acts.hidden=true;setHtml(res,"");
+    setHtml(body,!g.loaded?(g.err?`<div class="hint bad">Could not load changes: ${esc(g.err)}</div>`:`<div class="hint"><span class="worked">${SPIN}Loading changes</span></div>`)
+      :`<div class="hint">This folder is not a git repository, so there are no changes to show.</div>`);
     return}
-  renderCrumb();renderCtx();
-  $("#modeltag").innerHTML=`${icon(AGENT_ICON[s.agent]||"term")}${esc(s.agent)}`;
-  const key=current+":"+mode()+":"+(mode()==="chat"?chatKey+":"+status(s)+":"+(pending[current]||[]).length:"");
-  if(key!==painted){painted=key;mode()==="chat"?renderChat(s):renderTerminal()}
-  syncSend();
+  const o=gitOffers(st),n=st.files.length;
+  head.hidden=false;
+  setHtml(head,`<span>Changes</span>${n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}
+    ${n?`<span class="v mono nums"><span class="add">+${num(st.added)}</span> <span class="del">&minus;${num(st.removed)}</span></span>`:""}`);
+  const ahead=num(st.ahead),behind=num(st.behind);
+  const remote=st.hasUpstream===false?"Not pushed yet":ahead&&behind?`${ahead} ahead, ${behind} behind`:ahead?`${ahead} ahead`:behind?`${behind} behind`:"Up to date";
+  const prUrl=st.pr&&safeUrl(st.pr.url),prState=st.pr?String(st.pr.state||"").toLowerCase().replace(/^./,c=>c.toUpperCase()):"";
+  const prRow=!st.pr?"":prUrl
+    ?`<a class="prow2" href="${esc(prUrl)}" target="_blank" rel="noopener noreferrer" data-k="pr" title="Open the pull request">${icon("ext")}<span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span></a>`
+    :`<div class="prow2"><span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span></div>`;
+  const open=diff&&diff.id===s.id?diff.path:null;
+  setHtml(body,`<div class="panel">
+      <div class="prow2">${icon("branch")}<span class="mono tr" title="${esc(st.branch||"")}">${esc(branchShort(st.branch)||"No branch")}</span>${st.base?`<span class="v k">from ${esc(st.base)}</span>`:""}</div>
+      <div class="prow2"><span class="k">Remote</span><span class="v nums">${remote}</span></div>${prRow}
+    </div>
+    <div class="panel">${n?st.files.map((f,i)=>{const [L,W,c]=stOf(f),p=String(f.path),cut=p.lastIndexOf("/")+1;
+      return `<button class="frow${open===p?" sel":""}" data-fi="${i}" data-k="f:${esc(p)}" title="${esc(p)} (${esc(W)})">
+        <span class="fst ${c}" aria-hidden="true">${L}</span><span class="sr">${esc(W)}</span>
+        <span class="fpath"><span class="fdir">${esc(p.slice(0,cut))}</span><span class="fname">${esc(p.slice(cut))}</span></span>
+        <span class="fnum mono nums"><span class="add">+${num(f.added)}</span> <span class="del">&minus;${num(f.removed)}</span></span></button>`}).join("")
+      :`<div class="prow2"><span class="k">No uncommitted changes.</span></div>`}</div>`);
+  msg.hidden=!o.files;
+  const run=g.running,b=(action,label,cls)=>`<button class="btn secondary xs${cls||""}" data-act="${action}" data-k="act:${label}">${run===action?SPIN:""}${label}</button>`;
+  const btns=(o.files?b("commit","Commit")+b("commit_push","Commit and push"):o.canPush?b("push","Push"):"")+(o.canPr?b(o.prAction,"Create pull request"," full"):"");
+  acts.hidden=!btns;setHtml(acts,btns);syncGitButtons();
+  const r=g.result;let rh="";
+  if(r&&r.error)rh=`<div class="steps"><div class="step bad">${icon("alert")}<span class="t">${esc(r.error)}</span></div></div>`;
+  else if(r){
+    const steps=Array.isArray(r.steps)?r.steps:[],done=new Set(steps.map(x=>x.step));
+    const skipped=r.ok?[]:(PLAN[r.action]||[]).filter(x=>!done.has(x));
+    const link=safeUrl(r.prUrl);
+    rh=`<div class="steps">${steps.map(x=>`<div class="step${x.ok?"":" bad"}">${icon(x.ok?"check":"x")}<span class="t"><b>${esc(STEP[x.step]||x.step)}</b><span class="sr">${x.ok?" done":" failed"}</span>: ${esc(x.message)}</span></div>`).join("")}
+      ${skipped.map(x=>`<div class="step skip"><span class="slot" style="width:14px"></span><span class="t"><b>${STEP[x]}</b>: not run</span></div>`).join("")}
+      ${link?`<div class="step">${icon("ext")}<a class="t" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a></div>`:""}</div>`;
+  }
+  setHtml(res,rh);
+}
+function syncGitButtons(){
+  const s=cur();if(!s)return;const g=gitOf(s.id),st=g.status;if(!st||!st.isRepo)return;
+  const o=gitOffers(st),hasMsg=!!$("#g-msg").value.trim();
+  for(const b of $("#g-acts").querySelectorAll("button")){
+    const needsMsg=o.files&&PLAN[b.dataset.act].includes("commit");
+    b.disabled=!!g.running||(needsMsg&&!hasMsg);
+    b.title=g.running?"Wait for the running action to finish":needsMsg&&!hasMsg?"Write a commit message first":"";
+  }
+}
+async function gitAct(action){
+  const id=current,g=gitOf(id);if(!id||g.running)return;
+  const message=$("#g-msg").value.trim();
+  g.running=action;g.result=null;renderGit();
+  try{const r=await api("/api/git/action",{id,action,message:message||undefined});
+    g.result={...r,action};
+    if(id===current&&Array.isArray(r.steps)&&r.steps.some(x=>x.step==="commit"&&x.ok))$("#g-msg").value="";
+  }catch(e){g.result={error:e.message}}
+  g.running="";
+  await refreshGit(id);
+  if(id===current)renderGit();
+}
+$("#ctx").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.act)gitAct(b.dataset.act);
+  else if(b.dataset.fi!==undefined){const st=gitOf(current).status,f=st&&st.files[Number(b.dataset.fi)];if(f)openDiff(f.path)}
+});
+async function refreshGit(id){
+  id=id||current;if(!id)return;const g=gitOf(id);
+  if(g.busy)return;g.busy=true;
+  try{const st=await api("/api/git/status?id="+enc(id));
+    if(!st||!Array.isArray(st.files))throw new Error("The status came back in an unexpected shape.");
+    g.status=st;g.loaded=true;g.err=""}
+  catch(e){g.err=e.message}
+  g.busy=false;
+  if(id===current&&!launching){renderGit();renderCrumb()}
+}
+function openChanges(){
+  const s=cur();if(!s||launching)return;
+  const drawer=narrow();
+  if(drawer)$("#body").classList.add("ctx-open");
+  const t=$("#ctx .frow")||(!$("#g-msg").hidden&&$("#g-msg"))||$("#g-acts button:not(:disabled)")||(drawer&&$("#x-close"))||$("#g-changes");
+  if(t){t.focus();t.scrollIntoView({block:"nearest"})}
+}
+function closeDrawer(refocus){
+  const b=$("#body");if(!b.classList.contains("ctx-open"))return false;
+  b.classList.remove("ctx-open");if(refocus){const c=$("#c-chg");if(c)c.focus()}return true;
 }
 
-/* chat view: real turns from the transcript */
+/* ---------- file diff panel ---------- */
+let diff=null;
+async function openDiff(path){
+  const id=current;if(!id)return;
+  diff={id,path,data:null,err:""};
+  closeDrawer();$("#diffp").hidden=false;renderDiff();renderGit();
+  const c=$("#d-close");if(c)c.focus();
+  try{const d=await api(`/api/git/diff?id=${enc(id)}&path=${enc(path)}`);
+    if(diff&&diff.id===id&&diff.path===path){diff.data=d;renderDiff()}}
+  catch(e){if(diff&&diff.id===id&&diff.path===path){diff.err=e.message;renderDiff()}}
+}
+function renderDiff(){
+  if(!diff)return;
+  const st=gitOf(diff.id).status,f=st&&st.files.find(x=>x.path===diff.path),[L,W,c]=f?stOf(f):["","",""];
+  $("#diffp").setAttribute("aria-label","Diff of "+diff.path);
+  setHtml($("#d-head"),`${f?`<span class="fst ${c}" title="${esc(W)}" aria-hidden="true">${L}</span><span class="sr">${esc(W)}</span>`:""}
+    <span class="dp mono" title="${esc(diff.path)}">&lrm;${esc(diff.path)}</span>
+    ${f?`<span class="mono nums"><span class="add">+${num(f.added)}</span> <span class="del">&minus;${num(f.removed)}</span></span>`:""}
+    <span class="sp"></span><button class="iconbtn" id="d-close" data-k="close" aria-label="Close diff" title="Close (Esc)">${icon("x")}</button>`);
+  let h;
+  if(diff.err)h=`<div class="nerr">${icon("alert")}<span>Could not load the diff: ${esc(diff.err)}</span></div>`;
+  else if(!diff.data)h=`<div class="worked">${SPIN}Loading diff</div>`;
+  else{
+    const text=String(diff.data.diff??"");
+    if(!text.trim())h=`<div class="dnote" style="border:0">No text changes to show for this file. It may be binary or empty.</div>`;
+    else{const u=unifiedHtml(text);
+      h=(diff.data.truncated?`<div class="dnote">This diff is large and was cut off. The rest is not shown.</div>`:"")+
+        `<div class="dlines">${u.html}</div>`+
+        (u.more?`<div class="dnote" style="border-top:1px solid var(--border);border-bottom:0">${u.more.toLocaleString()} more lines are not shown.</div>`:"")}
+  }
+  setHtml($("#d-body"),h);
+}
+function closeDiff(refocus){
+  if(!diff)return false;const path=diff.path;diff=null;$("#diffp").hidden=true;
+  if(ctxFor)renderGit();
+  if(refocus){let row=null;for(const n of document.querySelectorAll("#ctx .frow"))if(n.dataset.k==="f:"+path)row=n;
+    if(row&&row.offsetParent)row.focus();else{const c=$("#c-chg");if(c&&c.offsetParent)c.focus();else ta.focus()}}
+  return true;
+}
+$("#d-head").addEventListener("click",e=>{if(e.target.closest("#d-close"))closeDiff(true)});
+
+/* ---------- paint the center column: crumb, thread, composer ---------- */
+function paintThread(){
+  const s=launching?null:cur();
+  $("#body").classList.toggle("solo",!s);
+  $("#composer").hidden=!s;
+  renderCrumb();renderCtx();
+  if(!s){
+    if(!launching&&!listLoaded){
+      // first load: say what is happening instead of a blank column
+      const key="boot:"+online;
+      if(painted!==key){painted=key;$("#threadbody").innerHTML=online
+        ?`<div class="empty"><div class="worked">${SPIN}Loading threads</div></div>`
+        :`<div class="empty"><div class="big">Cannot reach the maestro daemon</div>Trying again every few seconds. Check that <kbd>maestro web</kbd> is still running.</div>`}
+      return}
+    // no open thread: the launcher is the screen
+    if(painted!=="launcher"){painted="launcher";renderLauncher()}
+    return}
+  const m=viewMode(s);
+  const key=s.id+":"+m+(m==="chat"?":"+chatKey+":"+status(s)+":"+(pending[s.id]||[]).length:"");
+  if(key!==painted){painted=key;m==="acp"?buildAcp(s):m==="chat"?renderChat(s):renderTerminal()}
+  if(m==="acp")renderTail();
+  syncComposer();
+}
+
+/* ---------- ACP thread: built once per open, then patched item by item ---------- */
+let acpEls=new Map();
+function buildAcp(s){
+  const tb=$("#threadbody");
+  tb.innerHTML=`<div class="chatcol" id="acp"><div id="acp-tail" aria-live="polite"></div></div>`;
+  acpEls=new Map();
+  const t=thr(s.id);
+  applyItems(t,t.order.map(id=>t.items.get(id)));
+  renderTail();
+  tb.scrollTop=tb.scrollHeight;
+}
+/* items arrive in creation order; a new one goes at the end, a known one is patched in place */
+function applyItems(t,items){
+  const col=$("#acp");if(!col)return;
+  const tail=$("#acp-tail"),tb=$("#threadbody"),atB=nearBottom(tb);
+  for(const it of items){
+    let el=acpEls.get(it.id);
+    if(!el){
+      el=document.createElement("div");acpEls.set(it.id,el);
+      if(it.kind==="tool"){
+        // consecutive tools share one group
+        let grp=tail.previousElementSibling;
+        if(!grp||!grp.classList.contains("tools")){grp=document.createElement("div");grp.className="tools";col.insertBefore(grp,tail)}
+        grp.appendChild(el);
+      }else col.insertBefore(el,tail);
+    }
+    renderItem(el,it,t);
+  }
+  if(atB)tb.scrollTop=tb.scrollHeight;
+}
+function renderItem(el,it,t){
+  if(it.kind==="tool")return renderTool(el,it,t);
+  if(it.kind==="permission")return renderPerm(el,it,t);
+  if(it.kind==="message"&&it.role==="thought")return renderThought(el,it,t);
+  // a plan step left "in progress" by a turn that is over stops spinning
+  const active=!!(t.state&&t.state.activeTurn),sig=it.kind==="plan"?it.rev+":"+active:it.rev;
+  if(el._rev===sig)return;el._rev=sig;
+  if(it.kind==="message"){
+    if(it.role==="user"){el.className="msg user";el.innerHTML=`<div class="bubble">${esc(it.text)}</div>`}
+    else{el.className="md";el.hidden=!String(it.text||"").trim();el.innerHTML=md(it.text)}
+  }else if(it.kind==="plan"){
+    const es=Array.isArray(it.entries)?it.entries:[],done=es.filter(e=>e.status==="completed").length;
+    el.className="plan";
+    el.innerHTML=`<div class="plan-h">${icon("list")}<span>Plan</span><span class="v nums">${done} of ${es.length} done</span></div><ul>${es.map(e=>{
+      const st=e.status==="completed"?"done":e.status==="in_progress"&&active?"now":"todo";
+      return `<li class="${st}"><span class="pm">${st==="done"?icon("check"):st==="now"?SPIN:"<i></i>"}</span><span class="t">${esc(e.content)}<span class="sr"> (${st==="done"?"done":st==="now"?"in progress":"pending"})</span></span></li>`}).join("")}</ul>`;
+  }else if(it.kind==="notice"){
+    if(it.level==="error"){el.className="nerr";el.innerHTML=`${icon("alert")}<span>${esc(it.text)}</span>`}
+    else{el.className="note";el.textContent=it.text}
+  }else{el.hidden=true}
+}
+function renderThought(el,it,t){
+  if(!el._built){el._built=true;el.className="thought";
+    el.innerHTML=`<button type="button" class="trow" data-thought="${esc(it.id)}" aria-expanded="false"><span class="slot" style="width:14px;height:14px"></span><span class="l"></span><span class="chv">${icon("chev","i12")}</span></button><div class="ttext" hidden></div>`}
+  const open=t.open.has(it.id),btn=el.firstElementChild,body=el.lastElementChild;
+  btn.setAttribute("aria-expanded",open);
+  const mark=it.streaming?SPIN:icon("bulb");
+  if(btn._m!==mark){btn._m=mark;btn.firstElementChild.innerHTML=mark}
+  btn.children[1].textContent=it.streaming?"Thinking":"Thought";
+  body.hidden=!open;
+  if(open&&body._rev!==it.rev){body._rev=it.rev;body.textContent=it.text}
+}
+function renderTool(el,it,t){
+  const has=Array.isArray(it.content)&&it.content.length>0,open=has&&t.open.has(it.id);
+  const live=it.status==="pending"||it.status==="in_progress",failed=it.status==="failed";
+  const active=!!(t.state&&t.state.activeTurn);
+  let mark="";
+  if(it.diffStat)mark+=`<span class="mono nums"><span class="add">+${num(it.diffStat.added)}</span> <span class="del">&minus;${num(it.diffStat.removed)}</span></span>`;
+  if(failed)mark+=`<span class="fail">${lamp("destructive")}Failed</span>`;
+  // a tool left unfinished when its turn was stopped never completes: say so instead of spinning forever
+  else if(live)mark+=active?`${SPIN}<span class="sr">Running</span>`:`<span>Stopped</span>`;
+  const inner=`${icon(KIND[it.toolKind]||"tool")}<span class="verb">${esc(it.title)}</span><span class="det" title="${esc(it.detail)}">${esc(it.detail)}</span><span class="mark">${mark}</span><span class="chv">${has?icon("chev","i12"):""}</span>`;
+  let head=el.firstElementChild;const tag=has?"BUTTON":"DIV";
+  if(!head||head.tagName!==tag){
+    const nh=document.createElement(tag);nh.className="tool";
+    if(has){nh.type="button";nh.dataset.tool=it.id}
+    if(head)head.replaceWith(nh);else el.appendChild(nh);head=nh}
+  if(has)head.setAttribute("aria-expanded",open);
+  if(head._h!==inner){head._h=inner;head.innerHTML=inner}
+  let body=el.children[1];
+  if(!open){if(body)body.remove();return}
+  if(!body){body=document.createElement("div");body.className="tbody";el.appendChild(body)}
+  if(body._rev!==it.rev){body._rev=it.rev;
+    body.innerHTML=it.content.map(c=>c&&c.type==="diff"?`<div>${toolDiffHtml(c)}</div>`:`<pre class="tout">${esc(c&&c.text)}</pre>`).join("")}
+}
+const CHOSEN={allow_once:"Allowed once",allow_always:"Always allowed",reject_once:"Declined",reject_always:"Always declined"};
+function renderPerm(el,it,t){
+  const ps=t.perm[it.id]||{},sig=it.rev+":"+(ps.busy??"")+":"+(ps.err||"");
+  if(el._sig===sig)return;el._sig=sig;
+  const opts=Array.isArray(it.options)?it.options:[];
+  if(it.resolved){
+    const had=el.contains(document.activeElement);
+    const o=opts.find(x=>x.optionId===it.resolved);
+    const word=it.resolved==="cancelled"&&!o?"Cancelled":o?(CHOSEN[o.kind]||o.name):"Answered";
+    const ok=o&&String(o.kind).startsWith("allow");
+    el.className="permdone";
+    el.innerHTML=`${icon(ok?"check":"x")}<b>${esc(word)}</b><span class="t" title="${esc(it.title)}">${esc(it.title)}</span>`;
+    if(had)ta.focus();
+    return}
+  const tool=it.toolId&&t.items.get(it.toolId),det=tool&&tool.detail&&!String(it.title).includes(tool.detail)?tool.detail:"";
+  el.className="perm";el.setAttribute("role","group");el.setAttribute("aria-label","Permission request: "+it.title);
+  el.innerHTML=`<div class="perm-h"><span class="needs">${lamp("warning")}Needs you</span><span>The agent is asking for permission</span></div>
+    <div class="perm-t">${esc(it.title)}</div>${det?`<div class="perm-d">${esc(det)}</div>`:""}
+    <div class="perm-b">${opts.map((o,i)=>{
+      const cls=o.kind==="allow_once"?"primary":String(o.kind).startsWith("reject")?"ghost":"secondary";
+      return `<button type="button" class="btn ${cls}" data-perm="${esc(it.id)}" data-oi="${i}"${ps.busy!=null?" disabled":""}>${ps.busy===i?SPIN:""}<span>${esc(o.name)}</span></button>`}).join("")}</div>
+    ${ps.err?`<div class="perm-e" role="alert">${esc(ps.err)}</div>`:""}`;
+}
+async function answer(itemId,oi){
+  const id=current,t=thr(id),it=t.items.get(itemId);
+  if(!it||it.resolved||!it.options[oi]||(t.perm[itemId]&&t.perm[itemId].busy!=null))return;
+  const paint=()=>{const el=acpEls.get(itemId);if(id===current&&el)renderPerm(el,t.items.get(itemId),t)};
+  t.perm[itemId]={busy:oi};paint();
+  try{await api("/api/permission",{id,requestId:itemId,optionId:it.options[oi].optionId});t.perm[itemId]={};await pollThread()}
+  catch(e){t.perm[itemId]={err:e.message}}
+  paint();
+}
+$("#threadbody").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||!current)return;
+  const t=thr(current);
+  const flip=(id,fn)=>{t.open.has(id)?t.open.delete(id):t.open.add(id);const el=acpEls.get(id),it=t.items.get(id);if(el&&it)fn(el,it,t)};
+  if(b.dataset.tool)flip(b.dataset.tool,renderTool);
+  else if(b.dataset.thought)flip(b.dataset.thought,renderThought);
+  else if(b.dataset.perm)answer(b.dataset.perm,Number(b.dataset.oi));
+});
+const openPerm=(t)=>{for(const id of t.order){const it=t.items.get(id);if(it.kind==="permission"&&!it.resolved)return it}return null};
+/* the line under the thread: what is happening now, in words */
+function renderTail(){
+  const el=$("#acp-tail"),s=cur();if(!el||!s)return;
+  const t=thr(s.id),ended=s.status==="exited";let h="";
+  if(!t.loaded)h=t.err?`<div class="worked bad">${icon("alert")}<span>Could not load this thread: ${esc(t.err)}</span></div>`:`<div class="worked">${SPIN}Loading thread</div>`;
+  else if(s.status==="starting")h=`<div class="worked">${SPIN}Starting ${esc(s.agent)}</div>`;
+  else if(t.state&&t.state.activeTurn&&!ended)h=openPerm(t)?"":`<div class="worked">${SPIN}Working</div>`;
+  else if(!t.order.length)h=ended?`<div class="empty-thread">This session ended before any message was sent.</div>`:`<div class="empty-thread">Send a message to start.</div>`;
+  setHtml(el,h);
+}
+async function pollThread(){
+  const s=cur();if(!s||!isAcp(s)||launching)return;
+  const id=s.id,t=thr(id);
+  if(t.busy){t.again=true;return}
+  t.busy=true;
+  try{
+    const r=await api(`/api/thread?id=${enc(id)}&since=${t.rev}`);
+    if(!r||!Array.isArray(r.items)||!r.state)throw new Error("The thread came back in an unexpected shape.");
+    if(num(r.rev)<t.rev){
+      // the daemon started over: drop the cache and read from the top
+      t.rev=0;t.items=new Map();t.order=[];t.loaded=false;t.again=true;if(id===current)painted=null;
+    }else{
+      const fresh=[];
+      for(const it of r.items){if(!it||it.id==null)continue;if(!t.items.has(it.id))t.order.push(it.id);t.items.set(it.id,it);fresh.push(it)}
+      const was=!!(t.state&&t.state.activeTurn),first=!t.loaded;
+      t.rev=num(r.rev);t.state=r.state;t.loaded=true;t.err="";
+      for(const k in t.cfg){const o=(t.state.configOptions||[]).find(x=>x.id===k);if(o)o.currentValue=t.cfg[k]}
+      const now=!!t.state.activeTurn;
+      if(id===current&&!launching&&painted===id+":acp"){
+        const list=first?t.order.map(x=>t.items.get(x)):fresh;
+        // tools whose mark depends on the turn (spinner vs "Stopped") follow it
+        if(was!==now&&!first)for(const x of t.order){const it=t.items.get(x);if((it.kind==="plan"||(it.kind==="tool"&&(it.status==="pending"||it.status==="in_progress")))&&!list.includes(it))list.push(it)}
+        applyItems(t,list);renderTail();syncComposer();
+        if(first){const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight}
+      }
+      if(was&&!now){refreshGit(id);refreshList()}
+      else if(fresh.some(it=>it.kind==="permission"))refreshList();
+    }
+  }catch(e){t.err=e.message;if(id===current&&!launching){renderTail();syncComposer()}}
+  t.busy=false;
+  if(t.again){t.again=false;return pollThread()}
+}
+
+/* ---------- PTY sessions: transcript chat and terminal, as before ---------- */
+function resetPty(){chat={available:false,items:[]};chatKey="";ptyErr=""}
 function renderChat(s){
   const tb=$("#threadbody");const had=!!tb.querySelector(".chatcol");
-  const atB=!had||tb.scrollTop+tb.clientHeight>=tb.scrollHeight-60;const top=tb.scrollTop;
+  const atB=!had||nearBottom(tb);const top=tb.scrollTop;
   let html="",tools=[];
   const flush=()=>{if(tools.length){html+=`<div class="tools">${tools.join("")}</div>`;tools=[]}};
   let users=0;
   for(const it of chat.items){
     if(it.kind==="tool"){
       const [ic,verb]=TOOL[it.name]||["tool",it.name];
-      const mark=it.status==="running"?SPIN:it.status==="error"?'<span class="lamp" style="background:var(--destructive)"></span>Failed':"";
-      tools.push(`<div class="tool${it.status==="error"?" err":""}">${icon(ic)}<span class="verb">${esc(verb)}</span><span class="det" title="${esc(it.detail)}">${esc(it.detail)}</span><span class="mark">${mark}</span></div>`);
+      const mark=it.status==="running"?SPIN:it.status==="error"?`<span class="fail">${lamp("destructive")}Failed</span>`:"";
+      tools.push(`<div class="tool">${icon(ic)}<span class="verb">${esc(verb)}</span><span class="det" title="${esc(it.detail)}">${esc(it.detail)}</span><span class="mark">${mark}</span></div>`);
       continue}
     flush();
     if(it.kind==="user"){users++;html+=`<div class="msg user"><div class="bubble">${esc(it.text)}</div></div>`}
@@ -570,7 +1300,7 @@ function renderChat(s){
   }
   flush();
   // drop pending messages the transcript has caught up with
-  const pend=pending[current]=(pending[current]||[]).filter(p=>users<=p.base);
+  const pend=pending[s.id]=(pending[s.id]||[]).filter(p=>users<=p.base);
   for(const p of pend)html+=`<div class="msg user"><div class="bubble">${esc(p.text)}</div></div>`;
   const st=status(s);
   if(st==="working")html+=`<div class="worked">${SPIN}<span>Working</span></div>`;
@@ -579,75 +1309,252 @@ function renderChat(s){
   tb.innerHTML=`<div class="chatcol">${html}</div>`;
   tb.scrollTop=atB?tb.scrollHeight:top;
 }
-
-/* terminal view: the agent's live screen */
 function renderTerminal(){
   $("#threadbody").innerHTML=`<div class="chatcol wide"><div class="termpanel">
     <div class="th">${icon("term")}<span>Terminal</span></div><pre id="screen"></pre></div></div>`;
 }
-
-function select(id){launching=false;current=id;chat={available:false,items:[]};chatKey="";painted=null;renderThreads();paintThread();refreshChat();refreshScreen()}
-
-async function refreshList(){
-  try{const r=await fetch("/api/list");if(!r.ok)throw new Error("list failed");
-    const list=await r.json();if(!Array.isArray(list))throw new Error("bad list");
-    sessions=list;online=true;
-    if(current&&!sessions.some(x=>x.id===current))current=null;
-    // open a running thread on arrival; otherwise the launcher stays up
-    const first=sessions.find(x=>x.status!=="exited");
-    if(!current&&!launching&&first){current=first.id;chat={available:false,items:[]};chatKey="";refreshChat()}
-    renderThreads();paintThread();
-  }catch{online=false}
-  renderFoot();
-}
 async function refreshChat(){
-  if(!current)return;
-  const id=current;
-  try{const r=await(await fetch("/api/messages?id="+encodeURIComponent(id))).json();
+  const s=cur();if(!s||isAcp(s)||launching)return;
+  const id=s.id;
+  try{const r=await api("/api/messages?id="+enc(id));
     if(id!==current)return; // thread switched while the request was in flight
     const key=JSON.stringify(r);
     if(key===chatKey)return;
-    const was=mode();chatKey=key;chat={available:!!r.available,items:r.items||[]};
-    paintThread();if(was!==mode())refreshScreen();
+    const was=viewMode(s);chatKey=key;chat={available:!!r.available,items:Array.isArray(r.items)?r.items:[]};
+    paintThread();if(was!==viewMode(s))refreshScreen();
   }catch{}
 }
 async function refreshScreen(){
-  if(!current||!$("#screen"))return;
-  const id=current;
-  try{const{screen}=await(await fetch("/api/screen?id="+encodeURIComponent(id))).json();
-    if(id!==current)return; // thread switched while the request was in flight
+  const s=cur();if(!s||isAcp(s)||!$("#screen"))return;
+  const id=s.id;
+  try{const{screen}=await api("/api/screen?id="+enc(id));
+    if(id!==current)return;
     const el=$("#screen");if(!el)return;
-    const tb=$("#threadbody");const atB=tb.scrollTop+tb.clientHeight>=tb.scrollHeight-60;
-    el.innerHTML=ansiToHtml(screen||"");
-    if(atB)tb.scrollTop=tb.scrollHeight}catch{}
+    const tb=$("#threadbody");const atB=nearBottom(tb);
+    const html=ansiToHtml(screen||"");
+    if(el._h!==html){el._h=html;el.innerHTML=html;if(atB)tb.scrollTop=tb.scrollHeight}
+  }catch(e){const el=$("#screen");if(el&&!el._h)el.textContent="Could not read the terminal: "+e.message}
 }
 
-$("#n-new").onclick=()=>{const s=sessions.find(x=>x.id===current);openLauncher(s?((s.git&&s.git.repo)||s.cwd):"")};
-const qi=$("#q");
-$("#q-kbd").textContent=/Mac|iPhone|iPad/.test(navigator.platform)?"⌘K":"Ctrl K";
-qi.addEventListener("input",()=>{q=qi.value.trim().toLowerCase();renderThreads()});
-qi.addEventListener("keydown",e=>{if(e.key==="Escape"){qi.value="";q="";renderThreads();qi.blur()}
-  else if(e.key==="Enter"){const first=document.querySelector("#threads .crow");if(first)first.click()}});
-document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();qi.focus();qi.select()}});
+/* ---------- composer ---------- */
 const ta=$("#msg");
-function syncSend(){$("#send").disabled=!ta.value.trim()||!current}
-function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px";syncSend()}
+function sortedOptions(st){
+  const rank=(o)=>o.category==="model"||o.id==="model"?0:o.category==="mode"||o.id==="mode"?1:2;
+  return (st&&Array.isArray(st.configOptions)?st.configOptions:[]).map((o,i)=>[o,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
+}
+function syncComposer(){
+  const s=cur();if(!s||launching)return;
+  const acp=isAcp(s),t=acp?thr(s.id):null,st=t&&t.state,ended=s.status==="exited";
+  const text=ta.value.trim(),active=!!(acp&&st&&st.activeTurn&&!ended),btn=$("#send");
+  ta.disabled=ended;
+  ta.placeholder=ended?"This session has ended":acp?"Ask anything":"Type into the terminal";
+  const mode=active?"stop":"send";
+  if(btn.dataset.mode!==mode){btn.dataset.mode=mode;btn.innerHTML=active?STOP_SVG:SEND_SVG;btn.setAttribute("aria-label",active?"Stop the agent":"Send message")}
+  let reason="";
+  if(active){
+    btn.disabled=t.stopping;btn.title=t.stopping?"Stopping":"Stop the agent";
+    if(text)reason="The agent is working. Stop it to send this.";
+  }else{
+    if(acp&&s.status==="starting")reason=text?"The agent is still starting.":"";
+    else if(acp&&!t.loaded&&!ended)reason=text?(t.err?"The thread could not be loaded yet.":"The thread is still loading."):"";
+    const blocked=ended||(acp&&(s.status==="starting"||!t.loaded||t.sending));
+    btn.disabled=!text||blocked;
+    btn.title=ended?"This session has ended":reason||(text?"Send":"Write a message to send");
+  }
+  $("#creason").textContent=reason;
+  // pills: agent tag, then one per config option
+  let pills=`<span class="pill" title="Agent">${icon(AGENT_ICON[s.agent]||"term")}<span>${esc(s.agent)}</span></span>`;
+  if(acp)for(const o of sortedOptions(st)){
+    const c=(o.options||[]).find(x=>x.value===o.currentValue),label=c?c.name:o.currentValue;
+    pills+=`<button type="button" class="pill" data-cfg="${esc(o.id)}" data-k="cfg:${esc(o.id)}" aria-haspopup="menu" aria-expanded="false" title="${esc(o.name)}: ${esc(label)}"${ended?" disabled":""}><span>${esc(label)}</span>${icon("down","i12")}</button>`}
+  if(setHtml($("#pills"),pills)&&menu&&!menu.anchor.isConnected)closeMenu(false);
+  const u=st&&st.usage,size=u?num(u.size):0;
+  const usage=$("#usage");
+  usage.textContent=size>0&&num(u.used)>0?`context ${Math.min(100,Math.round(num(u.used)/size*100))}%`:"";
+  usage.title=size>0?`${num(u.used).toLocaleString()} of ${size.toLocaleString()} tokens used`:"";
+  renderNotes();
+}
+/* lines above the composer: a waiting permission that scrolled away, the session's error, a failed send */
+function renderNotes(){
+  const s=cur();if(!s||launching)return;
+  const acp=isAcp(s),t=acp?thr(s.id):null,ended=s.status==="exited";let h="";
+  const p=t&&painted===s.id+":acp"?openPerm(t):null;
+  if(p){const el=acpEls.get(p.id),tb=$("#threadbody");
+    if(el){const r=el.getBoundingClientRect(),b=tb.getBoundingClientRect();
+      if(r.top>b.bottom-24||r.bottom<b.top+24)h+=`<div class="cnote ask"><span class="needs">${lamp("warning")}Needs you</span><span class="t">${esc(p.title)}</span><button type="button" class="btn secondary xs" data-jump="1" data-k="jump">Show request</button></div>`}}
+  const err=(t&&t.state&&t.state.error)||s.error;
+  if(err)h+=`<div class="cnote bad">${icon("alert")}<span class="t">${esc(err)}</span></div>`;
+  else if(ended)h+=`<div class="cnote">${icon("check")}<span class="t">This session has ended. Start a new thread to continue the work.</span></div>`;
+  const sendErr=acp?t.sendErr:ptyErr;
+  if(sendErr)h+=`<div class="cnote bad" role="alert">${icon("alert")}<span class="t">${esc(sendErr)}</span><button type="button" class="iconbtn" data-dismiss="1" data-k="dismiss" aria-label="Dismiss" title="Dismiss" style="margin:-6px -4px -6px 0">${icon("x")}</button></div>`;
+  setHtml($("#cnotes"),h);
+}
+$("#cnotes").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||!current)return;
+  if(b.dataset.jump){const t=thr(current),p=openPerm(t),el=p&&acpEls.get(p.id);
+    if(el){el.scrollIntoView({block:"center"});const f=el.querySelector("button:not(:disabled)");if(f)f.focus({preventScroll:true});renderNotes()}}
+  else if(b.dataset.dismiss){const s=cur();if(isAcp(s))thr(current).sendErr="";else ptyErr="";renderNotes();ta.focus()}
+});
+let scrollRaf=0;
+$("#threadbody").addEventListener("scroll",()=>{if(!scrollRaf)scrollRaf=requestAnimationFrame(()=>{scrollRaf=0;renderNotes()})},{passive:true});
+$("#pills").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-cfg]");if(!b||!current)return;
+  const id=current,t=thr(id),o=(t.state&&t.state.configOptions||[]).find(x=>x.id===b.dataset.cfg);if(!o)return;
+  openMenu(b,o.name,(o.options||[]).map(x=>({name:x.name,description:x.description,current:x.value===o.currentValue})),async i=>{
+    const v=o.options[i].value;if(v===o.currentValue)return;
+    // show the choice at once; the next thread poll confirms it
+    t.cfg[o.id]=v;o.currentValue=v;t.sendErr="";if(id===current)syncComposer();
+    try{await api("/api/config",{id,configId:o.id,value:v})}catch(e){t.sendErr=e.message}
+    delete t.cfg[o.id];await pollThread();if(id===current)syncComposer();
+  });
+});
+function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(140,ta.scrollHeight)+"px";syncComposer()}
 ta.addEventListener("input",autoGrow);
-ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
-$("#send").onclick=send;
-async function send(){const v=ta.value.trim();if(!current||!v)return;
-  const id=current;
-  if(mode()==="chat"){
+ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if($("#send").dataset.mode!=="stop")send()}});
+$("#send").onclick=()=>{$("#send").dataset.mode==="stop"?stopTurn():send()};
+async function send(){
+  const s=cur(),v=ta.value.trim();if(!s||!v||$("#send").disabled)return;
+  const id=s.id;
+  if(isAcp(s)){
+    const t=thr(id);t.sending=true;t.sendErr="";
+    // the box empties at once so typing can go on; a refused message is put back
+    ta.value="";autoGrow();
+    try{await api("/api/prompt",{id,text:v});
+      if(id===current){const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight}
+    }catch(e){t.sendErr=e.message;
+      if(id===current){ta.value=ta.value?v+"\n"+ta.value:v;autoGrow()}else drafts[id]=drafts[id]?v+"\n"+drafts[id]:v}
+    t.sending=false;if(id===current)syncComposer();
+    pollThread();refreshList();
+    return}
+  if(viewMode(s)==="chat"){
     const base=chat.items.filter(x=>x.kind==="user").length;
     (pending[id]=pending[id]||[]).push({text:v,base});
     paintThread();const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight;
   }
-  ta.value="";autoGrow();
-  await fetch("/api/send",{method:"POST",body:JSON.stringify({id,data:v,enter:true})});
-  setTimeout(()=>{refreshChat();refreshScreen()},150)}
+  ta.value="";autoGrow();ptyErr="";
+  try{await api("/api/send",{id,data:v,enter:true})}
+  catch(e){ptyErr=e.message;if(pending[id])pending[id].pop();if(id===current&&!ta.value){ta.value=v;painted=null;paintThread();autoGrow()}}
+  setTimeout(()=>{refreshChat();refreshScreen()},150);
+}
+async function stopTurn(){
+  const s=cur();if(!s||!isAcp(s))return;const id=s.id,t=thr(id);
+  if(t.stopping)return;t.stopping=true;t.sendErr="";syncComposer();
+  try{await api("/api/cancel",{id})}catch(e){t.sendErr=e.message}
+  await pollThread();t.stopping=false;if(id===current)syncComposer();
+}
 
-renderFoot();paintThread();refreshList().then(refreshScreen);
-setInterval(refreshList,1500);setInterval(refreshChat,1200);setInterval(refreshScreen,500);
+function select(id){
+  if(current&&!launching)drafts[current]=ta.value;
+  closeDiff(false);closeDrawer();closeMenu(false);
+  launching=false;current=id;resetPty();painted=null;
+  ta.value=drafts[id]||"";
+  renderThreads();paintThread();autoGrow();
+  pollThread();refreshGit();refreshChat();refreshScreen();
+}
+
+/* ---------- command palette ---------- */
+let pal=null;
+function palItems(){
+  const s=launching?null:cur(),out=[];
+  for(const x of sessions){
+    const br=x.git&&x.git.branch?branchShort(x.git.branch):"";
+    out.push({g:"Threads",icon:AGENT_ICON[x.agent]||"term",label:titleOf(x),sub:repoName(x)+(br?" · "+br:""),right:stateWord(x),
+      hay:[x.title,x.name,x.agent,repoName(x),x.git&&x.git.branch].filter(Boolean).join(" "),run:()=>select(x.id)});
+  }
+  const act=(label,ic,run,keys)=>out.push({g:"Actions",icon:ic,label,sub:"",right:"",hay:label+" "+(keys||""),run});
+  act("New thread","plus",()=>openLauncher(s?((s.git&&s.git.repo)||s.cwd):""),"start create launch");
+  if(s){
+    const t=isAcp(s)?thr(s.id):null;
+    if(t&&t.state&&t.state.activeTurn&&s.status!=="exited")act("Stop the agent","stop",stopTurn,"cancel interrupt");
+    if(!isAcp(s)&&chat.available)viewMode(s)==="chat"?act("Switch to terminal","term",()=>setView("term"),"view screen"):act("Switch to chat","list",()=>setView("chat"),"view messages");
+    act("Open changes","panel",openChanges,"git diff commit files");
+    if(!isAcp(s))act("Copy attach command","copy",copyAttach,"terminal clipboard");
+    // no instant kill here: the palette runs on one Enter, so it opens the panel where kill takes two presses
+    if(s.status!=="exited")act("Kill session…","power",()=>{openChanges();const k=$("#x-kill");if(k){k.scrollIntoView({block:"nearest"});k.focus()}},"end quit close");
+  }
+  return out;
+}
+function openPalette(){
+  if(pal)return;closeMenu(false);
+  pal={back:document.activeElement,items:[],sel:0};
+  $("#pal").hidden=false;const q=$("#pal-q");q.value="";renderPal();q.focus();
+}
+function closePalette(refocus){
+  if(!pal)return;const back=pal.back;pal=null;$("#pal").hidden=true;
+  if(refocus!==false&&back&&back.isConnected&&back!==document.body)back.focus();
+}
+function renderPal(){
+  const q=$("#pal-q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  pal.items=palItems().filter(it=>{const h=it.hay.toLowerCase();return q.every(w=>h.includes(w))});
+  pal.sel=Math.max(0,Math.min(pal.sel,pal.items.length-1));
+  let html="",g="";
+  pal.items.forEach((it,i)=>{
+    if(it.g!==g){g=it.g;html+=`<div class="pal-g" role="presentation">${g}</div>`}
+    html+=`<div class="pal-i${i===pal.sel?" sel":""}" role="option" id="pal-o${i}" data-i="${i}" aria-selected="${i===pal.sel}" title="${esc(it.label)}">
+      ${icon(it.icon)}<span class="l">${esc(it.label)}</span><span class="s">${esc(it.sub)}</span>${it.right?`<span class="r">${esc(it.right)}</span>`:""}</div>`});
+  if(!pal.items.length)html=`<div class="pal-none">Nothing matches “${esc($("#pal-q").value.trim())}”.</div>`;
+  $("#pal-list").innerHTML=html;
+  const q2=$("#pal-q");
+  if(pal.items.length)q2.setAttribute("aria-activedescendant","pal-o"+pal.sel);else q2.removeAttribute("aria-activedescendant");
+  const cur=$("#pal-o"+pal.sel);if(cur)cur.scrollIntoView({block:"nearest"});
+}
+function palRun(i){const it=pal&&pal.items[i];if(!it)return;closePalette(false);it.run()}
+$("#pal-q").addEventListener("input",()=>{pal.sel=0;renderPal()});
+$("#pal").addEventListener("keydown",e=>{
+  if(!pal)return;const n=pal.items.length;
+  if(e.key==="ArrowDown"){e.preventDefault();if(n){pal.sel=(pal.sel+1)%n;renderPal()}}
+  else if(e.key==="ArrowUp"){e.preventDefault();if(n){pal.sel=(pal.sel-1+n)%n;renderPal()}}
+  else if(e.key==="Enter"&&!e.isComposing){e.preventDefault();palRun(pal.sel)}
+  else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closePalette()}
+  else if(e.key==="Tab"){e.preventDefault();$("#pal-q").focus()} // the input is the only stop: focus stays inside
+});
+$("#pal").addEventListener("mousedown",e=>{if(e.target===$("#pal"))closePalette();else if(e.target!==$("#pal-q"))e.preventDefault()});
+$("#pal-list").addEventListener("click",e=>{const o=e.target.closest(".pal-i");if(o)palRun(Number(o.dataset.i))});
+$("#pal-list").addEventListener("mousemove",e=>{const o=e.target.closest(".pal-i");if(o&&pal&&Number(o.dataset.i)!==pal.sel){
+  pal.sel=Number(o.dataset.i);for(const n of $("#pal-list").querySelectorAll(".pal-i")){const on=n===o;n.classList.toggle("sel",on);n.setAttribute("aria-selected",on)}
+  $("#pal-q").setAttribute("aria-activedescendant",o.id)}});
+document.addEventListener("focusin",e=>{if(pal&&!$("#pal").contains(e.target))$("#pal-q").focus()});
+
+document.addEventListener("keydown",e=>{
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==="k"){e.preventDefault();pal?closePalette():openPalette();return}
+  if(e.key==="Escape"&&!pal&&!menu&&!e.defaultPrevented){if(closeDiff(true)||closeDrawer(true))e.preventDefault()}
+});
+$("#n-new").onclick=()=>{const s=cur();openLauncher(s?((s.git&&s.git.repo)||s.cwd):"")};
+$("#n-search").onclick=openPalette;
+$("#q-kbd").textContent=isMac?"⌘K":"Ctrl K";
+$("#n-search").title="Search threads and actions ("+(isMac?"⌘K":"Ctrl K")+")";
+
+/* ---------- polling ---------- */
+async function refreshList(){
+  try{const list=await api("/api/list");if(!Array.isArray(list))throw new Error("bad list");
+    sessions=list;online=true;listLoaded=true;
+    if(current&&!sessions.some(x=>x.id===current)){current=null;resetPty();closeDiff(false)}
+    // open a running thread on arrival; otherwise the launcher stays up
+    const first=sessions.find(x=>x.status!=="exited");
+    if(!current&&!launching&&first){current=first.id;resetPty();ta.value=drafts[current]||"";pollThread();refreshGit();refreshChat()}
+    renderThreads();paintThread();
+    if(!current&&!launching&&!agents)loadAgents();
+  }catch{online=false;if(!listLoaded){renderThreads();paintThread()}}
+  renderFoot();
+}
+/* run fn now and then again after it settles; slower while the tab is hidden */
+function loop(fn,visibleMs,hiddenMs){
+  let timer=0,busy=false;
+  const run=async()=>{
+    if(busy)return;busy=true;clearTimeout(timer);
+    try{await fn()}catch{}
+    busy=false;timer=setTimeout(run,document.hidden?hiddenMs:visibleMs);
+  };
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)run()});
+  run();
+}
+$("#send").innerHTML=SEND_SVG;$("#send").dataset.mode="send";
+renderFoot();renderThreads();paintThread();loadAgents();
+loop(refreshList,1500,8000);
+loop(pollThread,700,5000);
+loop(()=>refreshGit(),4000,30000);
+loop(refreshChat,1200,10000);
+loop(refreshScreen,500,10000);
 </script>
 </body>
 </html>

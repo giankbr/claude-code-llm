@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { AgentSession } from "./session.ts";
-import type { SessionMeta, SpawnOptions } from "../protocol.ts";
+import { AcpSession } from "./acp-session.ts";
+import { listAgents, resolveAcpLaunch } from "./catalog.ts";
+import type { AgentInfo, SessionMeta, SpawnOptions } from "../protocol.ts";
 import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
 
 /** Frame a child's message the way it lands in the parent's input (hc-style). */
-function frameReport(from: AgentSession, text: string): string {
+function frameReport(from: Session, text: string): string {
   const label = from.name ? `${from.id} ${from.name}` : from.id;
   return `\n<maestro from="${label}">\n${text}\n</maestro>\n`;
 }
+
+/** A session of either transport. */
+export type Session = AgentSession | AcpSession;
 
 /** Built-in agent presets. `command` is resolved from PATH at spawn time. */
 const PRESETS: Record<string, { command: string; args: string[] }> = {
@@ -21,7 +26,7 @@ const PRESETS: Record<string, { command: string; args: string[] }> = {
 const CLAUDE_SESSION_FLAGS = new Set(["--session-id", "--resume", "-r", "--continue", "-c"]);
 
 export class SessionManager {
-  private readonly sessions = new Map<string, AgentSession>();
+  private readonly sessions = new Map<string, Session>();
   private counter = 0;
 
   constructor() {
@@ -77,10 +82,34 @@ export class SessionManager {
     return { agent: name, command: preset.command, args };
   }
 
-  spawn(options: SpawnOptions): AgentSession {
+  /** Env of every session: lets the agent inside drive the orchestrator. */
+  private sessionEnv(id: string, extra?: Record<string, string>): NodeJS.ProcessEnv {
+    return {
+      ...process.env,
+      ...(extra || {}),
+      MAESTRO_SESSION: id,
+      MAESTRO_SOCKET: SOCKET_PATH,
+      PATH: `${BIN_DIR}:${process.env.PATH || ""}`,
+    };
+  }
+
+  async spawn(options: SpawnOptions): Promise<Session> {
+    const session = options.transport === "acp" ? await this.spawnAcp(options) : this.spawnPty(options);
+    this.sessions.set(session.id, session);
+
+    // When a child exits, notify its parent (T3 "lineage" awareness).
+    if (session.parentId) {
+      session.on("exit", (code: number) => {
+        const label = session.name ? `${session.id} ${session.name}` : session.id;
+        this.deliver(session.parentId!, `\n<maestro from="${label}" event="exit" code="${code}"/>\n`, true);
+      });
+    }
+    return session;
+  }
+
+  private spawnPty(options: SpawnOptions): AgentSession {
     const { agent, command, args } = this.resolve(options);
     const id = this.nextId();
-    const parentPath = process.env.PATH || "";
     const session = new AgentSession({
       id,
       agent,
@@ -92,29 +121,59 @@ export class SessionManager {
       git: options.git,
       cols: options.cols || 120,
       rows: options.rows || 32,
-      env: {
-        ...process.env,
-        ...(options.env || {}),
-        TERM: "xterm-256color",
-        // Let the agent inside this session drive the orchestrator.
-        MAESTRO_SESSION: id,
-        MAESTRO_SOCKET: SOCKET_PATH,
-        PATH: `${BIN_DIR}:${parentPath}`,
-      },
+      env: { ...this.sessionEnv(id, options.env), TERM: "xterm-256color" },
     });
-    this.sessions.set(session.id, session);
-
-    // When a child exits, notify its parent (T3 "lineage" awareness).
-    if (session.parentId) {
-      session.on("exit", (code: number) => {
-        const parent = this.sessions.get(session.parentId!);
-        if (parent && parent.status === "running") {
-          const label = session.name ? `${session.id} ${session.name}` : session.id;
-          parent.write(`\n<maestro from="${label}" event="exit" code="${code}"/>\n`);
-        }
-      });
+    // A terminal has no "ready" signal: type the first message once the program
+    // has printed something (or after a short wait), not into a blank screen.
+    const first = options.prompt?.trim();
+    if (first) {
+      let sent = false;
+      const type = () => {
+        if (sent || session.status === "exited") return;
+        sent = true;
+        session.write(first + "\r");
+      };
+      session.once("data", () => setTimeout(type, 300).unref());
+      setTimeout(type, 3000).unref();
     }
     return session;
+  }
+
+  /** Structured session: the catalog's ACP launch command, or a raw ACP server command. */
+  private async spawnAcp(options: SpawnOptions): Promise<AcpSession> {
+    const agent = options.agent || options.command;
+    if (!agent) throw new Error("No agent given");
+    const launch = options.command
+      ? { command: options.command, args: options.args || [] }
+      : await resolveAcpLaunch(agent);
+    const id = this.nextId();
+    return new AcpSession({
+      id,
+      agent,
+      command: launch.command,
+      args: launch.args,
+      cwd: options.cwd || process.cwd(),
+      name: options.name,
+      parentId: options.parentId,
+      git: options.git,
+      prompt: options.prompt,
+      env: this.sessionEnv(id, options.env),
+    });
+  }
+
+  /** Put text into a session's input: PTY stdin, or a new turn for a structured session. */
+  private deliver(sessionId: string, text: string, quiet = false): void {
+    const target = this.sessions.get(sessionId);
+    if (!target) {
+      if (quiet) return;
+      throw new Error(`Parent ${sessionId} is gone`);
+    }
+    try {
+      if (target instanceof AcpSession) target.prompt(text.trim());
+      else if (target.status === "running" || !quiet) target.write(text);
+    } catch (err) {
+      if (!quiet) throw err;
+    }
   }
 
   /** Deliver a child's report into its parent session's input. */
@@ -122,13 +181,35 @@ export class SessionManager {
     const from = this.sessions.get(fromSessionId);
     if (!from) throw new Error(`No session ${fromSessionId}`);
     if (!from.parentId) throw new Error(`Session ${fromSessionId} has no parent`);
-    const parent = this.sessions.get(from.parentId);
-    if (!parent) throw new Error(`Parent ${from.parentId} is gone`);
-    parent.write(frameReport(from, text));
+    this.deliver(from.parentId, frameReport(from, text));
   }
 
-  get(id: string): AgentSession | undefined {
+  get(id: string): Session | undefined {
     return this.sessions.get(id);
+  }
+
+  private need(id: string): Session {
+    const session = this.sessions.get(id);
+    if (!session) throw new Error(`No session ${id}`);
+    return session;
+  }
+
+  /** The PTY session `id`, or an error naming why not. */
+  pty(id: string): AgentSession {
+    const session = this.need(id);
+    if (!(session instanceof AgentSession)) throw new Error("Not a terminal session");
+    return session;
+  }
+
+  /** The structured (ACP) session `id`, or an error naming why not. */
+  acp(id: string): AcpSession {
+    const session = this.need(id);
+    if (!(session instanceof AcpSession)) throw new Error("Not a structured session");
+    return session;
+  }
+
+  agents(): Promise<AgentInfo[]> {
+    return listAgents();
   }
 
   list(): SessionMeta[] {

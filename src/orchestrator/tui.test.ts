@@ -10,6 +10,7 @@ function meta(p: Partial<SessionMeta> & { id: string }): SessionMeta {
     cwd: "/repo",
     status: "running",
     createdAt: Date.now(),
+    transport: "pty",
     ...p,
   };
 }

@@ -1,0 +1,194 @@
+# maestro: structured agent sessions (ACP) — contract
+
+This file is the single source for the shapes shared by the daemon, the local
+web server and the web GUI. If code and this file disagree, fix the code or
+change this file in the same commit.
+
+## Why
+
+A PTY gives a terminal screen. The Agent Client Protocol (ACP) gives messages,
+tool calls, permission requests, plans and model lists as data. maestro mirrors
+Troupe's design: one ACP client in the daemon, agents launched as stdio
+subprocesses. PTY sessions stay for shells, the TUI and `maestro attach`.
+
+## Transports
+
+`SpawnOptions.transport?: "pty" | "acp"`. Default is `"pty"` (CLI and TUI are
+unchanged). The web GUI sends `"acp"` for agents whose catalog entry has an ACP
+launch command.
+
+## Agent catalog
+
+`AgentInfo = { id, name, transport: "acp" | "pty", available: boolean, reason?: string }`
+
+| id | transport | launch |
+|---|---|---|
+| `claude` | acp | `@agentclientprotocol/claude-agent-acp` (local `node_modules/.bin/claude-agent-acp` if installed, else `npx -y <pkg>@<pinned>`) |
+| `codex` | acp | `@agentclientprotocol/codex-acp` (same resolution) |
+| `opencode` | acp | `opencode acp` |
+| `gemini` | acp | `gemini --acp` |
+| `bash` | pty | the user's shell |
+
+`available` is false with a short `reason` when the binary is missing (for
+example "opencode is not installed"). Sign-in problems are not known until
+launch; they surface as a session `error` (see below).
+
+## Session metadata
+
+`SessionMeta` (existing fields stay) gains:
+
+```ts
+transport: "pty" | "acp";
+title?: string;          // agent-provided title, when it sends one
+activeTurn?: boolean;    // acp: a prompt is running
+error?: string;          // acp: why the session cannot continue (launch failed, not signed in, crashed)
+```
+
+For ACP sessions the existing fields are derived, so every current consumer
+keeps working:
+
+- `status`: `"starting"` until `session/new` returns, then `"running"`, `"exited"` when the agent process ends or the session is killed (`exitCode` 0 on kill, 1 on crash or launch failure).
+- `agentState`: `"blocked"` while a permission request is unanswered, else `"working"` while `activeTurn`, else `"idle"`.
+- `command` / `args`: the launch command. `pid`: the agent process.
+
+## Thread (the conversation)
+
+The daemon keeps one ordered list of items per ACP session. Items are only
+appended; an existing item changes in place. A session-wide counter `rev`
+increases on every append or change, and each item carries the `rev` of its
+last change. The GUI polls with the last `rev` it saw and merges by `id`.
+
+```ts
+type ThreadItem = { id: string; rev: number; ts: number } & (
+  | { kind: "message"; role: "user" | "agent" | "thought"; text: string; streaming: boolean }
+  | { kind: "tool"; title: string; toolKind: string;            // ACP ToolKind: read|edit|delete|move|search|execute|think|fetch|switch_mode|other
+      status: "pending" | "in_progress" | "completed" | "failed";
+      detail: string;                                           // one line: first location path, or the command, else ""
+      content: ToolContent[];
+      diffStat?: { added: number; removed: number } }
+  | { kind: "plan"; entries: { content: string; status: "pending" | "in_progress" | "completed"; priority?: string }[] }
+  | { kind: "permission"; title: string; toolId?: string;       // item id of the tool this is about
+      options: { optionId: string; name: string; kind: "allow_once" | "allow_always" | "reject_once" | "reject_always" | string }[];
+      resolved?: string }                                       // chosen optionId, or "cancelled"
+  | { kind: "notice"; level: "info" | "error"; text: string }
+);
+
+type ToolContent =
+  | { type: "text"; text: string }                               // capped at 20,000 chars, ends with "…" when cut
+  | { type: "diff"; path: string; oldText: string; newText: string };  // each side capped at 100,000 chars
+
+type ThreadState = {
+  activeTurn: boolean;
+  configOptions: ConfigOption[];                                 // select options only
+  usage?: { used: number; size: number };
+  error?: string;
+};
+type ConfigOption = { id: string; name: string; category?: string;   // "model" | "mode" | "thought_level" | ...
+  currentValue: string; options: { value: string; name: string; description?: string }[] };
+
+type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
+```
+
+Rules:
+
+- Item ids: tool items use the ACP `toolCallId`; message items use the ACP `messageId` when present, else a generated id. Consecutive chunks of the same role with no `messageId` extend the current message of that role until another item kind or role arrives.
+- `streaming` is true while chunks may still arrive; it turns false when the turn ends or another message starts.
+- The user's prompt is appended as a `message` with role `user` when it is sent (agents do not always echo it).
+- A legacy mode list (`modes`) is exposed as a `ConfigOption` with `id: "mode"`, `category: "mode"`, unless the agent already sends a config option in that category.
+- When a turn ends with a stop reason other than `end_turn`, append a `notice` (`cancelled` → info "Stopped."; `refusal`, `max_tokens`, `max_turn_requests` → error with a plain sentence).
+- When a turn is cancelled or the session closes, every unanswered permission becomes `resolved: "cancelled"`.
+
+## Daemon requests (unix socket, NDJSON)
+
+Added to `Request` in `protocol.ts`:
+
+```ts
+| { id; type: "agents" }                                           // → AgentInfo[]
+| { id; type: "thread"; sessionId; since?: number }                // → ThreadResponse (items with rev > since; all when since is 0/absent)
+| { id; type: "prompt"; sessionId; text: string }                  // starts a turn; resolves when accepted, not when the turn ends
+| { id; type: "cancel"; sessionId }
+| { id; type: "permission"; sessionId; requestId: string; optionId: string | null }   // requestId = the permission item's id; null = cancel
+| { id; type: "setConfig"; sessionId; configId: string; value: string }
+```
+
+`SpawnOptions` gains `transport` (above) and `prompt?: string` (first message;
+for ACP it is sent as soon as the session is ready). `kill` works for both
+transports. `thread`, `prompt`, `cancel`, `permission` and `setConfig` on a PTY
+session fail with "Not a structured session". A prompt while a turn is running
+fails with "A turn is already running".
+
+## HTTP (local web server, 127.0.0.1 only)
+
+Errors are `{ "error": string }` with a 4xx/5xx status. The message is written
+for the user and may be shown as is.
+
+| Method + path | Body / query | Response |
+|---|---|---|
+| GET `/api/agents` | | `AgentInfo[]` |
+| GET `/api/list` | | `SessionMeta[]` |
+| POST `/api/spawn` | `{ agent, cwd?, name?, prompt?, worktree?: boolean }` | `SessionMeta` |
+| GET `/api/thread` | `id`, `since` | `ThreadResponse` |
+| POST `/api/prompt` | `{ id, text }` | `{ ok: true }` |
+| POST `/api/cancel` | `{ id }` | `{ ok: true }` |
+| POST `/api/permission` | `{ id, requestId, optionId \| null }` | `{ ok: true }` |
+| POST `/api/config` | `{ id, configId, value }` | `{ ok: true }` |
+| POST `/api/kill` | `{ id }` | `{ ok: true }` |
+| GET `/api/screen`, POST `/api/send`, GET `/api/messages` | unchanged | PTY sessions only |
+| GET `/api/git/status` | `id` | `GitStatus` |
+| GET `/api/git/diff` | `id`, `path` | `{ diff: string, truncated: boolean }` |
+| POST `/api/git/action` | `{ id, action, message? }` | `GitActionResult` |
+
+`/api/spawn`: the server picks `transport` from the catalog, expands a leading
+`~` in `cwd`, and rejects a folder that does not exist. With `worktree: true`
+it creates a worktree and branch first (same helper the CLI uses) and fails
+with a clear message when `cwd` is not inside a git repository.
+
+### Git
+
+All git routes act on the session's working folder (`meta.git.worktree` when
+present, else `meta.cwd`).
+
+```ts
+type GitStatus = {
+  isRepo: boolean;
+  branch?: string;
+  base?: string;                    // meta.git.base when the session has a worktree
+  hasUpstream?: boolean; ahead?: number; behind?: number;
+  files: { path: string; status: "modified" | "added" | "deleted" | "renamed" | "untracked"; added: number; removed: number }[];
+  added: number; removed: number;   // totals over files
+  pr?: { url: string; number: number; state: string } | null;   // from `gh`, null when none or gh is unavailable
+};
+
+type GitAction = "commit" | "push" | "commit_push" | "create_pr" | "commit_push_pr";
+type GitActionResult = {
+  ok: boolean;                      // false when any step failed; later steps are not run
+  steps: { step: "commit" | "push" | "pr"; ok: boolean; message: string }[];   // message: what happened, for the user
+  prUrl?: string;
+};
+```
+
+- `files` lists uncommitted changes against `HEAD`, including untracked files (counted as all-added lines; binary files count 0). Paths are relative to the repository root, and the list covers the whole repository even when the working folder is a subfolder.
+- `branch` is absent when `HEAD` is detached. A renamed file is listed under its new path only.
+- `diff` is the unified diff of one path against `HEAD` (untracked: against nothing). Capped at 400,000 chars; `truncated` says so. `path` is one of the paths from `files`; anything that leaves the repository (or points into `.git`) is refused.
+- `commit` stages everything in the repository and commits with `message`. With changes present and no message the step fails with "Enter a commit message."; with nothing to commit it succeeds with "Nothing to commit".
+- `push` sets the upstream on first push (remote `origin`).
+- `pr` uses the `gh` CLI and returns its URL; if an open PR already exists for the branch, that URL is returned and the step succeeds. `create_pr` runs only this step and fails when the branch has not been pushed — use `commit_push_pr` to do all three.
+- The PR lookup in `status` is cached for a minute per branch and dropped after any action.
+- Actions on one repository run one at a time.
+
+## Who may call the server
+
+Only this server's own page: the `Host` must be a local name and, when the
+browser sends an `Origin`, it must be the same local host and port. Anything
+else gets 403. The server can start agents and run git, so another website (or
+another app on localhost) must not be able to reach it.
+
+## PTY sessions and `prompt`
+
+A terminal has no "ready" signal. For a PTY session `prompt` is typed followed
+by Enter once the program has printed something, or after three seconds.
+
+## Not in this round
+
+Session persistence across daemon restarts (`session/load` / `resume`), ACP
+terminals (`terminal/*`), elicitation, in-app sign-in, and message-body search.

@@ -5,6 +5,19 @@ export type SessionStatus = "starting" | "running" | "exited";
 /** Self-reported agent state via the OSC 7501 status protocol (Herdr-style). */
 export type AgentState = "working" | "idle" | "done" | "blocked";
 
+/** How the daemon talks to a session: a terminal (PTY) or structured messages (ACP). */
+export type Transport = "pty" | "acp";
+
+/** One entry of the agent catalog (see CONTRACT.md). */
+export type AgentInfo = {
+  id: string;
+  name: string;
+  transport: Transport;
+  available: boolean;
+  /** Why it is not available, e.g. "opencode is not installed". */
+  reason?: string;
+};
+
 /** Per-session git worktree + branch (T3 "every thread on its own branch"). */
 export type GitInfo = {
   repo: string;
@@ -29,6 +42,10 @@ export type SpawnOptions = {
   parentId?: string;
   /** Dedicated git worktree/branch, when the session was spawned with --branch. */
   git?: GitInfo;
+  /** Default "pty". */
+  transport?: Transport;
+  /** First message. For ACP it is sent as soon as the session is ready. */
+  prompt?: string;
 };
 
 export type SessionMeta = {
@@ -46,7 +63,80 @@ export type SessionMeta = {
   lastDataAt?: number;
   parentId?: string;
   git?: GitInfo;
+  transport: Transport;
+  /** Agent-provided title, when it sends one. */
+  title?: string;
+  /** acp: a prompt is running. */
+  activeTurn?: boolean;
+  /** acp: why the session cannot continue (launch failed, not signed in, crashed). */
+  error?: string;
 };
+
+export type ToolContent =
+  /** Capped at 20,000 chars; ends with "…" when cut. */
+  | { type: "text"; text: string }
+  /** Each side capped at 100,000 chars. */
+  | { type: "diff"; path: string; oldText: string; newText: string };
+
+export type ToolStatus = "pending" | "in_progress" | "completed" | "failed";
+export type PlanEntry = {
+  content: string;
+  status: "pending" | "in_progress" | "completed";
+  priority?: string;
+};
+export type PermissionOption = {
+  optionId: string;
+  name: string;
+  /** "allow_once" | "allow_always" | "reject_once" | "reject_always", or an agent-specific kind. */
+  kind: string;
+};
+
+export type ThreadItemBody =
+  | { kind: "message"; role: "user" | "agent" | "thought"; text: string; streaming: boolean }
+  | {
+      kind: "tool";
+      title: string;
+      /** ACP ToolKind: read|edit|delete|move|search|execute|think|fetch|switch_mode|other */
+      toolKind: string;
+      status: ToolStatus;
+      /** One line: first location path, or the command, else "". */
+      detail: string;
+      content: ToolContent[];
+      diffStat?: { added: number; removed: number };
+    }
+  | { kind: "plan"; entries: PlanEntry[] }
+  | {
+      kind: "permission";
+      title: string;
+      /** Item id of the tool this is about. */
+      toolId?: string;
+      options: PermissionOption[];
+      /** Chosen optionId, or "cancelled". */
+      resolved?: string;
+    }
+  | { kind: "notice"; level: "info" | "error"; text: string };
+
+/** One entry of a session's thread. `rev` is the session revision of its last change. */
+export type ThreadItem = { id: string; rev: number; ts: number } & ThreadItemBody;
+
+export type ConfigOption = {
+  id: string;
+  name: string;
+  /** "model" | "mode" | "thought_level" | ... */
+  category?: string;
+  currentValue: string;
+  options: { value: string; name: string; description?: string }[];
+};
+
+export type ThreadState = {
+  activeTurn: boolean;
+  /** Select options only. */
+  configOptions: ConfigOption[];
+  usage?: { used: number; size: number };
+  error?: string;
+};
+
+export type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
 
 export type Request =
   | { id: string; type: "ping" }
@@ -60,6 +150,16 @@ export type Request =
   | { id: string; type: "resize"; sessionId: string; cols: number; rows: number }
   /** Deliver a child's report into its parent session's input. */
   | { id: string; type: "report"; fromSessionId: string; text: string }
+  /** → AgentInfo[] */
+  | { id: string; type: "agents" }
+  /** → ThreadResponse (items with rev > since; all when since is 0/absent). */
+  | { id: string; type: "thread"; sessionId: string; since?: number }
+  /** Starts a turn; resolves when accepted, not when the turn ends. */
+  | { id: string; type: "prompt"; sessionId: string; text: string }
+  | { id: string; type: "cancel"; sessionId: string }
+  /** requestId = the permission item's id; optionId null = cancel. */
+  | { id: string; type: "permission"; sessionId: string; requestId: string; optionId: string | null }
+  | { id: string; type: "setConfig"; sessionId: string; configId: string; value: string }
   | { id: string; type: "shutdown" };
 
 export type Response =

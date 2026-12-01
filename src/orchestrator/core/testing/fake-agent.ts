@@ -1,0 +1,171 @@
+/**
+ * A fake ACP agent for tests: `node fake-agent.ts`. It speaks real ACP over
+ * stdio through the SDK's agent side and never calls a model.
+ *
+ * The prompt text picks the scenario:
+ *   "edit <abs path>"  thought + message chunks, a plan, an edit tool call that
+ *                      asks for permission, then a diff and "Done." (end_turn)
+ *   "hang"             one chunk, a permission request, then waits for cancel
+ *   "crash"            one chunk, then the process exits with code 3
+ *   "refuse"           stops with `refusal`
+ *   "fail"             the prompt request fails with an error
+ *   "env"              answers with MAESTRO_SESSION from its environment
+ *   anything else      echoes the text (end_turn)
+ * Env: FAKE_ACP_AUTH=1 makes `session/new` fail with "auth required";
+ *      FAKE_ACP_LEGACY_MODES=1 sends only the legacy mode list.
+ */
+import { Readable, Writable } from "node:stream";
+import * as acp from "@agentclientprotocol/sdk";
+
+const update = acp.methods.client.session.update;
+const cancels = new Map<string, () => void>();
+let model = "fast";
+let mode = "ask";
+let counter = 0;
+
+const legacy = !!process.env.FAKE_ACP_LEGACY_MODES;
+const modes: acp.SessionModeState = {
+  currentModeId: mode,
+  availableModes: [
+    { id: "ask", name: "Ask" },
+    { id: "code", name: "Code", description: "Edits without asking" },
+  ],
+};
+function configOptions(): acp.SessionConfigOption[] {
+  if (legacy) return [];
+  return [
+    {
+      type: "select",
+      id: "model",
+      name: "Model",
+      category: "model",
+      currentValue: model,
+      options: [
+        { value: "fast", name: "Fast" },
+        { value: "smart", name: "Smart", description: "Slower" },
+      ],
+    },
+    { type: "boolean", id: "telemetry", name: "Telemetry", currentValue: false },
+  ];
+}
+
+const app = acp
+  .agent({ name: "fake-agent" })
+  .onRequest(acp.methods.agent.initialize, () => ({
+    protocolVersion: acp.PROTOCOL_VERSION,
+    agentInfo: { name: "fake-agent", version: "0.0.1" },
+    agentCapabilities: {},
+  }))
+  .onRequest(acp.methods.agent.session.new, () => {
+    if (process.env.FAKE_ACP_AUTH) throw acp.RequestError.authRequired(undefined, "run `fake login`");
+    return { sessionId: "fake-session", configOptions: configOptions(), ...(legacy ? { modes } : {}) };
+  })
+  .onRequest(acp.methods.agent.session.setConfigOption, ({ params }) => {
+    if (params.configId === "model" && typeof params.value === "string") model = params.value;
+    return { configOptions: configOptions() };
+  })
+  .onRequest(acp.methods.agent.session.setMode, async ({ params, client }) => {
+    mode = params.modeId;
+    await client.notify(update, {
+      sessionId: params.sessionId,
+      update: { sessionUpdate: "current_mode_update", currentModeId: mode },
+    });
+    return {};
+  })
+  .onNotification(acp.methods.agent.session.cancel, ({ params }) => {
+    cancels.get(params.sessionId)?.();
+  })
+  .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
+    const sessionId = params.sessionId;
+    const first = params.prompt[0];
+    const text = first && first.type === "text" ? first.text : "";
+    const send = (u: acp.SessionUpdate) => client.notify(update, { sessionId, update: u });
+    const say = (t: string) => send({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: t } });
+    const cancelled = new Promise<"cancelled">((resolve) => cancels.set(sessionId, () => resolve("cancelled")));
+
+    if (text.startsWith("edit ")) {
+      const file = text.slice(5).trim();
+      const toolCallId = `call-${++counter}`;
+      await send({ sessionUpdate: "session_info_update", title: "Edit a file" });
+      await send({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Thinking" } });
+      await send({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: " hard." } });
+      await say("I will ");
+      await say("edit it.");
+      await send({
+        sessionUpdate: "plan",
+        entries: [{ content: "Edit the file", priority: "high", status: "in_progress" }],
+      });
+      await send({
+        sessionUpdate: "tool_call",
+        toolCallId,
+        title: "Edit file",
+        kind: "edit",
+        status: "pending",
+        locations: [{ path: file }],
+      });
+      const answer = await client.request(acp.methods.client.session.requestPermission, {
+        sessionId,
+        toolCall: { toolCallId, title: "Edit file" },
+        options: [
+          { optionId: "yes", name: "Allow", kind: "allow_once" },
+          { optionId: "no", name: "Reject", kind: "reject_once" },
+        ],
+      });
+      if (answer.outcome.outcome !== "selected" || answer.outcome.optionId !== "yes") {
+        await send({ sessionUpdate: "tool_call_update", toolCallId, status: "failed" });
+        await say("Not allowed.");
+        return { stopReason: answer.outcome.outcome === "cancelled" ? "cancelled" : "end_turn" };
+      }
+      await send({ sessionUpdate: "tool_call_update", toolCallId, status: "in_progress" });
+      await client.request(acp.methods.client.fs.writeTextFile, { sessionId, path: file, content: "one\ntwo\n" });
+      const back = await client.request(acp.methods.client.fs.readTextFile, { sessionId, path: file });
+      await send({
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: "completed",
+        content: [{ type: "diff", path: file, oldText: "one\n", newText: back.content }],
+      });
+      await send({
+        sessionUpdate: "plan",
+        entries: [{ content: "Edit the file", priority: "high", status: "completed" }],
+      });
+      await send({ sessionUpdate: "usage_update", used: 1200, size: 200000 });
+      await say("Done.");
+      return { stopReason: "end_turn" };
+    }
+    if (text === "hang") {
+      await say("Working");
+      // Not awaited: a cancel must also settle this request on the client side.
+      client
+        .request(acp.methods.client.session.requestPermission, {
+          sessionId,
+          toolCall: { toolCallId: `call-${++counter}`, title: "Run rm", kind: "execute", rawInput: { command: "rm -rf x" } },
+          options: [{ optionId: "yes", name: "Allow", kind: "allow_once" }],
+        })
+        .catch(() => {});
+      return { stopReason: await cancelled };
+    }
+    if (text === "crash") {
+      await say("About to crash");
+      process.stderr.write("fake-agent: boom\n");
+      setTimeout(() => process.exit(3), 20);
+      await cancelled;
+      return { stopReason: "end_turn" };
+    }
+    if (text === "refuse") return { stopReason: "refusal" };
+    if (text === "fail") throw acp.RequestError.internalError(undefined, "model overloaded");
+    if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
+    else await say(`echo: ${text}`);
+    return { stopReason: "end_turn" };
+  });
+
+const conn = app.connect(
+  acp.ndJsonStream(
+    Writable.toWeb(process.stdout) as WritableStream<Uint8Array>,
+    Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>
+  )
+);
+conn.closed.then(
+  () => process.exit(0),
+  () => process.exit(0)
+);
