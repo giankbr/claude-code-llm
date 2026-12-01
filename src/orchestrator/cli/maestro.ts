@@ -314,7 +314,9 @@ async function cmdAttach(args: string[]): Promise<void> {
   out.on("resize", sendResize);
 
   try {
-    const snapshot = await outClient.follow({ sessionId: id }, (e) => {
+    // Don't replay historical frames (they'd garble a full-screen app); stream
+    // live and nudge a resize so the agent repaints its current screen cleanly.
+    await outClient.follow({ sessionId: id }, (e) => {
       if (e.sessionId !== id) return;
       if (e.event === "data") out.write(e.chunk);
       else if (e.event === "exit") {
@@ -322,8 +324,8 @@ async function cmdAttach(args: string[]): Promise<void> {
         cleanup();
       }
     });
-    out.write(snapshot);
-    sendResize(); // nudge full-screen apps to repaint at our size
+    sendResize();
+    setTimeout(sendResize, 150); // second nudge once the follow is attached
   } catch (err) {
     cleanup();
     die(`attach failed: ${err instanceof Error ? err.message : err}`);
