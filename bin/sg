@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# sg — Sengiku agent orchestrator CLI. Runs under Node (node-pty needs it).
+exec node "$(dirname "$0")/../src/orchestrator/cli/sg.ts" "$@"

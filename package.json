@@ -3,7 +3,8 @@
   "version": "2.1.96",
   "module": "index.ts",
   "bin": {
-    "sengiku": "./bin/sengiku"
+    "sengiku": "./bin/sengiku",
+    "sg": "./bin/sg"
   },
   "type": "module",
   "private": true,
@@ -22,14 +23,18 @@
     "cli-highlight": "^2.1.11",
     "inquirer": "^13.4.1",
     "marked": "^18.0.0",
+    "node-pty": "^1.1.0",
     "openai": "^6.33.0",
     "ora": "^9.3.0",
     "picocolors": "^1.1.1"
   },
   "scripts": {
     "prepare": "husky",
+    "postinstall": "node scripts/fix-pty.mjs",
     "typecheck": "tsc --noEmit",
     "commitlint": "commitlint --edit",
-    "eval": "bun run src/eval/index.ts"
+    "eval": "bun run src/eval/index.ts",
+    "daemon": "node src/orchestrator/core/daemon.ts",
+    "sg": "node src/orchestrator/cli/sg.ts"
   }
 }
