@@ -79,6 +79,10 @@ export type SessionMeta = {
   resumable?: boolean;
   /** pty: this is the helper terminal of that thread; clients list it under the thread, not as a thread. */
   attachedTo?: string;
+  /** The user pinned this thread (clients show it first). */
+  pinned?: boolean;
+  /** The user archived this thread; clients hide it until a new message un-archives it. */
+  archived?: boolean;
 };
 
 export type ToolContent =
@@ -203,6 +207,13 @@ export type Request =
   | { id: string; type: "spawn"; options: SpawnOptions }
   | { id: string; type: "list" }
   | { id: string; type: "logs"; sessionId: string; tail?: number; follow?: boolean }
+  /**
+   * Live view of a PTY session for a terminal emulator in the page. Answers with
+   * the screen snapshot (`{ d, cols, rows }`), then streams `data`/`exit` events.
+   */
+  | { id: string; type: "ptyStream"; sessionId: string }
+  /** Set a thread's pin/archive flags (ACP: stored; PTY: for the life of the session). */
+  | { id: string; type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean }
   /** Faithfully rendered current screen (emulator), for previews. */
   | { id: string; type: "screen"; sessionId: string }
   | { id: string; type: "send"; sessionId: string; data: string; enter?: boolean }

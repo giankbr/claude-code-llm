@@ -113,6 +113,8 @@ export class SessionManager {
         exitCode: meta.exitCode,
         acpSessionId: stored.acpSessionId,
         renamed: meta.renamed,
+        pinned: meta.pinned,
+        archived: meta.archived,
       },
     });
   }
@@ -401,6 +403,14 @@ export class SessionManager {
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) throw new Error(`The name must be 1 to ${NAME_MAX} characters`);
     if (session instanceof AcpSession) session.rename(trimmed);
     else session.name = trimmed;
+  }
+
+  /** Set a thread's pin/archive flags (ACP: stored; PTY: for the life of the session). */
+  flag(id: string, pinned?: unknown, archived?: unknown): void {
+    this.need(id).flag(
+      typeof pinned === "boolean" ? pinned : undefined,
+      typeof archived === "boolean" ? archived : undefined
+    );
   }
 
   /** End the session if it runs and forget it, including its file. */

@@ -11,8 +11,25 @@ import {
 } from "../protocol.ts";
 import { PID_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
 
-/** Per-connection state: which sessions this socket follows, with its cleanup handlers. */
-type Follow = { session: Session; onData: (c: string) => void; onExit: (code: number) => void };
+/** Per-connection state: the function that removes this follow's listeners from the session. */
+type Follow = { off: () => void };
+
+/**
+ * Forward a session's `data` and `exit` to `sink`; returns the function that
+ * removes both listeners again, so a follow never leaks a listener on the
+ * session (the daemon calls it when the connection closes). Shared by `logs`
+ * and `ptyStream`, and unit-tested through this export.
+ */
+export function followSession(session: Session, sink: (msg: Event) => void): () => void {
+  const onData = (c: string) => sink({ event: "data", sessionId: session.id, chunk: c });
+  const onExit = (code: number) => sink({ event: "exit", sessionId: session.id, exitCode: code });
+  session.on("data", onData);
+  session.on("exit", onExit);
+  return () => {
+    session.off("data", onData);
+    session.off("exit", onExit);
+  };
+}
 
 function send(sock: net.Socket, msg: Response | Event): void {
   if (!sock.destroyed) sock.write(encodeLine(msg));
@@ -35,8 +52,7 @@ class Daemon {
     const unfollow = (sessionId: string) => {
       const f = follows.get(sessionId);
       if (!f) return;
-      f.session.off("data", f.onData);
-      f.session.off("exit", f.onExit);
+      f.off();
       follows.delete(sessionId);
     };
 
@@ -70,7 +86,7 @@ class Daemon {
     sock: net.Socket,
     req: Request,
     follows: Map<string, Follow>,
-    _unfollow: (id: string) => void
+    unfollow: (id: string) => void
   ): Promise<void> {
     const ok = (data?: unknown) => send(sock, { id: req.id, ok: true, data });
     switch (req.type) {
@@ -96,11 +112,8 @@ class Daemon {
         }
         if (req.follow) {
           // Structured sessions have no byte stream; followers still get the exit.
-          const onData = (c: string) => send(sock, { event: "data", sessionId: session.id, chunk: c });
-          const onExit = (code: number) => send(sock, { event: "exit", sessionId: session.id, exitCode: code });
-          session.on("data", onData);
-          session.on("exit", onExit);
-          follows.set(session.id, { session, onData, onExit });
+          unfollow(session.id);
+          follows.set(session.id, { off: followSession(session, (m) => send(sock, m)) });
         }
         return;
       }
@@ -109,6 +122,23 @@ class Daemon {
         const session = this.need(req.sessionId);
         return ok(session instanceof AcpSession ? session.transcript() : session.screen());
       }
+
+      case "ptyStream": {
+        const session = this.need(req.sessionId);
+        if (session instanceof AcpSession) throw new Error("Not a terminal session");
+        // Snapshot the screen and attach the listeners in the same tick: no byte
+        // between the snapshot and the first `data` event is lost or duplicated.
+        ok(session.streamSnapshot());
+        unfollow(session.id);
+        follows.set(session.id, { off: followSession(session, (m) => send(sock, m)) });
+        // Already ended before the stream opened: tell the page so it closes the stream.
+        if (session.status === "exited") send(sock, { event: "exit", sessionId: session.id, exitCode: session.exitCode ?? 0 });
+        return;
+      }
+
+      case "flag":
+        this.manager.flag(req.sessionId, req.pinned, req.archived);
+        return ok();
 
       case "send": {
         const session = this.need(req.sessionId);
@@ -257,8 +287,12 @@ class Daemon {
   }
 }
 
-new Daemon().start().catch((err) => {
-  // eslint-disable-next-line no-console
-  console.error(`[maestro] failed: ${err instanceof Error ? err.message : err}`);
-  process.exit(1);
-});
+// Only start a daemon when run as the entrypoint (`node daemon.ts`); importing
+// this module (e.g. a test using `followSession`) must not start one.
+if (import.meta.main) {
+  new Daemon().start().catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error(`[maestro] failed: ${err instanceof Error ? err.message : err}`);
+    process.exit(1);
+  });
+}

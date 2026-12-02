@@ -1,5 +1,6 @@
 import http from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { BrowseError, listFolders } from "./browse.ts";
@@ -8,7 +9,7 @@ import { createWorktree, repoRoot } from "./git.ts";
 import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
 import { checkPromptImages, ImageInputError } from "./core/images.ts";
-import type { AgentInfo, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
+import type { AgentInfo, Event, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 
@@ -16,6 +17,35 @@ import { handleWorkspaceRoute } from "./workspace.ts";
 const PAGE = new URL("./web/app.html", import.meta.url).pathname;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** A terminal stream is dropped rather than buffered past this many bytes for a slow page. */
+const STREAM_BUFFER_CAP = 8 * 1024 * 1024;
+
+/**
+ * The browser build of a package file, found from the package's own
+ * `package.json` (never guessed): `<package>/<field>`.
+ */
+function pkgFile(pkg: string, field: "main" | "style"): string | null {
+  try {
+    const manifest = createRequire(import.meta.url).resolve(`${pkg}/package.json`);
+    const rel = JSON.parse(readFileSync(manifest, "utf8"))[field];
+    if (typeof rel !== "string") return null;
+    const file = path.join(path.dirname(manifest), rel);
+    return existsSync(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The three browser assets a terminal page needs, each served from a fixed
+ * entry — the request path never forms the file path. Resolved once, at start.
+ */
+const VENDOR: Record<string, { file: string | null; type: string }> = {
+  "/vendor/xterm.js": { file: pkgFile("@xterm/xterm", "main"), type: "text/javascript; charset=utf-8" },
+  "/vendor/xterm.css": { file: pkgFile("@xterm/xterm", "style"), type: "text/css; charset=utf-8" },
+  "/vendor/addon-fit.js": { file: pkgFile("@xterm/addon-fit", "main"), type: "text/javascript; charset=utf-8" },
+};
 
 /** An error with the HTTP status it should be answered with. */
 class HttpError extends Error {
@@ -163,6 +193,12 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       res.end(readFileSync(PAGE, "utf8"));
       return;
     }
+    if (get && pathname.startsWith("/vendor/")) {
+      return serveVendor(res, pathname);
+    }
+    if (get && pathname === "/api/pty/stream") {
+      return streamPty(res, query.get("id") || "");
+    }
     if (get && pathname === "/api/browse") {
       // Folders of this machine, for the launcher's folder picker (names only, never file contents).
       try {
@@ -203,6 +239,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       (pathname.startsWith("/api/fs/") ||
         pathname.startsWith("/api/git/log") ||
         pathname.startsWith("/api/git/pr") ||
+        pathname.startsWith("/api/git/branches") ||
+        pathname.startsWith("/api/git/switch") ||
+        pathname.startsWith("/api/open") ||
+        pathname.startsWith("/api/scripts") ||
         pathname.startsWith("/api/checkpoints"))
     ) {
       const body = post ? await readJson(req) : undefined;
@@ -298,6 +338,23 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       await daemon({ type: "rename", sessionId: str(body.id, "id"), name: body.name });
       return json(res, 200, { ok: true });
     }
+    if (post && pathname === "/api/flag") {
+      const body = await readJson(req);
+      const flag: { type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean } = {
+        type: "flag",
+        sessionId: str(body.id, "id"),
+      };
+      if (body.pinned !== undefined) {
+        if (typeof body.pinned !== "boolean") throw new HttpError(400, "pinned must be true or false");
+        flag.pinned = body.pinned;
+      }
+      if (body.archived !== undefined) {
+        if (typeof body.archived !== "boolean") throw new HttpError(400, "archived must be true or false");
+        flag.archived = body.archived;
+      }
+      await daemon(flag);
+      return json(res, 200, { ok: true });
+    }
     if (get && pathname === "/api/files") {
       const id = str(query.get("id"), "id");
       const meta = await findMeta(id);
@@ -357,6 +414,99 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       return json(res, 200, { ok: true });
     }
     json(res, 404, { error: "Not found" });
+  };
+
+  /** Serve one of the three vendored terminal assets, or 404 with a plain sentence. */
+  const serveVendor = (res: http.ServerResponse, pathname: string): void => {
+    const entry = VENDOR[pathname];
+    if (!entry || !entry.file || !existsSync(entry.file)) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+      res.end("That terminal file is not available. Install @xterm/xterm and @xterm/addon-fit.");
+      return;
+    }
+    res.writeHead(200, { "content-type": entry.type, "cache-control": "public, max-age=31536000, immutable" });
+    res.end(readFileSync(entry.file));
+  };
+
+  /**
+   * Stream a PTY session to a terminal emulator as Server-Sent Events: a `screen`
+   * event (current screen + size), then `data` events in order, then `exit`. Each
+   * stream holds its own daemon connection, closed when the page disconnects, the
+   * session exits, or the daemon goes away — so no listener is left on the session.
+   */
+  const streamPty = async (res: http.ServerResponse, id: string): Promise<void> => {
+    if (!id) throw new HttpError(400, "Missing id");
+    let conn: OrchestratorClient;
+    try {
+      conn = await OrchestratorClient.connect();
+    } catch {
+      throw new HttpError(500, "Could not reach the daemon.");
+    }
+
+    let ended = false;
+    let started = false;
+    const pending: Event[] = [];
+    let ping: ReturnType<typeof setInterval> | undefined;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      if (ping) clearInterval(ping);
+      try {
+        conn.close();
+      } catch {
+        // already closed
+      }
+      if (!res.writableEnded) res.end();
+    };
+    const emit = (e: Event): void => {
+      if (ended || res.writableEnded) return;
+      if (e.event === "data") {
+        res.write(`event: data\ndata: ${JSON.stringify({ d: e.chunk })}\n\n`);
+        // A slow page must not make the server buffer without bound: drop the stream.
+        if (res.writableLength > STREAM_BUFFER_CAP) {
+          res.write(": overflow — stream dropped\n\n");
+          end();
+        }
+      } else if (e.event === "exit") {
+        res.write(`event: exit\ndata: ${JSON.stringify({ code: e.exitCode })}\n\n`);
+        end();
+      }
+    };
+    const onEvent = (e: Event): void => {
+      if (e.event !== "data" && e.event !== "exit") return;
+      if (started) emit(e);
+      else pending.push(e);
+    };
+    conn.onClose(end);
+
+    let snap: { d: string; cols: number; rows: number };
+    try {
+      snap = await conn.followRequest<{ d: string; cols: number; rows: number }>({ type: "ptyStream", sessionId: id }, onEvent);
+    } catch (err) {
+      try {
+        conn.close();
+      } catch {
+        // already closed
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      throw new HttpError(daemonStatus(message), message);
+    }
+
+    res.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store",
+      connection: "keep-alive",
+      "x-accel-buffering": "no",
+    });
+    res.write(`event: screen\ndata: ${JSON.stringify({ d: snap.d, cols: snap.cols, rows: snap.rows })}\n\n`);
+    started = true;
+    for (const e of pending) emit(e);
+    pending.length = 0;
+    res.on("close", end);
+    ping = setInterval(() => {
+      if (!res.writableEnded) res.write(": ping\n\n");
+    }, 15000);
+    ping.unref();
   };
 
   /** `{ agent, cwd?, name?, prompt?, worktree? }` → a new session with the catalog's transport. */

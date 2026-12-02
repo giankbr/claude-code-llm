@@ -5,17 +5,31 @@
  * Nothing here follows a path out of the working folder, and no file is read
  * further than what is returned.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { GitInputError } from "./gitapi.ts";
-import { mapLimit, READ_ENV, resolveInFolder, run, WorkspaceNotFound, type WorkspaceDeps } from "./wsproc.ts";
+import { mapLimit, READ_ENV, resolveForWrite, resolveInFolder, run, WorkspaceNotFound, type WorkspaceDeps } from "./wsproc.ts";
 
 export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
 
 export type FileContent =
-  | { kind: "text"; path: string; text: string; size: number; truncated: boolean }
+  | { kind: "text"; path: string; text: string; size: number; truncated: boolean; mtime: number }
   | { kind: "image"; path: string; mime: string; dataUrl: string; size: number }
   | { kind: "binary"; path: string; size: number };
+
+/** The file on disk changed since the content being saved was read. Maps to HTTP 409. */
+export class SaveConflict extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SaveConflict";
+  }
+}
+
+export type SaveResult = { ok: true; mtime: number; size: number };
+
+/** The most text that `POST /api/fs/file` accepts. */
+export const SAVE_TEXT_MAX = 2_000_000;
 
 export const TREE_LIMIT = 2_000;
 export const TEXT_CAP = 400_000;
@@ -180,8 +194,74 @@ export async function readFileContent(folder: string, relPath: unknown): Promise
       text = text.slice(0, cut);
       truncated = true;
     }
-    return { kind: "text", path: where.rel, text, size, truncated };
+    return { kind: "text", path: where.rel, text, size, truncated, mtime: st.mtimeMs };
   } finally {
     await fh.close().catch(() => {});
   }
+}
+
+// ---------------------------------------------------------------- save
+
+/**
+ * `POST /api/fs/file`: write `body.text` to a text file, atomically. A temp file
+ * in the same folder is written and renamed over the target, keeping an existing
+ * file's mode; on any failure the temp file is removed and nothing changes.
+ *
+ * Refused (as `GitInputError`, 400) for a path outside the folder, through a
+ * symlink that leaves it, into `.git`, for a folder, for a file that is not text
+ * (payload or existing content), for a file too large to have been read whole,
+ * and when the payload is over the cap. A missing file without `create` is 404;
+ * a `baseMtime` that no longer matches the file is a `SaveConflict` (409).
+ */
+export async function saveFile(folder: string, body: Record<string, unknown>): Promise<SaveResult> {
+  const text = body.text;
+  if (typeof text !== "string") throw new GitInputError("The file content must be text.");
+  if (text.length > SAVE_TEXT_MAX) throw new GitInputError("The file is too large to save (at most 2,000,000 characters).");
+  const buf = Buffer.from(text, "utf8");
+  // A NUL byte makes even a JS string a binary payload; such files are never written here.
+  if (!looksLikeText(buf, true)) throw new GitInputError("Only text files can be saved.");
+
+  const baseMtime = typeof body.baseMtime === "number" ? body.baseMtime : undefined;
+  const create = body.create === true;
+
+  const where = await resolveForWrite(folder, body.path);
+  if (!where.existed) {
+    if (!create) throw new WorkspaceNotFound("File not found.");
+  } else {
+    // An existing target must be an editable text file read whole, and must not have changed.
+    const current = await readFileContent(folder, body.path);
+    if (current.kind !== "text") throw new GitInputError("Only text files can be saved.");
+    if (current.truncated) throw new GitInputError("This file is too large to edit here, so it cannot be saved.");
+    if (baseMtime !== undefined && current.mtime !== baseMtime) {
+      throw new SaveConflict("The file changed on disk since you opened it.");
+    }
+  }
+
+  let mode: number | undefined;
+  if (where.existed) {
+    try {
+      mode = (await fs.promises.stat(where.real)).mode & 0o777;
+    } catch {
+      mode = undefined;
+    }
+  }
+
+  const dir = path.dirname(where.real);
+  const tmp = path.join(dir, `.maestro-save-${process.pid}-${crypto.randomBytes(8).toString("hex")}.tmp`);
+  try {
+    const fh = await fs.promises.open(tmp, "wx", mode ?? 0o644);
+    try {
+      await fh.writeFile(buf);
+    } finally {
+      await fh.close();
+    }
+    // `open`'s mode is masked by the umask; set the exact mode so an executable file stays executable.
+    if (mode !== undefined) await fs.promises.chmod(tmp, mode);
+    await fs.promises.rename(tmp, where.real);
+  } catch {
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+    throw new GitInputError("The file could not be saved.");
+  }
+  const st = await fs.promises.stat(where.real);
+  return { ok: true, mtime: st.mtimeMs, size: st.size };
 }

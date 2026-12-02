@@ -866,10 +866,21 @@ export class Table {
   }
 }
 `;
+// Files edited (or created) through POST /api/fs/file; the GUI reads them back.
+// Keyed by path, value { text, mtime }. mtime starts fixed so a reopen matches.
+const EDITS = new Map();
+const MTIMES = new Map();
+let mtimeSeq = now() - 3 * 86400000;
+function fileMtime(path) {
+  if (!MTIMES.has(path)) MTIMES.set(path, (mtimeSeq += 60000));
+  return MTIMES.get(path);
+}
 function fileContent(path) {
-  if (!TREE_FILES.includes(path)) throw new HttpError(404, "File not found.");
+  const ed = EDITS.get(path);
+  if (!ed && !TREE_FILES.includes(path)) throw new HttpError(404, "File not found.");
   const ext = (/\.([a-z0-9]+)$/i.exec(path) || ["", ""])[1].toLowerCase();
   const name = path.slice(path.lastIndexOf("/") + 1);
+  if (ed) return { kind: "text", path, text: ed.text, size: Buffer.byteLength(ed.text), truncated: false, mtime: ed.mtime };
   if (path === "docs/logo.png") return { kind: "image", path, mime: "image/png", dataUrl: "data:image/png;base64," + LOGO.toString("base64"), size: LOGO.length };
   if (ext === "icns" || name === "bun.lock") return { kind: "binary", path, size: 184320 };
   if (path === "dist/bundle.js") return { kind: "binary", path, size: 9437184 }; // too large
@@ -887,7 +898,7 @@ function fileContent(path) {
   else if (ext === "yml" || ext === "toml") text = `name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bun test\n`;
   else if (ext === "sh") text = `#!/bin/sh\nset -eu\nbun test\nbun run build\necho "released"\n`;
   else text = `${name}\n`;
-  return { kind: "text", path, text, size: Buffer.byteLength(text), truncated: path === "docs/big-log.txt" };
+  return { kind: "text", path, text, size: Buffer.byteLength(text), truncated: path === "docs/big-log.txt", mtime: fileMtime(path) };
 }
 function relPath(p, what = "path") {
   p = String(p ?? "");
@@ -959,6 +970,41 @@ function prDetails(sess) {
   } };
 }
 
+// The repository root a session belongs to (the main checkout, not a worktree).
+function repoRoot(sess) {
+  const g = sess.meta.git;
+  return (g && g.repo) || sess.meta.cwd;
+}
+// Branches + worktrees for a session's repository, gathered from every session of that repo.
+function branchesFor(sess) {
+  if (!sess.git || !sess.git.isRepo) return { isRepo: false, branches: [], worktrees: [] };
+  const root = repoRoot(sess);
+  const worktrees = [{ path: root, branch: "main", main: true }];
+  const seen = new Set([root]);
+  const branchSet = new Map(); // name -> {upstream, ahead, behind, lastCommit}
+  branchSet.set("main", { upstream: "origin/main", ahead: 0, behind: 0, lastCommit: now() - 50 * 60000 });
+  for (const x of S.values()) {
+    if (x.meta.attachedTo) continue;
+    if (repoRoot(x) !== root) continue;
+    const g = x.meta.git;
+    if (g && g.worktree && !seen.has(g.worktree)) {
+      seen.add(g.worktree);
+      worktrees.push({ path: g.worktree, branch: g.branch, main: false });
+    }
+    const b = (x.git && x.git.branch) || (g && g.branch);
+    if (b && !branchSet.has(b)) branchSet.set(b, {
+      upstream: (x.git && x.git.hasUpstream === false) ? undefined : "origin/" + b,
+      ahead: (x.git && x.git.ahead) || 0, behind: (x.git && x.git.behind) || 0, lastCommit: now() - 9 * 60000,
+    });
+  }
+  // a couple of extra local branches with no thread, so the menu has choices
+  for (const extra of ["develop", "release/0.9"]) if (!branchSet.has(extra)) branchSet.set(extra, { upstream: "origin/" + extra, ahead: 0, behind: 0, lastCommit: now() - 8 * 3600000 });
+  const current = sess.git.branch;
+  const branches = [...branchSet].map(([name, info]) => ({ name, current: name === current, ...info }))
+    .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || b.lastCommit - a.lastCommit);
+  return { isRepo: true, current, branches, worktrees };
+}
+
 let SETTINGS = { textSize: "normal", theme: "dark", notify: { needsYou: true, done: true },
   mcpServers: [{ id: "mcp_1", name: "filesystem", enabled: true, command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "."], env: {} },
     { id: "mcp_2", name: "github", enabled: false, command: "github-mcp-server", args: ["stdio"], env: { GITHUB_TOKEN: "set-me" } }] };
@@ -1006,27 +1052,57 @@ function mergeSettings(body) {
 }
 const PRESENCE = new Map();
 
-/* the thread's helper terminal: a shell that answers a few commands */
+/* the thread's helper terminal: a toy shell that answers a few commands */
 function shellPrompt(cwd) {
   return `\x1b[32m${os.userInfo().username}\x1b[0m \x1b[34m${cwd.replace(HOME, "~")}\x1b[0m % `;
 }
-function fakeShell(sess, line) {
-  const cmd = String(line).trim();
+/* what one command prints (no trailing prompt), with a little colour */
+function shellOutput(sess, cmd) {
   const [bin, ...rest] = cmd.split(/\s+/);
-  let out = "";
-  if (!cmd) out = "";
-  else if (bin === "clear") { sess.screen = shellPrompt(sess.meta.cwd); return; }
-  else if (bin === "pwd") out = sess.meta.cwd;
-  else if (bin === "echo") out = rest.join(" ").replace(/^["']|["']$/g, "");
-  else if (bin === "date") out = new Date().toString();
-  else if (bin === "ls") out = treeOf(rest.find((a) => !a.startsWith("-")) || "").entries.filter((e) => !e.ignored).map((e) => (e.kind === "dir" ? `\x1b[34m${e.name}/\x1b[0m` : e.name)).join("  ");
-  else if (cmd === "git status" || cmd === "git status --short") {
+  if (!cmd) return "";
+  if (bin === "pwd") return sess.meta.cwd;
+  if (bin === "echo") return rest.join(" ").replace(/^["']|["']$/g, "");
+  if (bin === "date") return new Date().toString();
+  if (bin === "ls") return treeOf(rest.find((a) => !a.startsWith("-")) || "").entries.filter((e) => !e.ignored).map((e) => (e.kind === "dir" ? `\x1b[34m${e.name}/\x1b[0m` : e.name)).join("  ");
+  if (bin === "colors" || bin === "color") return "\x1b[31mred\x1b[0m \x1b[32mgreen\x1b[0m \x1b[33myellow\x1b[0m \x1b[34mblue\x1b[0m \x1b[35mmagenta\x1b[0m \x1b[36mcyan\x1b[0m \x1b[1mbold\x1b[0m \x1b[7minverse\x1b[0m \x1b[90mdim\x1b[0m";
+  if (cmd === "git status" || cmd === "git status --short") {
     const owner = S.get(sess.meta.attachedTo) || sess;
     const files = (owner.git && owner.git.files) || [];
-    out = files.length ? files.map((f) => ` \x1b[31m${f.status === "untracked" ? "??" : f.status[0].toUpperCase()}\x1b[0m ${f.path}`).join("\r\n") : "nothing to commit, working tree clean";
-  } else if (bin === "size") out = `${sess.meta.cols || 80} cols, ${sess.meta.rows || 24} rows`;
-  else out = `zsh: command not found: ${bin}  \x1b[2m(the preview knows ls, pwd, echo, date, git status, size, clear)\x1b[0m`;
-  sess.screen += `${cmd}\r\n${out ? out + "\r\n" : ""}${shellPrompt(sess.meta.cwd)}`;
+    return files.length ? files.map((f) => ` \x1b[31m${f.status === "untracked" ? "??" : f.status[0].toUpperCase()}\x1b[0m ${f.path}`).join("\r\n") : "nothing to commit, working tree clean";
+  }
+  if (bin === "size") return `\x1b[33m${sess.meta.cols || 80}\x1b[0m cols, \x1b[33m${sess.meta.rows || 24}\x1b[0m rows`;
+  return `zsh: command not found: ${bin}  \x1b[2m(the preview knows ls, pwd, echo, date, colors, git status, size, clear)\x1b[0m`;
+}
+/* append to the stored screen and push a data event to every open SSE stream */
+function termEmit(sess, str) {
+  if (!str) return;
+  sess.screen = (sess.screen || "") + str;
+  if (sess.screen.length > 200000) sess.screen = sess.screen.slice(-120000);
+  for (const res of sess.streams || []) { try { res.write(sseEvent("data", { d: str })); } catch {} }
+}
+function runLine(sess, line) {
+  const cmd = String(line).trim();
+  if (cmd === "clear") { sess.screen = ""; termEmit(sess, "\x1b[2J\x1b[3J\x1b[H"); termEmit(sess, shellPrompt(sess.meta.cwd)); return; }
+  if (cmd === "exit") { termEmit(sess, "exit\r\n"); Object.assign(sess.meta, { status: "exited", exitCode: 0 }); closeStreams(sess, 0); return; }
+  const out = shellOutput(sess, cmd);
+  termEmit(sess, (out ? out + "\r\n" : "") + shellPrompt(sess.meta.cwd));
+}
+/* tell every open stream the shell ended, then close them */
+function closeStreams(sess, code) {
+  for (const res of sess.streams || []) { try { res.write(sseEvent("exit", { code })); res.end(); } catch {} }
+  if (sess.streams) sess.streams.clear();
+}
+/* feed raw input; echoes like a cooked tty, runs a line on Enter */
+function feedTerminal(sess, data, enter) {
+  if (enter) { termEmit(sess, String(data) + "\r\n"); runLine(sess, data); return; }
+  sess.line = sess.line || "";
+  for (const ch of String(data)) {
+    if (ch === "\r" || ch === "\n") { termEmit(sess, "\r\n"); const l = sess.line; sess.line = ""; runLine(sess, l); }
+    else if (ch === "\x7f" || ch === "\b") { if (sess.line) { sess.line = sess.line.slice(0, -1); termEmit(sess, "\b \b"); } }
+    else if (ch === "\x03") { termEmit(sess, "^C\r\n"); sess.line = ""; termEmit(sess, shellPrompt(sess.meta.cwd)); }
+    else if (ch === "\x15") { while (sess.line) { sess.line = sess.line.slice(0, -1); termEmit(sess, "\b \b"); } }
+    else if (ch >= " ") { sess.line += ch; termEmit(sess, ch); }
+  }
 }
 
 /* ---------- HTTP ---------- */
@@ -1044,6 +1120,43 @@ function readBody(req) {
 function json(res, status, data) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(data));
+}
+function sseEvent(event, data) {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+/* GET /vendor/<name>: the browser builds of @xterm/xterm and @xterm/addon-fit,
+   from a fixed table (never a path from the request). 404 when not installed. */
+const VENDOR = {
+  "/vendor/xterm.js": { file: "@xterm/xterm/lib/xterm.js", type: "text/javascript; charset=utf-8" },
+  "/vendor/xterm.css": { file: "@xterm/xterm/css/xterm.css", type: "text/css; charset=utf-8" },
+  "/vendor/addon-fit.js": { file: "@xterm/addon-fit/lib/addon-fit.js", type: "text/javascript; charset=utf-8" },
+};
+const NODE_MODULES = fileURLToPath(new URL("../node_modules/", import.meta.url));
+function serveVendor(res, pathname) {
+  const v = VENDOR[pathname];
+  if (!v) return json(res, 404, { error: "Not found" });
+  let buf;
+  try { buf = readFileSync(NODE_MODULES + v.file); }
+  catch { return json(res, 404, { error: "The terminal package is not installed. Run `bun add @xterm/xterm @xterm/addon-fit`." }); }
+  res.writeHead(200, { "content-type": v.type, "cache-control": "public, max-age=604800" });
+  res.end(buf);
+}
+/* GET /api/pty/stream?id=: text/event-stream for a PTY session */
+function serveStream(req, res, q) {
+  const id = q.get("id");
+  const sess = S.get(id);
+  if (!sess) return json(res, 404, { error: `No session ${id}` });
+  if (sess.meta.transport !== "pty") return json(res, 400, { error: "Not a terminal session" });
+  res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" });
+  res.write(": open\n\n");
+  res.write(sseEvent("screen", { d: sess.screen || "", cols: sess.meta.cols || 80, rows: sess.meta.rows || 24 }));
+  (sess.streams ||= new Set()).add(res);
+  const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch {} }, 12000);
+  const end = () => { clearInterval(ping); if (sess.streams) sess.streams.delete(res); };
+  req.on("close", end);
+  req.on("error", end);
+  // if the session has already exited, report it and close
+  if (sess.meta.status === "exited") { res.write(sseEvent("exit", { code: sess.meta.exitCode || 0 })); res.end(); end(); }
 }
 class HttpError extends Error {
   constructor(status, message) {
@@ -1209,8 +1322,9 @@ const routes = {
   "POST /api/remove": (_q, body) => {
     const sess = need(body.id);
     if (sess.thread) cancelTurn(sess, { notice: false });
+    closeStreams(sess, 0);
     S.delete(body.id);
-    for (const [k, x] of S) if (x.meta.attachedTo === body.id) S.delete(k); // its helper terminal ends with it
+    for (const [k, x] of S) if (x.meta.attachedTo === body.id) { closeStreams(x, 0); S.delete(k); } // its helper terminal ends with it
     return { ok: true };
   },
   "POST /api/rename": (_q, body) => {
@@ -1275,6 +1389,7 @@ const routes = {
   "POST /api/kill": (_q, body) => {
     const sess = need(body.id);
     if (sess.thread) cancelTurn(sess, { notice: false });
+    closeStreams(sess, 0);
     Object.assign(sess.meta, { status: "exited", exitCode: 0 });
     // the agent stops, the thread stays and can be continued (PTY sessions just end)
     if (sess.thread) sess.meta.resumable = true;
@@ -1291,14 +1406,8 @@ const routes = {
     const sess = need(body.id);
     if (sess.meta.transport !== "pty") throw new HttpError(400, "Not a terminal session");
     if (sess.meta.status === "exited") throw new HttpError(400, "This terminal has ended");
-    if (sess.meta.attachedTo) {
-      fakeShell(sess, body.data);
-      sess.meta.lastDataAt = now();
-      return { ok: true };
-    }
-    const prompt = `\x1b[32m${os.userInfo().username}\x1b[0m \x1b[34m${sess.meta.cwd.replace(HOME, "~")}\x1b[0m % `;
-    sess.screen += `${body.data}\r\nzsh: preview server, nothing was run: ${body.data}\r\n${prompt}`;
-    if (sess.chat) sess.chat.push({ kind: "user", text: String(body.data) }, { kind: "assistant", text: "The preview server does not run anything, but your message arrived." });
+    // the toy shell echoes and runs lines; raw keystrokes (enter:false) come from xterm.js
+    feedTerminal(sess, body.data, !!body.enter);
     sess.meta.lastDataAt = now();
     return { ok: true };
   },
@@ -1370,6 +1479,78 @@ const routes = {
     thread(q.get("id"));
     await wait(120);
     return fileContent(relPath(q.get("path")));
+  },
+  // round 4: saving a file. `text` containing "conflict" simulates a disk change (409).
+  "POST /api/fs/file": async (_q, body) => {
+    thread(body.id);
+    const path = relPath(body.path);
+    const text = typeof body.text === "string" ? body.text : "";
+    if (text.length > 2_000_000) throw new HttpError(400, "The file is too large to save (at most 2,000,000 characters).");
+    const existing = EDITS.has(path) || TREE_FILES.includes(path);
+    if (!existing && !body.create) throw new HttpError(404, "File not found.");
+    // refuse non-text existing files
+    if (existing && !EDITS.has(path)) {
+      const cur = fileContent(path);
+      if (cur.kind !== "text") throw new HttpError(400, "This file is not editable here (it is binary or an image).");
+      if (cur.truncated) throw new HttpError(400, "This file was only partly loaded, so it cannot be saved.");
+    }
+    await wait(180);
+    const current = fileMtime(path);
+    if (body.baseMtime !== undefined && body.baseMtime !== null) {
+      if (Number(body.baseMtime) !== current || /conflict/i.test(text)) {
+        if (/conflict/i.test(text)) MTIMES.set(path, current + 1000); // move it on so a reload differs
+        throw new HttpError(409, "The file changed on disk since you opened it.");
+      }
+    }
+    const mtime = Math.max(current + 1000, now());
+    MTIMES.set(path, mtime);
+    EDITS.set(path, { text, mtime });
+    if (!TREE_FILES.includes(path)) TREE_FILES.push(path); // a created file now shows in the tree
+    return { ok: true, mtime, size: Buffer.byteLength(text) };
+  },
+  "GET /api/open/apps": () => ({ apps: [
+    { id: "vscode", name: "Visual Studio Code" },
+    { id: "cursor", name: "Cursor" },
+    { id: "zed", name: "Zed" },
+    { id: "finder", name: "Finder" },
+  ] }),
+  "POST /api/open": (_q, body) => {
+    thread(body.id);
+    const apps = { vscode: "Visual Studio Code", cursor: "Cursor", zed: "Zed", finder: "Finder" };
+    if (!apps[body.app]) throw new HttpError(400, `Unknown app: ${body.app}`);
+    if (body.app === "cursor") throw new HttpError(400, "Cursor is not installed."); // one not installed, to exercise the error
+    if (body.path !== undefined) relPath(body.path);
+    return { ok: true };
+  },
+  "GET /api/scripts": (q) => {
+    const sess = thread(q.get("id"));
+    // a package.json lives in a git repo here; the home/notes folder has none
+    if (!sess.git || !sess.git.isRepo) return { runner: null, scripts: [] };
+    return { runner: "bun", scripts: [
+      { name: "build", command: "bun build src/index.ts --outdir dist" },
+      { name: "test", command: "bun test" },
+      { name: "dev", command: "node scripts/preview-web.mjs" },
+      { name: "lint", command: "eslint ." },
+    ] };
+  },
+  "GET /api/git/branches": (q) => branchesFor(thread(q.get("id"))),
+  "POST /api/git/switch": async (_q, body) => {
+    const sess = thread(body.id);
+    if (!sess.git || !sess.git.isRepo) throw new HttpError(400, "Not a git repository");
+    if (sess.thread && sess.thread.state.activeTurn) throw new HttpError(400, "Stop the agent before switching branches.");
+    const branch = String(body.branch || "").trim();
+    if (!branch || /[~^:\s\\?*[]|\.\.|^[-/]|[/.]$|@\{/.test(branch)) throw new HttpError(400, `"${branch}" is not a valid branch name.`);
+    await wait(500);
+    if (/locked/i.test(branch)) return { ok: false, message: `fatal: '${branch}' is already checked out at another worktree.` };
+    if (!body.create && /missing/i.test(branch)) return { ok: false, message: `error: pathspec '${branch}' did not match any file(s) known to git.` };
+    sess.git.branch = branch;
+    return { ok: true, message: body.create ? `Switched to a new branch '${branch}'` : `Switched to branch '${branch}'` };
+  },
+  "POST /api/flag": (_q, body) => {
+    const sess = need(body.id);
+    if (body.pinned !== undefined) sess.meta.pinned = !!body.pinned;
+    if (body.archived !== undefined) sess.meta.archived = !!body.archived;
+    return { ok: true };
   },
   "GET /api/git/log": (q) => {
     const sess = thread(q.get("id"));
@@ -1446,6 +1627,8 @@ const server = http.createServer(async (req, res) => {
       res.end(readFileSync(PAGE, "utf8")); // read per request: edits show on reload
       return;
     }
+    if (req.method === "GET" && url.pathname.startsWith("/vendor/")) return serveVendor(res, url.pathname);
+    if (req.method === "GET" && url.pathname === "/api/pty/stream") return serveStream(req, res, url.searchParams);
     const handler = routes[`${req.method} ${url.pathname}`];
     if (!handler) return json(res, 404, { error: "Not found" });
     let body = {};

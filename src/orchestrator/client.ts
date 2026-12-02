@@ -104,6 +104,42 @@ export class OrchestratorClient {
     });
   }
 
+  /**
+   * Send a follow-style request on this (ideally dedicated) connection: resolve
+   * with the ack data, then call `onEvent` for every streamed event until the
+   * connection closes. Like `follow`, but for any request type and any ack shape.
+   */
+  followRequest<T>(req: RequestBody, onEvent: (e: Event) => void): Promise<T> {
+    const id = nextReqId();
+    const full = { ...req, id } as Request;
+    return new Promise<T>((resolve, reject) => {
+      let buf = "";
+      let acked = false;
+      const onData = (chunk: string) => {
+        buf += chunk;
+        const { items, rest } = drainLines<Incoming>(buf);
+        buf = rest;
+        for (const msg of items) {
+          if (!acked && "id" in msg && msg.id === id) {
+            acked = true;
+            const res = msg as Response;
+            if (res.ok) resolve(res.data as T);
+            else reject(new Error(res.error));
+          } else if ("event" in msg) {
+            onEvent(msg as Event);
+          }
+        }
+      };
+      this.sock.on("data", onData);
+      this.sock.write(encodeLine(full));
+    });
+  }
+
+  /** Run `cb` once when the underlying socket closes (e.g. the daemon went away). */
+  onClose(cb: () => void): void {
+    this.sock.once("close", cb);
+  }
+
   close(): void {
     this.sock.destroy();
   }

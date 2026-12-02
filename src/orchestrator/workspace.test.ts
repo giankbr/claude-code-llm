@@ -4,10 +4,13 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { listBranches, parseBranches, parseWorktrees, switchBranch, type Branches } from "./branches.ts";
 import { cleanLabel, isSessionId, listCheckpoints, parseCheckpointRefs, parseRawDiff, restoreCheckpoint, takeCheckpointWith } from "./checkpoints.ts";
-import { listTree, looksLikeText, orderEntries, readFileContent, sniffImage, TEXT_CAP, TREE_LIMIT, type FileContent } from "./fsapi.ts";
+import { listTree, looksLikeText, orderEntries, readFileContent, saveFile, SAVE_TEXT_MAX, sniffImage, TEXT_CAP, TREE_LIMIT, type FileContent, type SaveResult } from "./fsapi.ts";
 import { filterCommits, gitLog, mergePr, parseLimit, parseLog, parsePrDetails, parseRefs, prDetails, type Commit } from "./gitlog.ts";
+import { listOpenApps, openInApp, type OpenApp, type OpenDeps } from "./openapp.ts";
 import type { SessionMeta } from "./protocol.ts";
+import { readScripts } from "./scripts.ts";
 import { dropCheckpoints, handleWorkspaceRoute, handleWorkspaceRouteWith, takeCheckpoint, type Checkpoint, type RestoreResult } from "./workspace.ts";
 
 let tmp: string;
@@ -214,8 +217,9 @@ describe("fs file", () => {
       text: "const a = 'ü→😀';\n",
       size: Buffer.byteLength("const a = 'ü→😀';\n"),
       truncated: false,
+      mtime: expect.any(Number),
     });
-    expect(await readFileContent(root, "./src/../empty.txt")).toEqual({ kind: "text", path: "empty.txt", text: "", size: 0, truncated: false });
+    expect(await readFileContent(root, "./src/../empty.txt")).toEqual({ kind: "text", path: "empty.txt", text: "", size: 0, truncated: false, mtime: expect.any(Number) });
   });
 
   test("long text is cut at 400,000 chars without breaking a character", async () => {
@@ -301,7 +305,7 @@ describe("fs file", () => {
     await expectStatus(readFileContent(root, ""), "GitInputError", /required/);
     await expectStatus(readFileContent(root, "a\0b"), "GitInputError", /not valid/);
     await expectStatus(readFileContent(root, 5), "GitInputError", /text/);
-    expect(await readFileContent(root, "alias.txt")).toEqual({ kind: "text", path: "alias.txt", text: "inside", size: 6, truncated: false });
+    expect(await readFileContent(root, "alias.txt")).toEqual({ kind: "text", path: "alias.txt", text: "inside", size: 6, truncated: false, mtime: expect.any(Number) });
   });
 
   test("sniffing helpers", () => {
@@ -1038,12 +1042,19 @@ describe("handleWorkspaceRoute", () => {
       ["POST", "/api/git/pr/merge"],
       ["GET", "/api/checkpoints"],
       ["POST", "/api/checkpoints/restore"],
+      ["GET", "/api/scripts"],
+      ["GET", "/api/git/branches"],
+      ["POST", "/api/git/switch"],
+      ["POST", "/api/open"],
     ];
     for (const [method, p] of routes) {
-      expect(await handleWorkspaceRoute(method === "GET" ? "POST" : "GET", p, q, {}, meta(root))).toEqual({ status: 405, data: { error: "Method not allowed." } });
+      // DELETE is not accepted by any workspace route (/api/fs/file alone takes both GET and POST).
+      expect(await handleWorkspaceRoute("DELETE", p, q, {}, meta(root))).toEqual({ status: 405, data: { error: "Method not allowed." } });
       expect(await handleWorkspaceRoute(method, p, q, {}, undefined)).toEqual({ status: 404, data: { error: "Thread not found." } });
       expect(await handleWorkspaceRoute(method.toLowerCase(), p, q, {}, undefined)).toEqual({ status: 404, data: { error: "Thread not found." } });
     }
+    // `/api/open/apps` answers without a session; a wrong method is still 405.
+    expect(await handleWorkspaceRoute("POST", "/api/open/apps", q, {}, undefined)).toEqual({ status: 405, data: { error: "Method not allowed." } });
   });
 
   test("uses the worktree when the thread has one, and maps errors to statuses", async () => {
@@ -1057,7 +1068,7 @@ describe("handleWorkspaceRoute", () => {
     expect(await get("/api/fs/tree", { id: "s1" })).toEqual({ status: 200, data: { entries: [{ name: "in-worktree.txt", path: "in-worktree.txt", kind: "file" }], truncated: false } });
     expect(await get("/api/fs/file", { id: "s1", path: "in-worktree.txt" })).toEqual({
       status: 200,
-      data: { kind: "text", path: "in-worktree.txt", text: "hello", size: 5, truncated: false },
+      data: { kind: "text", path: "in-worktree.txt", text: "hello", size: 5, truncated: false, mtime: expect.any(Number) },
     });
     expect(await get("/api/fs/file", { id: "s1" })).toEqual({ status: 400, data: { error: "A file path is required." } });
     expect(await get("/api/fs/file", { path: "../x" })).toEqual({ status: 400, data: { error: "The path must stay inside the working folder." } });
@@ -1086,5 +1097,376 @@ describe("pull request reasons", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// ---------------------------------------------------------------- save a file
+
+const leftoverTemps = (dir: string) => fs.readdirSync(dir).filter((n) => n.includes("maestro-save") || n.endsWith(".tmp"));
+
+async function saveViaRoute(root: string, body: Record<string, unknown>, extra: Partial<SessionMeta> = {}): Promise<{ status: number; data: unknown }> {
+  const r = await handleWorkspaceRoute("POST", "/api/fs/file", new URLSearchParams(), { id: "s1", ...body }, meta(root, extra));
+  return r as { status: number; data: unknown };
+}
+
+describe("save a file", () => {
+  test("round trip: writes the text, returns a new mtime and size, bumps the mtime", async () => {
+    const root = folder("save-rt");
+    write(root, "a.txt", "old\n");
+    const opened = (await readFileContent(root, "a.txt")) as Extract<FileContent, { kind: "text" }>;
+    const res = (await saveFile(root, { path: "a.txt", text: "new content\n", baseMtime: opened.mtime })) as SaveResult;
+    expect(res.ok).toBe(true);
+    expect(res.size).toBe(Buffer.byteLength("new content\n"));
+    expect(read(root, "a.txt")).toBe("new content\n");
+    const after = (await readFileContent(root, "a.txt")) as Extract<FileContent, { kind: "text" }>;
+    expect(after.mtime).toBe(res.mtime);
+    expect(leftoverTemps(root)).toEqual([]);
+
+    // Through the route the shape is exactly the contract's.
+    const via = await saveViaRoute(root, { path: "a.txt", text: "again\n" });
+    expect(via.status).toBe(200);
+    expect(via.data).toEqual({ ok: true, mtime: expect.any(Number), size: 6 });
+  });
+
+  test("a stale baseMtime is a 409 and leaves the file as it is on disk", async () => {
+    const root = folder("save-conflict");
+    write(root, "a.txt", "v1\n");
+    const opened = (await readFileContent(root, "a.txt")) as Extract<FileContent, { kind: "text" }>;
+    // Something else changes the file after it was opened.
+    write(root, "a.txt", "v2 from elsewhere\n");
+    fs.utimesSync(path.join(root, "a.txt"), new Date(), new Date(Date.now() + 10_000));
+    const via = await saveViaRoute(root, { path: "a.txt", text: "v3 mine\n", baseMtime: opened.mtime });
+    expect(via).toEqual({ status: 409, data: { error: "The file changed on disk since you opened it." } });
+    expect(read(root, "a.txt")).toBe("v2 from elsewhere\n");
+    expect(leftoverTemps(root)).toEqual([]);
+  });
+
+  test("create rules: new file only with create and an existing parent folder", async () => {
+    const root = folder("save-create");
+    // Missing file without create is 404.
+    expect(await saveViaRoute(root, { path: "new.txt", text: "x\n" })).toEqual({ status: 404, data: { error: "File not found." } });
+    // create into a missing parent folder is 404 "Folder not found."
+    expect(await saveViaRoute(root, { path: "sub/new.txt", text: "", create: true })).toEqual({ status: 404, data: { error: "Folder not found." } });
+    // Once the folder exists, create writes the file (including an empty one).
+    fs.mkdirSync(path.join(root, "sub"));
+    const made = await saveViaRoute(root, { path: "sub/new.txt", text: "fresh\n", create: true });
+    expect(made.status).toBe(200);
+    expect(read(root, "sub/new.txt")).toBe("fresh\n");
+    const empty = await saveViaRoute(root, { path: "sub/empty.txt", text: "", create: true });
+    expect(empty.status).toBe(200);
+    expect(read(root, "sub/empty.txt")).toBe("");
+  });
+
+  test("refusals: traversal, symlink escape, .git, a folder, a binary target, a binary payload, too large", async () => {
+    const root = repo("save-bad");
+    const outside = folder("outside");
+    write(outside, "secret.txt", "secret\n");
+    write(root, "dir/keep.txt", "hi\n");
+    write(root, "blob.bin", Uint8Array.from([1, 2, 0, 3]));
+    fs.symlinkSync(path.join(outside, "secret.txt"), path.join(root, "leak.txt"));
+
+    expect(await saveViaRoute(root, { path: "../x.txt", text: "x" })).toEqual({ status: 400, data: { error: "The path must stay inside the working folder." } });
+    expect(await saveViaRoute(root, { path: "leak.txt", text: "x" })).toEqual({ status: 400, data: { error: "The path must stay inside the working folder." } });
+    expect((await saveViaRoute(root, { path: ".git/config", text: "x" })).data).toEqual({ error: "The path is not valid." });
+    expect((await saveViaRoute(root, { path: "dir", text: "x" })).data).toEqual({ error: "That is a folder, not a file." });
+    expect((await saveViaRoute(root, { path: "blob.bin", text: "x" })).data).toEqual({ error: "Only text files can be saved." });
+    expect((await saveViaRoute(root, { path: "a.txt", text: "has a \u0000 nul", create: true })).data).toEqual({ error: "Only text files can be saved." });
+    expect((await saveViaRoute(root, { path: "a.txt", text: "x".repeat(SAVE_TEXT_MAX + 1), create: true })).data).toEqual({
+      error: "The file is too large to save (at most 2,000,000 characters).",
+    });
+    // Nothing of the above was written, and no temp file was left in any folder.
+    expect(exists(root, "a.txt")).toBe(false);
+    expect(leftoverTemps(root)).toEqual([]);
+    expect(leftoverTemps(path.join(root, "dir"))).toEqual([]);
+    expect(read(outside, "secret.txt")).toBe("secret\n");
+  });
+
+  test("keeps the file's mode and its exact bytes (CRLF, final newline)", async () => {
+    const root = folder("save-mode");
+    write(root, "run.sh", "#!/bin/sh\n");
+    fs.chmodSync(path.join(root, "run.sh"), 0o755);
+    await saveFile(root, { path: "run.sh", text: "#!/bin/sh\necho hi\n" });
+    expect(fs.statSync(path.join(root, "run.sh")).mode & 0o777).toBe(0o755);
+
+    write(root, "crlf.txt", "a\r\nb\r\n");
+    await saveFile(root, { path: "crlf.txt", text: "x\r\ny\r\nz" });
+    expect(fs.readFileSync(path.join(root, "crlf.txt"))).toEqual(Buffer.from("x\r\ny\r\nz"));
+    expect(leftoverTemps(root)).toEqual([]);
+  });
+
+  test("a truncated (too large to read whole) file cannot be saved", async () => {
+    const root = folder("save-trunc");
+    write(root, "huge.txt", "a".repeat(TEXT_CAP * 3 + 100)); // over the read cap → the GET was truncated
+    expect((await saveViaRoute(root, { path: "huge.txt", text: "small\n" })).data).toEqual({
+      error: "This file is too large to edit here, so it cannot be saved.",
+    });
+  });
+
+  test("writes through an in-folder symlink to its target, keeping the link", async () => {
+    const root = folder("save-alias");
+    write(root, "real.txt", "a\n");
+    fs.symlinkSync(path.join(root, "real.txt"), path.join(root, "alias.txt"));
+    await saveFile(root, { path: "alias.txt", text: "through the link\n" });
+    expect(read(root, "real.txt")).toBe("through the link\n");
+    expect(fs.lstatSync(path.join(root, "alias.txt")).isSymbolicLink()).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------- open in another app
+
+function fakeBin(dir: string, name: string): string {
+  const p = path.join(dir, name);
+  fs.writeFileSync(p, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  return p;
+}
+
+describe("open in another app", () => {
+  test("macOS detection: CLI is preferred, a bundle is the fallback, Finder is always there", async () => {
+    const bin = folder("open-bin");
+    const apps = folder("open-apps");
+    fakeBin(bin, "code");
+    fakeBin(bin, "cursor");
+    fs.mkdirSync(path.join(apps, "Zed.app")); // only a bundle for zed
+    const deps: OpenDeps = { platform: "darwin", pathDirs: [bin], appDirs: [apps], home: apps };
+    expect(await listOpenApps(deps)).toEqual([
+      { id: "vscode", name: "Visual Studio Code" },
+      { id: "cursor", name: "Cursor" },
+      { id: "zed", name: "Zed" },
+      { id: "finder", name: "Finder" },
+    ]);
+  });
+
+  test("the exact argv for each app, and the Finder reveal", async () => {
+    const root = folder("open-target");
+    write(root, "sub/f.txt", "hi\n");
+    const bin = folder("open-bin2");
+    const apps = folder("open-apps2");
+    const codeBin = fakeBin(bin, "code");
+    fs.mkdirSync(path.join(apps, "Zed.app"));
+    const calls: [string, string[]][] = [];
+    const deps: OpenDeps = { platform: "darwin", pathDirs: [bin], appDirs: [apps], home: apps, spawnDetached: (c, a) => calls.push([c, a]) };
+
+    expect(await openInApp(root, "vscode", undefined, deps)).toEqual({ ok: true });
+    expect(calls.at(-1)).toEqual([codeBin, [root]]); // the folder itself, no path given
+    await openInApp(root, "vscode", "sub/f.txt", deps);
+    expect(calls.at(-1)).toEqual([codeBin, [path.join(root, "sub/f.txt")]]);
+    await openInApp(root, "zed", undefined, deps); // only a bundle → open -a
+    expect(calls.at(-1)).toEqual(["open", ["-a", "Zed", "--", root]]);
+    await openInApp(root, "finder", "sub/f.txt", deps);
+    expect(calls.at(-1)).toEqual(["open", ["-R", "--", path.join(root, "sub/f.txt")]]);
+  });
+
+  test("Linux uses the CLIs and xdg-open; Windows lists nothing", async () => {
+    const bin = folder("open-linux");
+    const codeBin = fakeBin(bin, "code");
+    const xdg = fakeBin(bin, "xdg-open");
+    const calls: [string, string[]][] = [];
+    const deps: OpenDeps = { platform: "linux", pathDirs: [bin], spawnDetached: (c, a) => calls.push([c, a]) };
+    expect(await listOpenApps(deps)).toEqual([
+      { id: "vscode", name: "Visual Studio Code" },
+      { id: "finder", name: "File manager" },
+    ]);
+    const root = folder("open-linux-target");
+    await openInApp(root, "vscode", undefined, deps);
+    expect(calls.at(-1)).toEqual([codeBin, [root]]);
+    await openInApp(root, "finder", undefined, deps);
+    expect(calls.at(-1)).toEqual([xdg, [root]]);
+
+    expect(await listOpenApps({ platform: "win32" })).toEqual([]);
+  });
+
+  test("unknown app, an app that is not installed, a path outside the folder", async () => {
+    const root = folder("open-refuse");
+    const bin = folder("open-refuse-bin");
+    fakeBin(bin, "code");
+    const deps: OpenDeps = { platform: "darwin", pathDirs: [bin], appDirs: [folder("empty-apps")], home: folder("empty-home"), spawnDetached: () => {} };
+    const err = async (p: Promise<unknown>) => await p.then(() => null).catch((e) => e as Error);
+    expect((await err(openInApp(root, "notepad", undefined, deps)))?.message).toBe("That app is not available.");
+    expect((await err(openInApp(root, "zed", undefined, deps)))?.message).toBe("Zed is not installed.");
+    expect((await err(openInApp(root, "vscode", "../escape", deps)))?.name).toBe("GitInputError");
+
+    // Via the route: unknown app and not-installed are both 400.
+    const m = meta(root);
+    const r1 = await handleWorkspaceRouteWith({ open: deps }, "POST", "/api/open", new URLSearchParams(), { id: "s1", app: "zed" }, m);
+    expect(r1).toEqual({ status: 400, data: { error: "Zed is not installed." } });
+    const r2 = await handleWorkspaceRouteWith({ open: deps }, "POST", "/api/open", new URLSearchParams(), { id: "s1" }, m);
+    expect(r2).toEqual({ status: 400, data: { error: "Choose an app to open in." } });
+  });
+
+  test("GET /api/open/apps answers without a session", async () => {
+    const q = new URLSearchParams();
+    const res = await handleWorkspaceRouteWith({ open: { platform: "win32" } }, "GET", "/api/open/apps", q, undefined, undefined);
+    expect(res).toEqual({ status: 200, data: { apps: [] } });
+    const bin = folder("apps-route-bin");
+    fakeBin(bin, "cursor");
+    const mac = await handleWorkspaceRouteWith({ open: { platform: "darwin", pathDirs: [bin], appDirs: [folder("x")], home: folder("y") } }, "GET", "/api/open/apps", q, undefined, undefined);
+    expect(mac).toEqual({ status: 200, data: { apps: [{ id: "cursor", name: "Cursor" }, { id: "finder", name: "Finder" }] } });
+  });
+});
+
+// ---------------------------------------------------------------- scripts
+
+describe("scripts", () => {
+  test("runner by lockfile, npm as the fallback, null without a package.json", async () => {
+    const mk = (lock?: string): string => {
+      const root = folder("scripts-runner");
+      write(root, "package.json", JSON.stringify({ scripts: { build: "tsc" } }));
+      if (lock) write(root, lock, "");
+      return root;
+    };
+    expect((await readScripts(mk("bun.lockb"))).runner).toBe("bun");
+    expect((await readScripts(mk("bun.lock"))).runner).toBe("bun");
+    expect((await readScripts(mk("pnpm-lock.yaml"))).runner).toBe("pnpm");
+    expect((await readScripts(mk("yarn.lock"))).runner).toBe("yarn");
+    expect((await readScripts(mk("package-lock.json"))).runner).toBe("npm");
+    expect((await readScripts(mk())).runner).toBe("npm");
+    expect(await readScripts(folder("scripts-none"))).toEqual({ runner: null, scripts: [] });
+  });
+
+  test("string scripts only, order kept, malformed package.json is empty", async () => {
+    const root = folder("scripts-parse");
+    write(root, "package.json", JSON.stringify({ scripts: { build: "tsc", test: "bun test", bad: 5, nested: { a: 1 } } }));
+    expect(await readScripts(root)).toEqual({
+      runner: "npm",
+      scripts: [
+        { name: "build", command: "tsc" },
+        { name: "test", command: "bun test" },
+      ],
+    });
+
+    const big: Record<string, string> = {};
+    for (let i = 0; i < 250; i++) big[`s${i}`] = "x";
+    write(root, "package.json", JSON.stringify({ scripts: big }));
+    expect((await readScripts(root)).scripts.length).toBe(200);
+
+    write(root, "package.json", "{ not valid json");
+    expect(await readScripts(root)).toEqual({ runner: "npm", scripts: [] });
+    write(root, "package.json", JSON.stringify({ name: "x" })); // no scripts field
+    expect(await readScripts(root)).toEqual({ runner: "npm", scripts: [] });
+  });
+
+  test("via the route", async () => {
+    const root = folder("scripts-route");
+    write(root, "package.json", JSON.stringify({ scripts: { dev: "node server" } }));
+    write(root, "yarn.lock", "");
+    const r = await handleWorkspaceRoute("GET", "/api/scripts", new URLSearchParams({ id: "s1" }), undefined, meta(root));
+    expect(r).toEqual({ status: 200, data: { runner: "yarn", scripts: [{ name: "dev", command: "node server" }] } });
+  });
+});
+
+// ---------------------------------------------------------------- branches
+
+/** A repo on `main` that tracks a local "origin/main" and is one commit ahead, plus other branches. */
+function branchRepo(name: string): string {
+  const root = repo(name);
+  write(root, "a.txt", "one\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "one");
+  // A configured remote with a tracking ref, so main tracks origin/main without a network.
+  git(root, "remote", "add", "origin", "./origin.git");
+  git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(root, "branch", "--set-upstream-to=origin/main", "main");
+  write(root, "a.txt", "two\n");
+  git(root, "commit", "-qam", "two"); // main is now 1 ahead of origin/main
+  git(root, "branch", "feature"); // at HEAD, no upstream
+  return root;
+}
+
+describe("branches: list", () => {
+  test("local branches with fields, newest commit first, current marked; worktrees", async () => {
+    const root = branchRepo("br-list");
+    const wt = path.join(tmp, `br-wt-${++counter}`);
+    git(root, "worktree", "add", "-q", wt, "feature");
+    const b = await listBranches(root);
+    expect(b.isRepo).toBe(true);
+    expect(b.current).toBe("main");
+    const main = b.branches.find((x) => x.name === "main");
+    expect(main).toEqual({ name: "main", current: true, upstream: "origin/main", ahead: 1, behind: 0, lastCommit: expect.any(Number) });
+    const feature = b.branches.find((x) => x.name === "feature");
+    expect(feature).toEqual({ name: "feature", current: false, lastCommit: expect.any(Number) });
+    // sorted by last commit, descending
+    const dates = b.branches.map((x) => x.lastCommit ?? 0);
+    expect([...dates].sort((p, q) => q - p)).toEqual(dates);
+    // worktrees: the main tree first, then the added one on feature
+    expect(b.worktrees[0]).toEqual({ path: fs.realpathSync(root), branch: "main", main: true });
+    expect(b.worktrees.find((w) => w.path === fs.realpathSync(wt))).toEqual({ path: fs.realpathSync(wt), branch: "feature", main: false });
+  });
+
+  test("detached HEAD has no current; outside a repo isRepo is false", async () => {
+    const root = branchRepo("br-detached");
+    git(root, "checkout", "-q", git(root, "rev-parse", "HEAD").trim());
+    const b = await listBranches(root);
+    expect(b.current).toBeUndefined();
+    expect(b.branches.some((x) => x.current)).toBe(false);
+    expect(await listBranches(folder("br-plain"))).toEqual({ isRepo: false, branches: [], worktrees: [] });
+  });
+
+  test("parse helpers", () => {
+    const line = (h: string, n: string, up = "", tr = "", d = "1700000000") => [h, n, up, tr, d].join("\x1f");
+    expect(parseBranches([line("*", "main", "origin/main", "[ahead 2, behind 1]"), line(" ", "dev"), line(" ", "gonebr", "origin/x", "[gone]", "0")].join("\n"))).toEqual([
+      { name: "main", current: true, upstream: "origin/main", ahead: 2, behind: 1, lastCommit: 1_700_000_000_000 },
+      { name: "dev", current: false, lastCommit: 1_700_000_000_000 },
+      { name: "gonebr", current: false, upstream: "origin/x" },
+    ]);
+    const wt = "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\nworktree /repo/wt\nHEAD def\ndetached\n";
+    expect(parseWorktrees(wt)).toEqual([
+      { path: "/repo", branch: "main", main: true },
+      { path: "/repo/wt", main: false },
+    ]);
+  });
+});
+
+describe("branches: switch", () => {
+  test("switches to an existing branch and creates one", async () => {
+    const root = branchRepo("br-switch");
+    expect(await switchBranch(root, "feature", false)).toEqual({ ok: true, message: "Switched to feature." });
+    expect(git(root, "symbolic-ref", "--short", "HEAD").trim()).toBe("feature");
+    expect(await switchBranch(root, "brand-new", true)).toEqual({ ok: true, message: "Created and switched to brand-new." });
+    expect(git(root, "symbolic-ref", "--short", "HEAD").trim()).toBe("brand-new");
+  });
+
+  test("git's refusal comes back as ok:false and the tree is left as it was", async () => {
+    const root = branchRepo("br-conflict");
+    git(root, "checkout", "-q", "-b", "diverge");
+    write(root, "a.txt", "diverged\n");
+    git(root, "commit", "-qam", "diverge");
+    git(root, "checkout", "-q", "main");
+    write(root, "a.txt", "uncommitted edit\n"); // would be overwritten by switching to diverge
+    const r = await switchBranch(root, "diverge", false);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/overwritten|local changes/i);
+    expect(read(root, "a.txt")).toBe("uncommitted edit\n");
+    expect(git(root, "symbolic-ref", "--short", "HEAD").trim()).toBe("main");
+  });
+
+  test("a branch checked out in another worktree cannot be switched to", async () => {
+    const root = branchRepo("br-wt-busy");
+    const wt = path.join(tmp, `br-wt-busy-${++counter}`);
+    git(root, "worktree", "add", "-q", wt, "feature");
+    const r = await switchBranch(root, "feature", false);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/worktree/i);
+  });
+
+  test("invalid names and a leading dash are refused before git runs", async () => {
+    const root = branchRepo("br-badname");
+    for (const name of ["bad..name", "has space", "end.lock", "-foo", "--all", ""]) {
+      const r = await switchBranch(root, name, false);
+      expect(r).toEqual({ ok: false, message: "That branch name is not valid." });
+    }
+    expect(git(root, "symbolic-ref", "--short", "HEAD").trim()).toBe("main");
+  });
+
+  test("refused while a turn is running, and not a repository", async () => {
+    const root = branchRepo("br-active");
+    const busy = await handleWorkspaceRoute("POST", "/api/git/switch", new URLSearchParams(), { id: "s1", branch: "feature" }, meta(root, { activeTurn: true }));
+    expect(busy).toEqual({ status: 200, data: { ok: false, message: "Stop the agent before switching branches." } });
+    expect(git(root, "symbolic-ref", "--short", "HEAD").trim()).toBe("main");
+    expect(await switchBranch(folder("br-switch-plain"), "x", false)).toEqual({ ok: false, message: "Not a git repository." });
+
+    const noBranch = await handleWorkspaceRoute("POST", "/api/git/switch", new URLSearchParams(), { id: "s1" }, meta(root));
+    expect(noBranch).toEqual({ status: 400, data: { error: "A branch name is required." } });
+    const ok = await handleWorkspaceRoute("POST", "/api/git/switch", new URLSearchParams(), { id: "s1", branch: "feature" }, meta(root));
+    expect(ok).toEqual({ status: 200, data: { ok: true, message: "Switched to feature." } });
   });
 });

@@ -8,9 +8,10 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { GitInputError } from "./gitapi.ts";
+import type { OpenDeps } from "./openapp.ts";
 
 /** Binaries to run. Tests point them at fakes; defaults come from PATH. */
-export type WorkspaceDeps = { git?: string; gh?: string };
+export type WorkspaceDeps = { git?: string; gh?: string; open?: OpenDeps };
 
 /** A file or folder that is not there. Maps to HTTP 404. */
 export class WorkspaceNotFound extends Error {
@@ -222,4 +223,64 @@ async function assertParentInside(realRoot: string, abs: string): Promise<void> 
     if (real !== realRoot && !inside(realRoot, real)) throw new GitInputError(MSG_OUTSIDE);
     return;
   }
+}
+
+export type ResolvedWrite = {
+  /** The working folder with symlinks resolved. */
+  realRoot: string;
+  /** The requested path relative to the working folder, `/`-separated. */
+  rel: string;
+  /** Where the bytes go, symlinks resolved (an existing file through a link resolves to its target). */
+  real: string;
+  /** The file is already there. */
+  existed: boolean;
+};
+
+/**
+ * Check a request path for a write: relative to `folder`, inside it (also after
+ * symlinks are followed), not in `.git`. The file need not exist, but its parent
+ * folder must, and must itself stay inside. Throws `GitInputError` (400) or
+ * `WorkspaceNotFound` (404, parent folder missing).
+ */
+export async function resolveForWrite(folder: string, p: unknown): Promise<ResolvedWrite> {
+  let realRoot: string;
+  try {
+    realRoot = await fs.promises.realpath(folder);
+  } catch {
+    throw new GitInputError("The working folder no longer exists.");
+  }
+  if (p === undefined || p === null || p === "") throw new GitInputError("A file path is required.");
+  if (typeof p !== "string") throw new GitInputError("The path must be text.");
+  if (p.includes("\0") || p.length > 4096) throw new GitInputError("The path is not valid.");
+  if (path.isAbsolute(p) || /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith("\\")) {
+    throw new GitInputError("The path must be relative to the working folder.");
+  }
+  const abs = path.resolve(realRoot, path.normalize(p));
+  if (abs === realRoot) throw new GitInputError("A file path is required.");
+  if (!inside(realRoot, abs)) throw new GitInputError(MSG_OUTSIDE);
+  const relNative = path.relative(realRoot, abs);
+  if (hasGitDir(relNative)) throw new GitInputError("The path is not valid.");
+  const rel = relNative.split(path.sep).join("/");
+
+  let real: string;
+  try {
+    real = await fs.promises.realpath(abs);
+  } catch {
+    // Not there yet: the parent folder must exist and stay inside.
+    const parent = path.dirname(abs);
+    let realParent: string;
+    try {
+      realParent = await fs.promises.realpath(parent);
+    } catch {
+      await assertParentInside(realRoot, abs);
+      throw new WorkspaceNotFound("Folder not found.");
+    }
+    if (realParent !== realRoot && !inside(realRoot, realParent)) throw new GitInputError(MSG_OUTSIDE);
+    if (realParent !== realRoot && hasGitDir(path.relative(realRoot, realParent))) throw new GitInputError("The path is not valid.");
+    return { realRoot, rel, real: path.join(realParent, path.basename(abs)), existed: false };
+  }
+  if (real !== realRoot && !inside(realRoot, real)) throw new GitInputError(MSG_OUTSIDE);
+  if (real !== realRoot && hasGitDir(path.relative(realRoot, real))) throw new GitInputError("The path is not valid.");
+  if (real === realRoot) throw new GitInputError("A file path is required.");
+  return { realRoot, rel, real, existed: true };
 }

@@ -58,6 +58,9 @@ export type AcpSessionSpec = {
     acpSessionId?: string;
     /** The user named this thread; see `renamed`. */
     renamed?: boolean;
+    /** The user pinned/archived this thread. */
+    pinned?: boolean;
+    archived?: boolean;
   };
 };
 
@@ -134,6 +137,9 @@ export class AcpSession extends EventEmitter {
   status: SessionStatus = "starting";
   exitCode?: number;
   lastDataAt?: number;
+  /** The user pinned/archived this thread; stored with the thread, so it survives a restart. */
+  pinned?: boolean;
+  archived?: boolean;
 
   private readonly env: NodeJS.ProcessEnv;
   private readonly custom: boolean;
@@ -181,6 +187,8 @@ export class AcpSession extends EventEmitter {
       this.lastDataAt = restored.lastDataAt;
       this.acpSessionId = restored.acpSessionId;
       this.renamed = !!restored.renamed;
+      this.pinned = restored.pinned || undefined;
+      this.archived = restored.archived || undefined;
       this.run.over = true;
       return;
     }
@@ -252,7 +260,7 @@ export class AcpSession extends EventEmitter {
   private async start(run: Run, child: ChildProcess, restore: boolean): Promise<void> {
     const stream = acp.ndJsonStream(
       Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>,
-      Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>
+      Readable.toWeb(child.stdout!) as unknown as ReadableStream<Uint8Array>
     );
     const app = acp
       .client({ name: "maestro" })
@@ -442,6 +450,12 @@ export class AcpSession extends EventEmitter {
     if (this.status === "exited" && !this.resumable) throw new Error(this.thread.error || "This session has ended");
     if (images.length > 0 && !this.thread.promptImage) throw new Error(`${this.agent} does not accept images.`);
 
+    // A new message brings an archived thread back into the active list.
+    if (this.archived) {
+      this.archived = undefined;
+      this.emit("change");
+    }
+
     if (this.canSend() && this.thread.queue.length === 0) {
       this.send(text, files, images);
       return { queued: false };
@@ -466,6 +480,13 @@ export class AcpSession extends EventEmitter {
   rename(name: string): void {
     this.name = name;
     this.renamed = true;
+    this.emit("change");
+  }
+
+  /** Set the pin/archive flags (undefined leaves one as it is). Stored with the thread. */
+  flag(pinned?: boolean, archived?: boolean): void {
+    if (pinned !== undefined) this.pinned = pinned || undefined;
+    if (archived !== undefined) this.archived = archived || undefined;
     this.emit("change");
   }
 
@@ -568,6 +589,8 @@ export class AcpSession extends EventEmitter {
       activeTurn: this.thread.activeTurn,
       error: this.thread.error,
       resumable: this.resumable,
+      ...(this.pinned ? { pinned: true } : {}),
+      ...(this.archived ? { archived: true } : {}),
     };
   }
 
@@ -582,6 +605,8 @@ export class AcpSession extends EventEmitter {
     if (this.custom) meta.custom = true;
     if (this.name) meta.name = this.name;
     if (this.renamed) meta.renamed = true;
+    if (this.pinned) meta.pinned = true;
+    if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;
     if (this.git) meta.git = this.git;
     if (this.lastDataAt !== undefined) meta.lastDataAt = this.lastDataAt;

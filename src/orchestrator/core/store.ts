@@ -33,6 +33,9 @@ export type StoredMeta = {
   name?: string;
   /** The user renamed the thread, so `name` is shown instead of the agent's title. */
   renamed?: boolean;
+  /** The user pinned/archived the thread. */
+  pinned?: boolean;
+  archived?: boolean;
   parentId?: string;
   git?: GitInfo;
   createdAt: number;
@@ -93,6 +96,8 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (m.custom === true) meta.custom = true;
   if (typeof m.name === "string" && m.name) meta.name = m.name;
   if (m.renamed === true) meta.renamed = true;
+  if (m.pinned === true) meta.pinned = true;
+  if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;
   const git = readGit(m.git);
   if (git) meta.git = git;

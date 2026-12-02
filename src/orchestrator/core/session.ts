@@ -72,6 +72,13 @@ export class AgentSession extends EventEmitter {
   lastDataAt?: number;
   /** Last self-reported state via OSC 7501 (working/done/blocked/idle). */
   agentState?: AgentState;
+  /** The user pinned/archived this session (for the life of the session). */
+  pinned?: boolean;
+  archived?: boolean;
+
+  /** Current terminal size, so a stream can redraw the screen at the right dimensions. */
+  private cols: number;
+  private rows: number;
 
   private readonly term: pty.IPty;
   private buffer = "";
@@ -92,6 +99,8 @@ export class AgentSession extends EventEmitter {
     this.parentId = spec.parentId;
     this.git = spec.git;
     this.attachedTo = spec.attachedTo;
+    this.cols = spec.cols;
+    this.rows = spec.rows;
 
     this.term = pty.spawn(spec.command, spec.args, {
       name: "xterm-256color",
@@ -180,6 +189,8 @@ export class AgentSession extends EventEmitter {
   }
 
   resize(cols: number, rows: number): void {
+    this.cols = cols;
+    this.rows = rows;
     try {
       this.term.resize(cols, rows);
       this.emu.resize(cols, rows);
@@ -195,6 +206,20 @@ export class AgentSession extends EventEmitter {
     } catch {
       return this.buffer;
     }
+  }
+
+  /**
+   * The screen as escape sequences that redraw it, with the current size, for a
+   * terminal stream's first event. Every `data` chunk after it continues from here.
+   */
+  streamSnapshot(): { d: string; cols: number; rows: number } {
+    return { d: this.screen(), cols: this.cols, rows: this.rows };
+  }
+
+  /** Set the pin/archive flags (undefined leaves one as it is). */
+  flag(pinned?: boolean, archived?: boolean): void {
+    if (pinned !== undefined) this.pinned = pinned;
+    if (archived !== undefined) this.archived = archived;
   }
 
   kill(signal: NodeJS.Signals = "SIGTERM"): void {
@@ -243,6 +268,8 @@ export class AgentSession extends EventEmitter {
       lastDataAt: this.lastDataAt,
       transport: "pty",
       attachedTo: this.attachedTo,
+      ...(this.pinned ? { pinned: true } : {}),
+      ...(this.archived ? { archived: true } : {}),
     };
   }
 }

@@ -395,3 +395,54 @@ type BrowseResult = { path: string;            // the folder listed, absolute, s
 ```
 
 It lists folder names only, never files or their contents. Errors are 400 (not an absolute path, a file), 403 (not allowed to read it) or 404 (not found), each with a sentence for the user.
+
+---
+
+# Round 4: real terminal, editing, open in editor, branches, pins
+
+Everything above still holds unless a line here changes it.
+
+## Terminal stream (web server + daemon)
+
+A PTY session can be shown by a real terminal emulator in the page.
+
+- GET `/api/pty/stream?id=<pty session id>` → `text/event-stream`. Events, each with a JSON `data:` line:
+  - `screen` `{ "d": string }` — once, first: the session's current screen as escape sequences that redraw it in an emulator of the session's size (what the existing `screen` request returns), plus `{ "cols", "rows" }` in the same object.
+  - `data` `{ "d": string }` — raw output as it arrives, in order, nothing dropped between `screen` and the first `data`.
+  - `exit` `{ "code": number }` — the process ended; the server then closes the stream.
+  - a comment line (`: ping`) at least every 15 seconds.
+  Errors before the stream starts are normal JSON errors (404 unknown session, 400 "Not a terminal session"). The stream ends when the client disconnects; the server must then release everything it held for it.
+- Input stays POST `/api/send` `{ id, data, enter: false }` (raw bytes as text, including control characters and escape sequences); size stays POST `/api/resize`.
+- GET `/vendor/xterm.js`, `/vendor/xterm.css`, `/vendor/addon-fit.js` — the browser builds of `@xterm/xterm` and `@xterm/addon-fit` from `node_modules`, served from a fixed table of three files (never a path taken from the request), with a long cache lifetime. 404 with a plain sentence when the package is not installed.
+
+## Pins and archive
+
+- `SessionMeta` gains `pinned?: boolean` and `archived?: boolean`.
+- New request `{ type: "flag"; sessionId; pinned?: boolean; archived?: boolean }` and POST `/api/flag` `{ id, pinned?, archived? }` → `{ ok: true }`. Stored with the thread, so it survives a restart (ACP sessions); for a PTY session it lasts as long as the session.
+- Archiving does not stop anything. Clients leave archived threads out of their lists and show them in an "Archived" place; a new message to an archived thread un-archives it.
+
+## Workspace additions (same `handleWorkspaceRoute`, same path rules)
+
+`web.ts` also sends paths starting with `/api/open`, `/api/scripts`, `/api/git/branches`, `/api/git/switch` to it.
+
+| Method + path | Body / query | Response |
+|---|---|---|
+| POST `/api/fs/file` | `{ id, path, text, baseMtime?, create? }` | `{ ok: true, mtime: number, size: number }` |
+| GET `/api/open/apps` | | `{ apps: { id: string; name: string }[] }` |
+| POST `/api/open` | `{ id, app, path? }` | `{ ok: true }` |
+| GET `/api/scripts` | `id` | `{ runner: string \| null, scripts: { name: string; command: string }[] }` |
+| GET `/api/git/branches` | `id` | `Branches` |
+| POST `/api/git/switch` | `{ id, branch, create? }` | `{ ok: boolean, message: string }` |
+
+- **Saving a file.** `FileContent` of kind `text` gains `mtime: number` (ms). POST writes `text` (UTF-8, at most 2,000,000 chars) to an existing text file, atomically (temp file in the same folder, then rename, keeping the file's mode). With `baseMtime` set and the file's time different from it, nothing is written and the answer is 409 "The file changed on disk since you opened it." `create: true` allows a new file when its folder exists; without it a missing file is 404. Refused with a sentence: a path outside the folder or into `.git`, a folder, a file that is not text, a file truncated when it was read (larger than the read cap).
+- **Open in another app.** `apps` lists what is installed, from: `vscode` (Visual Studio Code), `cursor` (Cursor), `zed` (Zed), `finder` (macOS: Finder; elsewhere the system file manager when one is known). POST opens the session's working folder, or `path` inside it, in that app (`finder` reveals it). Never a shell string; the app is chosen from the fixed table by `id`; an app that is not installed is 400 "<name> is not installed."
+- **Scripts.** `scripts` are the `scripts` of the `package.json` in the working folder (none → empty list); `runner` is `bun`, `pnpm`, `yarn` or `npm` by lockfile (`npm` when there is a package.json and no lockfile; `null` without a package.json). The server only lists; the client runs `<runner> run <name>` in the thread's terminal.
+- **Branches.**
+
+```ts
+type Branches = { isRepo: boolean; current?: string;                 // absent when detached
+  branches: { name: string; current: boolean; upstream?: string; ahead?: number; behind?: number; lastCommit?: number }[];   // local, most recently committed first, at most 200
+  worktrees: { path: string; branch?: string; main: boolean }[] };
+```
+
+  `switch` runs `git switch <branch>` (or `git switch -c <branch>` with `create`), never with force or discard; git's own refusal (uncommitted changes that would be overwritten, a branch checked out in another worktree) comes back as `ok: false` with its reason. Refused while a turn is running ("Stop the agent before switching branches."). A branch name is validated (`git check-ref-format --branch`) and can never be read as an option.

@@ -173,6 +173,26 @@
     color:var(--fg2);font-size:12px;line-height:16px;text-align:left;cursor:pointer;transition:background-color .15s var(--ease-out)}
   .crow:hover{background:var(--hover)}
   .crow.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  /* the row "…" action, shown on hover/focus (like the project "+") */
+  .cwrap{position:relative}
+  .cmore{position:absolute;right:8px;top:4px;width:22px;height:22px;display:none;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--mfg);cursor:pointer}
+  .cwrap:hover .cmore,.cwrap:focus-within .cmore,.cmore[aria-expanded="true"]{display:grid}
+  .cmore:hover{background:var(--hover-pop);color:var(--fg)}
+  .cwrap:hover .crow,.cwrap:focus-within .crow,.cwrap:has(.cmore[aria-expanded="true"]) .crow{padding-right:34px}
+  .cwrap:hover .crow .trail,.cwrap:focus-within .crow .trail,.cwrap:has(.cmore[aria-expanded="true"]) .crow .trail{visibility:hidden}
+  .pinmark{display:inline-flex;color:var(--mfg)}
+  .app.mini .cmore{display:none!important}
+  /* working copies (worktrees) under a project */
+  .wcrow{display:flex;align-items:center;gap:7px;height:24px;padding:0 12px 0 24px;color:var(--mfg);font-size:12px;line-height:16px;margin-top:2px}
+  .wcrow .wcic{display:inline-flex;color:var(--mfg)}
+  .wcrow .wcn{color:var(--fg2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+  .wcrow .wcb{color:var(--mfg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  .wcrow+.cwrap .crow,.wcnone+.cwrap .crow{}
+  .pgroup .wcrow~.cwrap .crow,.pgroup .wcrow+.cwrap .crow{padding-left:28px}
+  .wcnone{padding:3px 12px 3px 28px;color:var(--mfg);font-size:12px;line-height:16px}
+  .more.wtnew{display:flex;align-items:center;gap:7px;padding-left:24px;color:var(--mfg)}
+  .more.wtnew svg{color:var(--mfg)}
+  .app.mini .wcrow,.app.mini .wcnone,.app.mini .wtnew span{display:none}
   .crow .agw{display:flex;position:relative;flex:0 0 auto}
   .crow .ttl{min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}
   .trail{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -654,6 +674,15 @@
   /* code viewer */
   .code{display:inline-block;min-width:100%;font:12.5px/21px var(--fmono);color:var(--fg2);white-space:pre;tab-size:2;padding:8px 0 28px}
   .cl{display:block;padding-right:20px}
+  /* file editor: a textarea over a line-number gutter */
+  .peditor{flex:1;min-height:0;display:flex;background:var(--bg);overflow:hidden}
+  .egutter{flex:0 0 auto;overflow:hidden;padding:8px 8px 8px 12px;text-align:right;color:var(--dfg);font:12.5px/21px var(--fmono);user-select:none;background:var(--card);box-shadow:inset -1px 0 0 var(--edge)}
+  .egutter span{display:block}
+  .earea{flex:1;min-width:0;border:0;resize:none;outline:none;background:transparent;color:var(--fg);font:12.5px/21px var(--fmono);padding:8px 14px 28px;white-space:pre;overflow:auto;tab-size:2;caret-color:var(--primary)}
+  .phead .pp .dirty{color:var(--warning);font-weight:700}
+  .tdirty{color:var(--warning);font-weight:700}
+  .phead .emodw{font-size:12px;line-height:16px}
+  .pnote.bad{color:var(--destructive);border-color:var(--border)}
   .cl .ln{display:inline-block;min-width:56px;padding-right:18px;text-align:right;color:var(--dfg);user-select:none}
   /* markdown preview + contents */
   .doc{padding:26px 36px 56px}
@@ -812,8 +841,21 @@
   .termd .th{height:32px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;color:var(--mfg);font-size:12px;line-height:16px}
   .termd .th .sp{flex:1}
   .termd .th .iconbtn{width:24px;height:24px}
+  #t-polled{flex:1;min-height:0;display:flex;flex-direction:column}
   #tscreen{flex:1;min-height:0;margin:0;padding:4px 14px 6px;font:12.5px/18px var(--fmono);white-space:pre;overflow:auto;color:var(--fg)}
   #tscreen:focus-visible{outline-offset:-2px}
+  /* xterm.js mount: fills the drawer, left-padded like the polled view */
+  .txterm{flex:1;min-height:0;padding:4px 4px 2px 10px;overflow:hidden}
+  .txterm .xterm{height:100%;padding:0}
+  .txterm .xterm-viewport{background:transparent!important}
+  .tnote{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 14px;color:var(--mfg);font-size:12px;line-height:16px}
+  .tnote.bad{color:var(--destructive)}
+  /* the main-view terminal (bash/pty sessions): a framed xterm */
+  .termview{border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;display:flex;flex-direction:column;height:min(620px,70vh)}
+  .termview .th{height:32px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--mfg);font-size:12px;line-height:16px;border-bottom:1px solid var(--border)}
+  .termview .tvx{flex:1;min-height:0;padding:6px 6px 4px 12px;overflow:hidden}
+  .termview .tvx .xterm{height:100%}
+  .termview .tnote{border-top:1px solid var(--border)}
   .tline{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-top:1px solid var(--border);font:12.5px/18px var(--fmono);color:var(--mfg)}
   .tline input{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:var(--fg);padding:0}
   .tline input:focus-visible{outline:none}
@@ -864,6 +906,28 @@
   .tool .det.plain{font-family:var(--fsans)}
   .tool .tstat{flex:0 0 auto;font-family:var(--fmono)}
   .tool .sub{color:var(--mfg);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* "Add to chat": a small floating button near a text selection */
+  .addchat{position:fixed;z-index:65;height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;
+    background:var(--popover);color:var(--fg);box-shadow:var(--shadow-pop);font-size:12px;line-height:16px;font-weight:500;cursor:pointer;white-space:nowrap;animation:pop .1s var(--ease-out)}
+  .addchat:hover{background:var(--muted)}
+  .addchat svg{color:var(--mfg)}
+  /* toast: a brief message at the bottom (open-in, branch switch, script run) */
+  .toast{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:68;max-width:min(560px,calc(100vw - 32px));
+    padding:9px 14px;border-radius:10px;background:var(--popover);color:var(--fg);box-shadow:var(--shadow-pop);font-size:12px;line-height:16px;overflow-wrap:anywhere;animation:pop .12s var(--ease-out)}
+  .toast.bad{color:var(--destructive)}
+  /* branch menu (D) */
+  .bmenu{min-width:260px;max-width:340px;padding:0;display:flex;flex-direction:column}
+  .bm-h{padding:6px 6px 4px}
+  .bm-h input{width:100%;height:30px;border:0;border-radius:7px;background:var(--bg);box-shadow:0 0 0 .5px var(--popover-edge);color:var(--fg);font-size:13px;line-height:18px;padding:0 10px}
+  .bm-h input::placeholder{color:var(--mfg)}
+  .bm-note{display:flex;align-items:center;gap:6px;padding:6px 10px;color:var(--mfg);font-size:12px;line-height:16px;overflow-wrap:anywhere}
+  .bm-note.bad{color:var(--destructive)}
+  .bm-l{overflow:auto;padding:2px 4px;display:flex;flex-direction:column;gap:1px;min-height:0}
+  .bm-i{align-items:center}
+  .bm-ab{font:12px/16px var(--fmono);color:var(--mfg);margin-left:4px;flex:0 0 auto}
+  .bm-create{border-top:1px solid var(--border);padding:4px}
+  .srow{display:flex;flex-direction:column;gap:2px}
+  .srun:hover{background:var(--hover-pop)!important;color:var(--fg)!important}
 </style>
 </head>
 <body>
@@ -923,13 +987,19 @@
     <div class="termd" id="termd" role="region" aria-label="Terminal" hidden>
       <div class="tdrag" id="t-drag" role="separator" aria-orientation="horizontal" aria-label="Resize the terminal" tabindex="0" title="Drag to resize (arrow keys work too)"></div>
       <div class="th" id="t-head"></div>
-      <pre id="tscreen" tabindex="0" aria-label="Terminal output"></pre>
-      <label class="tline"><span aria-hidden="true">$</span><input id="t-in" placeholder="Type a command, Enter runs it" aria-label="Terminal input" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+      <div class="txterm" id="t-xterm" hidden></div>
+      <div class="tnote" id="t-note" role="status" hidden></div>
+      <div id="t-polled" hidden>
+        <pre id="tscreen" tabindex="0" aria-label="Terminal output"></pre>
+        <label class="tline"><span aria-hidden="true">$</span><input id="t-in" placeholder="Type a command, Enter runs it" aria-label="Terminal input" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+      </div>
     </div>
     <div class="sbar" id="sbar" role="group" aria-label="Status bar"></div>
   </main>
   <div class="ctx" id="ctx" role="complementary" aria-label="Side panel"><div class="ctxhead" id="ctxhead"></div><div class="ctxbody" id="ctxbody"></div></div>
 </div>
+<button class="addchat" id="addchat" hidden aria-label="Add the selection to the chat" title="Add the selection to the chat"></button>
+<div class="toast" id="toast" role="status" hidden></div>
 <div class="pal-back" id="pal" hidden>
   <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="pal-in"><svg class="i i16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
@@ -966,7 +1036,7 @@ const store={
   get(k,d){try{const v=localStorage.getItem("maestro."+k);return v==null?d:JSON.parse(v)}catch{return d}},
   set(k,v){try{localStorage.setItem("maestro."+k,JSON.stringify(v))}catch{}}};
 const asList=(v)=>Array.isArray(v)?v.filter(x=>typeof x==="string"):[];
-let showSettled=false;
+let showSettled=false, showArchived=false;
 const expanded=new Set(); const LIMIT=5;
 let collapsed=new Set(asList(store.get("collapsed",[])));
 function saveCollapsed(){store.set("collapsed",[...collapsed])}
@@ -976,7 +1046,7 @@ let unread=new Set(asList(store.get("unread",[])));
 let mini=store.get("mini",false)===true;
 let panelPref=store.get("panel",null), drawer=false;   // panelPref null: decided by the window width
 let booted=false;
-const lastStatus=new Map(), projStat=new Map(), chgOpen=new Set();
+const lastStatus=new Map(), projStat=new Map(), chgOpen=new Set(), projWorktrees=new Map();
 // round 2: names the user gave, threads deleted here (never asked for again), files picked with "@" per thread
 const renamed=new Set(asList(store.get("renamed",[]))), removed=new Set(), mentions=new Map();
 let rename=null, jump=null;
@@ -990,6 +1060,9 @@ let sideTab=store.get("side","projects")==="chats"?"chats":"projects", chatQ="";
 let panelSeg=["explorer","changes","details"].includes(store.get("seg",""))?store.get("seg",""):"explorer";
 const trees=new Map(), fileCache=new Map(), hists=new Map(), cps=new Map(), atts=new Map(), terms=new Map();
 let settings=null, settingsErr="", setStat={}, mcpEdit=null, mcpDel={id:"",until:0};
+// round 4: "Open in" apps (loaded once) and a per-thread scripts cache
+let openApps=null, defaultApp=store.get("openApp",null);
+const scriptsCache=new Map(), branchCache=new Map();
 let termOpen=new Set(asList(store.get("termOpen",[]))), termH=Math.max(120,num(store.get("termH",240))||240), termFor=null;
 // the theme and the text size are known before the server answers, so the page does not flash
 function applyLook(theme,size){
@@ -1098,6 +1171,12 @@ const P={
   eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
   dash:'<path d="M6 12h12"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+  more:'<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  pin:'<path d="M9 4h6l-1 5 3 2.5v1.5H4v-1.5L7 9zM11 14v6"/>',
+  archive:'<rect x="3.5" y="4" width="17" height="4" rx="1"/><path d="M5.5 8v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8M10 12h4"/>',
+  restore:'<rect x="3.5" y="4" width="17" height="4" rx="1"/><path d="M5.5 8v10a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8M12 18v-5M9.5 15l2.5-2.5 2.5 2.5"/>',
+  save:'<path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 4v5h7V4M8 14h8"/>',
+  addchat:'<path d="M12.5 5H7a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h1v3l4-3h5a3 3 0 0 0 3-3v-3M18 3v6M15 6h6"/>',
 };
 /* file-type marks for the explorer and file tabs: one small glyph per family, coloured by a token */
 const FI={
@@ -1342,10 +1421,11 @@ function tileOf(name){let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0
   return `<span class="ptile" style="background:${TILES[h%TILES.length]}" aria-hidden="true">${esc(ch)}</span>`}
 function chatRow(s){
   const on=!launching&&!pane&&s.id===current;
-  return `<button class="crow${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(stateWord(s))} · started ${ageStr(s.createdAt)} ago"${on?' aria-current="true"':""}>
+  return `<div class="cwrap"><button class="crow${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(stateWord(s))} · started ${ageStr(s.createdAt)} ago"${on?' aria-current="true"':""}>
     <span class="agw">${agIcon(s.agent)}</span>
     <span class="ttl">${esc(titleOf(s))}</span>
-    <span class="trail">${trail(s)}</span></button>`;
+    <span class="trail">${s.pinned?`<span class="pinmark" role="img" aria-label="Pinned" title="Pinned">${icon("pin","i12")}</span>`:""}${trail(s)}</span></button>
+    <button class="cmore" data-more-id="${esc(s.id)}" data-k="more:${esc(s.id)}" aria-haspopup="menu" aria-label="More actions for ${esc(titleOf(s))}" title="More actions">${icon("more","i16")}</button></div>`;
 }
 /* project row right slot, fixed order: live work, needs you, then the diff stat */
 function projectTrail(list){
@@ -1355,21 +1435,52 @@ function projectTrail(list){
 }
 function projectGroups(){
   const groups=new Map();
-  for(const s of sessions)if(!isEnded(s)){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
+  for(const s of sessions)if(!isEnded(s)&&!s.archived&&!s.pinned){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
   return groups;
 }
+const workingCopyOf=(s)=>(s.git&&s.git.worktree)||((s.git&&s.git.repo)||s.cwd);
+/* a project's working copies: the main checkout and each worktree, threads grouped under theirs */
+function worktreeGroups(g,list,wts,repoCwd){
+  const main=wts.find(w=>w.main)||wts[0],others=wts.filter(w=>w!==main);
+  const paths=new Set(wts.map(w=>w.path));
+  let h="";
+  for(const w of [main,...others]){
+    const threads=list.filter(s=>{const wc=workingCopyOf(s);return wc===w.path||(w.main&&!paths.has(wc))});
+    const label=w.main?"Root":(branchShort(w.branch)||baseName(w.path));
+    h+=`<div class="wcrow" title="${esc(w.path)}${w.branch?" · "+esc(w.branch):""}"><span class="wcic">${icon(w.main?"folder":"branch","i12")}</span><span class="wcn">${esc(label)}</span>${w.branch&&!w.main?`<span class="wcb mono">${esc(branchShort(w.branch))}</span>`:""}</div>`;
+    h+=threads.length?threads.map(chatRow).join(""):`<div class="wcnone">No threads in this working copy</div>`;
+  }
+  h+=`<button class="more wtnew" data-wt="${esc(repoCwd)}" data-k="wt:${esc(g)}">${icon("plus","i12")}<span>New worktree</span></button>`;
+  return h;
+}
+function newWorktree(cwd){openLauncher(cwd);launchWorktree=true;syncLauncher()}
 /* Chats: every thread in one list, newest activity first, grouped Today / Earlier */
 const lastAct=(s)=>Math.max(num(s.createdAt),num(s.lastDataAt));
+function chatListRow(s){const on=!launching&&!pane&&s.id===current;
+  return `<div class="cwrap"><button class="crow flat${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(repoName(s))} · ${esc(stateWord(s))}"${on?' aria-current="true"':""}>
+    <span class="agw">${agIcon(s.agent)}</span><span class="ttl">${esc(titleOf(s))}</span><span class="proj">${esc(repoName(s))}</span>
+    <span class="trail">${s.pinned?`<span class="pinmark" role="img" aria-label="Pinned" title="Pinned">${icon("pin","i12")}</span>`:""}${trail(s)||`<span class="age nums" title="Last activity ${ageStr(lastAct(s))} ago">${ageStr(lastAct(s))}</span>`}</span></button>
+    <button class="cmore" data-more-id="${esc(s.id)}" data-k="more:${esc(s.id)}" aria-haspopup="menu" aria-label="More actions for ${esc(titleOf(s))}" title="More actions">${icon("more","i16")}</button></div>`;}
 function renderChatList(el){
   const q=chatQ.trim().toLowerCase(),day=new Date();day.setHours(0,0,0,0);
-  const list=sessions.filter(s=>!q||[titleOf(s),repoName(s),s.agent].join(" ").toLowerCase().includes(q)).sort((a,b)=>lastAct(b)-lastAct(a));
-  if(!list.length){setHtml(el,`<div class="rail-empty">${q?`No chat matches “${esc(chatQ.trim())}”.`:"No threads yet."}</div>`);return}
-  const row=(s)=>{const on=!launching&&!pane&&s.id===current;
-    return `<button class="crow flat${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(repoName(s))} · ${esc(stateWord(s))}"${on?' aria-current="true"':""}>
-      <span class="agw">${agIcon(s.agent)}</span><span class="ttl">${esc(titleOf(s))}</span><span class="proj">${esc(repoName(s))}</span>
-      <span class="trail">${trail(s)||`<span class="age nums" title="Last activity ${ageStr(lastAct(s))} ago">${ageStr(lastAct(s))}</span>`}</span></button>`};
-  const today=list.filter(s=>lastAct(s)>=day.getTime()),earlier=list.filter(s=>lastAct(s)<day.getTime());
-  setHtml(el,(today.length?`<div class="cgh caps">Today</div>`+today.map(row).join(""):"")+(earlier.length?`<div class="cgh caps">Earlier</div>`+earlier.map(row).join(""):""));
+  const match=(s)=>!q||[titleOf(s),repoName(s),s.agent].join(" ").toLowerCase().includes(q);
+  const all=sessions.filter(match).sort((a,b)=>lastAct(b)-lastAct(a));
+  const pinned=all.filter(s=>s.pinned&&!s.archived),archived=all.filter(s=>s.archived),rest=all.filter(s=>!s.pinned&&!s.archived);
+  if(!all.length){setHtml(el,`<div class="rail-empty">${q?`No chat matches “${esc(chatQ.trim())}”.`:"No threads yet."}</div>`);return}
+  const today=rest.filter(s=>lastAct(s)>=day.getTime()),earlier=rest.filter(s=>lastAct(s)<day.getTime());
+  setHtml(el,
+    (pinned.length?`<div class="cgh caps">Pinned</div>`+pinned.map(chatListRow).join(""):"")
+    +(today.length?`<div class="cgh caps">Today</div>`+today.map(chatListRow).join(""):"")
+    +(earlier.length?`<div class="cgh caps">Earlier</div>`+earlier.map(chatListRow).join(""):"")
+    +archivedGroup(archived));
+}
+/* the collapsed Archived group at the bottom of a list */
+function archivedGroup(archived){
+  if(!archived.length)return "";
+  return `<div class="pgroup"><div class="pwrap${showArchived?" open":""}"><button class="prow" data-arch="1" data-k="arch" aria-expanded="${showArchived}" title="Archived threads">
+    <span class="ptile plain">${icon("archive")}</span><span class="chev">${icon("chev","i12")}</span>
+    <span class="pname">Archived</span><span class="ptrail"><span class="age nums">${archived.length}</span></span></button></div>
+    ${showArchived?archived.map(chatRow).join(""):""}</div>`;
 }
 function renderSide(){
   setHtml($("#sseg"),[["projects","folder","Projects"],["chats","chats","Chats"]].map(([k,ic,l])=>`<button type="button" role="tab" aria-selected="${sideTab===k}" data-side="${k}" data-k="side:${k}" title="${l}">${icon(ic)}<span class="lbl">${l}</span></button>`).join(""));
@@ -1380,13 +1491,19 @@ $("#sseg").addEventListener("click",e=>{const b=e.target.closest("[data-side]");
 $("#c-q").addEventListener("input",e=>{chatQ=e.target.value;renderThreads()});
 function renderThreads(){
   const el=$("#threads");
-  const live=sessions.filter(s=>!isEnded(s)), settled=sessions.filter(isEnded);
+  const live=sessions.filter(s=>!isEnded(s)&&!s.archived), settled=sessions.filter(s=>isEnded(s)&&!s.archived&&!s.pinned);
   const needs=live.filter(s=>status(s)==="needs").length;
   document.title=needs?`(${needs}) Needs you · maestro`:"maestro";
   if(!listLoaded){setHtml(el,online?`<div class="rail-empty worked">${SPIN}Loading threads</div>`:`<div class="rail-empty">Threads will show here once the daemon answers.</div>`);return}
   if(!sessions.length){setHtml(el,'<div class="rail-empty">No threads yet.</div>');return}
   if(sideTab==="chats"){renderChatList(el);return}
   let html="";
+  const pinned=sessions.filter(s=>s.pinned&&!s.archived),archived=sessions.filter(s=>s.archived);
+  if(pinned.length){
+    html+=`<div class="pgroup"><div class="pwrap open"><div class="prow" style="cursor:default">
+      <span class="ptile plain">${icon("pin")}</span><span class="pname">Pinned</span><span class="ptrail">${projectTrail(pinned)}</span></div></div>
+      ${pinned.map(chatRow).join("")}</div>`;
+  }
   for(const [g,list] of projectGroups()){
     const open=!collapsed.has(g);
     const cwd=(list[0].git&&list[0].git.repo)||list[0].cwd||"";
@@ -1397,11 +1514,15 @@ function renderThreads(){
         <span class="pname">${esc(g)}</span><span class="ptrail">${open?"":projectTrail(list)}${st}</span></button>
       <button class="padd" data-cwd="${esc(cwd)}" data-k="a:${esc(g)}" aria-label="New thread in ${esc(g)}" title="New thread in ${esc(g)}">${icon("plus","i12")}</button></div>`;
     if(open){
-      const all=expanded.has(g)||list.length<=LIMIT;
-      // keep the open thread visible even when it sits past the fold
-      const vis=all?list:list.filter((s,i)=>i<LIMIT||s.id===current);
-      html+=vis.map(chatRow).join("");
-      if(!all)html+=`<button class="more" data-more="${esc(g)}" data-k="m:${esc(g)}">Show ${list.length-vis.length} more</button>`;
+      const wts=projWorktrees.get(g);
+      if(wts&&wts.length>1)html+=worktreeGroups(g,list,wts,cwd);
+      else{
+        const all=expanded.has(g)||list.length<=LIMIT;
+        // keep the open thread visible even when it sits past the fold
+        const vis=all?list:list.filter((s,i)=>i<LIMIT||s.id===current);
+        html+=vis.map(chatRow).join("");
+        if(!all)html+=`<button class="more" data-more="${esc(g)}" data-k="m:${esc(g)}">Show ${list.length-vis.length} more</button>`;
+      }
     }
     html+="</div>";
   }
@@ -1411,16 +1532,139 @@ function renderThreads(){
       <span class="pname">Settled</span><span class="ptrail"><span class="age nums">${settled.length}</span></span></button></div>
       ${showSettled?settled.map(chatRow).join(""):""}</div>`;
   }
+  html+=archivedGroup(archived);
   setHtml(el,html);
 }
 $("#threads").addEventListener("click",e=>{
+  const mb=e.target.closest("button[data-more-id]");
+  if(mb){openThreadMenu(mb,sessions.find(x=>x.id===mb.dataset.moreId));return}
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.id)select(b.dataset.id);
   else if(b.dataset.g!==undefined){const g=b.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);saveCollapsed();renderThreads()}
   else if(b.dataset.cwd!==undefined)openLauncher(b.dataset.cwd);
   else if(b.dataset.more!==undefined){expanded.add(b.dataset.more);renderThreads()}
   else if(b.dataset.settled){showSettled=!showSettled;renderThreads()}
+  else if(b.dataset.arch){showArchived=!showArchived;renderThreads()}
+  else if(b.dataset.wt!==undefined)newWorktree(b.dataset.wt);
 });
+/* right-click a thread row → the same actions menu */
+$("#threads").addEventListener("contextmenu",e=>{
+  const row=e.target.closest(".crow[data-id]");if(!row)return;
+  e.preventDefault();openThreadMenu(row,sessions.find(x=>x.id===row.dataset.id));
+});
+/* pin/unpin or archive/restore a thread; the change shows at once, then the server confirms */
+async function flag(id,patch){
+  const s=sessions.find(x=>x.id===id);if(!s)return;
+  Object.assign(s,patch);
+  renderThreads();renderTabs();
+  try{await api("/api/flag",{id,...patch})}catch(e){if(isAcp(s))thr(id).sendErr=e.message}
+  refreshList();
+}
+function threadActions(s){
+  const a=[];
+  a.push({name:s.pinned?"Unpin":"Pin",ih:icon("pin"),run:()=>flag(s.id,{pinned:!s.pinned,...(s.archived?{archived:false}:{})})});
+  a.push({name:s.archived?"Restore from archive":"Archive",ih:icon(s.archived?"restore":"archive"),run:()=>flag(s.id,{archived:!s.archived})});
+  a.push({name:"Rename",ih:icon("pencil"),run:()=>startRename(s.id)});
+  a.push({name:"Delete…",ih:icon("trash"),run:()=>{select(s.id);openDetails("#x-del")}});
+  return a;
+}
+function openThreadMenu(anchor,s){
+  if(!s)return;const acts=threadActions(s);
+  openMenu(anchor,titleOf(s),acts.map(x=>({name:x.name,ih:x.ih})),i=>acts[i].run());
+}
+/* New file in the Explorer: an inline name field, then open it in edit mode */
+function startNewFile(id){
+  const el=$("#x-newfile");if(!el)return;
+  el.hidden=false;
+  el.innerHTML=`<div style="display:flex;gap:4px;align-items:center;padding:4px 8px 6px 0">
+    <input id="x-nf" placeholder="path/to/new-file.ts" aria-label="New file path" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;height:28px;border:0;border-radius:7px;background:var(--bg);box-shadow:0 0 0 .5px var(--field-border);color:var(--fg);font:12px/16px var(--fmono);padding:0 8px" />
+    <button type="button" class="btn primary xs" id="x-nf-ok">Create</button></div>
+    <div id="x-nf-err" role="alert" hidden style="color:var(--destructive);font-size:12px;line-height:16px;padding:0 8px 6px 0;overflow-wrap:anywhere"></div>`;
+  const inp=$("#x-nf");inp.focus();
+  const close=()=>{el.hidden=true;el.innerHTML=""};
+  const submit=async()=>{
+    const name=inp.value.trim();if(!name)return;
+    const err=$("#x-nf-err");if(err)err.hidden=true;
+    try{await api("/api/fs/file",{id,path:name,text:"",create:true});
+      const key="f|"+id+"|"+name,f=fileOf(key);f.editing=true;f.draft="";
+      close();refreshTree(id,true);openFile(id,name);
+    }catch(e){const er=$("#x-nf-err");if(er){er.textContent=e.message;er.hidden=false}}
+  };
+  $("#x-nf-ok").onclick=submit;
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}else if(e.key==="Escape"){e.preventDefault();close()}});
+}
+/* ---------- branch menu (D) ---------- */
+let bmenu=null;
+function closeBranchMenu(refocus){
+  if(!bmenu)return;const m=bmenu;bmenu=null;m.el.remove();
+  document.removeEventListener("mousedown",m.out,true);window.removeEventListener("resize",m.close);
+  if(m.anchor.isConnected){m.anchor.setAttribute("aria-expanded","false");if(refocus)m.anchor.focus()}
+}
+function positionPop(el,anchor){
+  const r=anchor.getBoundingClientRect(),above=r.top-16,below=innerHeight-r.bottom-16,up=above>=Math.min(el.offsetHeight,260)&&above>below;
+  el.style.maxHeight=Math.max(160,Math.min(380,up?above:below))+"px";
+  el.style.left=Math.max(8,Math.min(r.left>innerWidth/2?r.right-el.offsetWidth:r.left,innerWidth-el.offsetWidth-8))+"px";
+  if(up)el.style.bottom=(innerHeight-r.top+6)+"px",el.style.top="auto";else el.style.top=(r.bottom+6)+"px",el.style.bottom="auto";
+}
+async function openBranchMenu(anchor,id){
+  if(bmenu){const same=bmenu.anchor===anchor;closeBranchMenu(same);if(same)return}
+  closeMenu(false);
+  const s=sessions.find(x=>x.id===id);if(!s)return;
+  const el=document.createElement("div");el.className="menu bmenu";el.setAttribute("role","dialog");el.setAttribute("aria-label","Switch branch");
+  document.body.appendChild(el);
+  const st={id,q:"",creating:false,busy:"",err:"",data:branchCache.get(id)||null};
+  const me={el,anchor,st};me.render=()=>renderBranchMenu(me);
+  me.out=(e)=>{if(!el.contains(e.target)&&!anchor.contains(e.target))closeBranchMenu(false)};
+  me.close=()=>closeBranchMenu(false);
+  document.addEventListener("mousedown",me.out,true);window.addEventListener("resize",me.close);
+  anchor.setAttribute("aria-expanded","true");bmenu=me;
+  me.render();positionPop(el,anchor);
+  if(!st.data){try{const r=await api("/api/git/branches?id="+enc(id));if(bmenu!==me)return;branchCache.set(id,r);st.data=r;me.render();positionPop(el,anchor)}
+    catch(e){if(bmenu!==me)return;st.err=e.message;me.render()}}
+}
+function branchRunning(id){const s=sessions.find(x=>x.id===id);const t=s&&isAcp(s)?thr(id):null;return !!(t&&t.state&&t.state.activeTurn&&s.status!=="exited")}
+function renderBranchMenu(me){
+  const st=me.st,d=st.data,running=branchRunning(st.id);
+  let h=`<div class="bm-h"><input id="bm-q" placeholder="Find or create a branch…" aria-label="Filter branches" autocomplete="off" spellcheck="false" value="${esc(st.q)}"${running?" disabled":""} /></div>`;
+  if(running)h+=`<div class="bm-note">${icon("alert","i14")}<span>Stop the agent before switching branches.</span></div>`;
+  if(st.err)h+=`<div class="bm-note bad" role="alert">${icon("alert","i14")}<span>${esc(st.err)}</span></div>`;
+  if(!d)h+=`<div class="bm-note">${SPIN}Loading branches</div>`;
+  else{
+    const q=st.q.trim().toLowerCase();
+    const list=d.branches.filter(b=>!q||b.name.toLowerCase().includes(q));
+    h+=`<div class="bm-l" role="listbox">`;
+    for(const b of list){
+      const ab=(b.ahead?`<span class="bm-ab" title="${b.ahead} ahead">↑${b.ahead}</span>`:"")+(b.behind?`<span class="bm-ab" title="${b.behind} behind">↓${b.behind}</span>`:"");
+      h+=`<button type="button" class="mi bm-i${b.current?" on":""}" role="option" aria-selected="${b.current}" data-switch="${esc(b.name)}"${running||st.busy?" disabled":""} title="${esc(b.name)}">
+        <span style="width:16px;display:inline-flex">${b.current?icon("check","i14"):st.busy===b.name?SPIN:icon("branch","i14")}</span>
+        <span class="c" style="flex:1"><span style="overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</span></span>${ab}</button>`;
+    }
+    if(!list.length&&!st.creating)h+=`<div class="bm-note">No branch matches.</div>`;
+    h+=`</div>`;
+    const name=st.q.trim();
+    if(st.creating||(name&&!d.branches.some(b=>b.name===name))){
+      h+=`<div class="bm-create"><button type="button" class="mi" data-create="1"${running||st.busy||!name?" disabled":""}>${st.busy==="\u0000new"?SPIN:icon("plus","i14")}<span class="c">Create branch ${name?`<b>${esc(name)}</b>`:"…"}</span></button></div>`;
+    }
+  }
+  me.el.innerHTML=h;
+  const q=me.el.querySelector("#bm-q");
+  if(q&&!running){q.focus();q.setSelectionRange(q.value.length,q.value.length);
+    q.oninput=()=>{st.q=q.value;st.err="";me.render();positionPop(me.el,me.anchor)};
+    q.onkeydown=(e)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeBranchMenu(true)}
+      else if(e.key==="Enter"){e.preventDefault();const name=st.q.trim();if(name&&st.data&&!st.data.branches.some(b=>b.name===name))doBranchSwitch(me,name,true)}};
+  }
+  me.el.querySelectorAll("[data-switch]").forEach(btn=>btn.onclick=()=>{const name=btn.dataset.switch;if(st.data.current===name){closeBranchMenu(true);return}doBranchSwitch(me,name,false)});
+  const cb=me.el.querySelector("[data-create]");if(cb)cb.onclick=()=>{const name=st.q.trim();if(name)doBranchSwitch(me,name,true)};
+}
+async function doBranchSwitch(me,branch,create){
+  const st=me.st;if(branchRunning(st.id))return;
+  st.busy=create?"\u0000new":branch;st.err="";me.render();
+  try{const r=await api("/api/git/switch",{id:st.id,branch,...(create?{create:true}:{})});
+    if(r&&r.ok){branchCache.delete(st.id);const s=sessions.find(x=>x.id===st.id);if(s&&s.git)s.git.branch=branch;
+      closeBranchMenu(true);toast(r.message);refreshGit(st.id);renderSbar();renderCtx();if(st.id===current)syncComposer()}
+    else{st.busy="";st.err=(r&&r.message)||"Could not switch branch.";me.render()}
+  }catch(e){st.busy="";st.err=e.message;me.render()}
+}
 /* a project's diff stat: one live thread of the project answers for it. Slow,
    one request at a time, a handful of projects per round. */
 let projCursor=0;
@@ -1433,6 +1677,10 @@ async function refreshProjectStats(){
     const s=list.find(x=>!(x.git&&x.git.worktree))||list[0];
     try{const st=await api("/api/git/status?id="+enc(s.id));
       if(st&&st.isRepo)projStat.set(g,{added:num(st.added),removed:num(st.removed)});else projStat.delete(g)}catch{}
+    // worktrees for the project, so the sidebar can group by working copy
+    if(s.git&&s.git.repo||!(s.git&&s.git.worktree)){
+      try{const br=await api("/api/git/branches?id="+enc(s.id));if(br&&Array.isArray(br.worktrees)&&br.worktrees.length)projWorktrees.set(g,br.worktrees);else projWorktrees.delete(g)}catch{}
+    }
   }
   projCursor=all.length>MAX?(projCursor+MAX)%all.length:0;
   renderThreads();
@@ -1619,6 +1867,7 @@ function knownFolders(){
   return [...m].map(([path,name])=>({path,name}));
 }
 function renderLauncher(){
+  disposeViewTerm();
   $("#threadbody").innerHTML=`<div class="glow" aria-hidden="true"><i></i></div><div class="launch">
     <span class="bigmark">${markSvg(72)}</span>
     <h1 id="l-h"></h1>
@@ -1769,7 +2018,8 @@ function renderTabs(){
       const i=paneInfo(id),x=i.sid?sessions.find(y=>y.id===i.sid):null;if(i.sid&&!x)continue;
       const on=!launching&&pane===id,lab=esc(paneLabel(id)),n=i.kind==="c"?changeCount(i.sid):0;
       const tip=esc(i.kind==="f"?i.path+" · "+repoName(x):paneLabel(id)+(x?" · "+repoName(x):""));
-      h+=`<div class="tab${on?" on":""}"><button class="tsel" role="tab" aria-selected="${on}" data-tab="${esc(id)}" data-k="tab:${esc(id)}" title="${tip}"><span class="tk">${i.kind==="f"?fileIcon(i.path):icon(PANE_IC[i.kind])}</span><span class="tt">${lab}</span>${n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}</button>
+      const dirty=i.kind==="f"&&fileDirty(id);
+      h+=`<div class="tab${on?" on":""}"><button class="tsel" role="tab" aria-selected="${on}" data-tab="${esc(id)}" data-k="tab:${esc(id)}" title="${tip}${dirty?" · unsaved changes":""}"><span class="tk">${i.kind==="f"?fileIcon(i.path):icon(PANE_IC[i.kind])}</span><span class="tt">${lab}${dirty?' <span class="tdirty" aria-label="unsaved">•</span>':""}</span>${n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}</button>
         <button class="tx" data-close="${esc(id)}" data-k="tx:${esc(id)}" aria-label="Close tab: ${lab}" title="Close tab">${icon("x","i12")}</button></div>`;
       continue}
     const x=sessions.find(y=>y.id===id);if(!x)continue;
@@ -1833,6 +2083,15 @@ function openPane(k){
 }
 const openFile=(id,path)=>openPane("f|"+id+"|"+path);
 function closeTab(id){
+  // a file tab with unsaved changes asks first, inline
+  if(id&&isPaneKey(id)&&paneInfo(id).kind==="f"&&fileDirty(id)){
+    const f=fileOf(id);f.confirm="close";
+    if(pane!==id)openPane(id);else buildPane();
+    return;
+  }
+  reallyCloseTab(id);
+}
+function reallyCloseTab(id){
   if(!id){ // the start screen's tab: back to what was open
     launching=false;
     if(backPane&&tabs.includes(backPane)){const b=backPane;backPane=null;openPane(b);return}
@@ -1923,12 +2182,16 @@ function renderCtx(){
     }else if(seg==="explorer"){
       const t=treeOf(s.id);
       body.innerHTML=`<div class="xp"><div style="display:flex;gap:4px;align-items:center;padding-right:8px"><label class="field" style="flex:1;margin-right:0">${icon("search")}<input id="x-q" placeholder="Search files…" aria-label="Filter files by name" autocomplete="off" spellcheck="false" value="${esc(t.q)}" /></label>
+        <button class="iconbtn" id="s-newfile" aria-label="New file" title="New file" style="margin-bottom:8px">${icon("plus")}</button>
         <button class="iconbtn" id="x-refresh" aria-label="Reload the file tree" title="Reload the file tree" style="margin-bottom:8px">${icon("refresh")}</button></div>
+        <div class="newfile" id="x-newfile" hidden></div>
         <div class="xtree" id="x-tree" role="tree" aria-label="Files"></div></div>`;
       if(!t.dirs.has(""))loadDir(s.id,"");
     }else if(seg==="changes")body.innerHTML=`<div class="gitbox"></div>`;
     else body.innerHTML=`
       <div class="grp"><div class="grp-h">Session</div><div class="panel" id="s-info"></div></div>
+      <div class="grp" id="s-work-g"><div class="grp-h">Workspace</div><div class="panel" id="s-work"></div></div>
+      <div class="grp" id="s-scripts-g" hidden><div class="grp-h">Scripts</div><div class="panel" id="s-scripts"></div></div>
       <div class="grp">
         ${isAcp(s)?"":`<button class="btn secondary xs block" id="x-attach">${icon("copy")}<span id="x-attach-l">Copy attach command</span></button>`}
         <button class="btn secondary xs block danger" id="x-kill">${icon("power")}<span id="x-kill-l">Kill session</span></button>
@@ -1949,6 +2212,17 @@ function renderCtx(){
       <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
       <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
       <div class="prow2"><span class="k">Folder</span><span class="v mono" title="${esc(s.cwd)}">${esc(shortCwd(s.cwd))}</span></div>`);
+    // Workspace: Open in another app, and the branch control (D)
+    const g=gitOf(s.id).status,repo=g&&g.isRepo;
+    setHtml($("#s-work"),`${openApps&&openApps.length?`<div class="srow">${openInControl(s.id,"")}</div>`:openApps?`<div class="srow dim" style="padding:6px 8px;color:var(--mfg)">No supported editor found.</div>`:`<div class="srow" style="padding:6px 8px;color:var(--mfg)">${SPIN}Checking editors</div>`}
+      ${repo?`<button type="button" class="btn ghost xs block" id="s-branch" data-k="s-branch" aria-haspopup="menu" title="Switch branch">${icon("branch","i14")}<span style="overflow:hidden;text-overflow:ellipsis">Branch: ${esc(branchShort(g.branch)||"detached")}</span>${icon("down","i12")}</button>`:""}`);
+    // Scripts
+    const sc=scriptsOf(s.id);
+    if(!sc)loadScripts(s.id);
+    const sg=$("#s-scripts-g");
+    if(sc&&sc.scripts.length){sg.hidden=false;
+      setHtml($("#s-scripts"),sc.scripts.map(x=>`<button type="button" class="prow2 srun" data-script="${esc(x.name)}" data-k="script:${esc(x.name)}" title="${esc(sc.runner)} run ${esc(x.name)} — ${esc(x.command)}" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer">${icon("term")}<span class="tr">${esc(x.name)}</span><span class="v mono" style="color:var(--mfg)">${esc(sc.runner)} run</span></button>`).join(""));
+    }else sg.hidden=true;
   }
 }
 $("#ctx").addEventListener("click",e=>{
@@ -1969,6 +2243,9 @@ $("#ctx").addEventListener("click",e=>{
   else if(b.dataset.dir!==undefined){const s=ctxSess();if(s)toggleDir(s.id,b.dataset.dir)}
   else if(b.dataset.file!==undefined){const s=ctxSess();if(s){closeDrawer();openFile(s.id,b.dataset.file)}}
   else if(b.dataset.retry!==undefined){const s=ctxSess();if(s){treeOf(s.id).dirs.delete(b.dataset.retry);loadDir(s.id,b.dataset.retry)}}
+  else if(b.id==="s-newfile"){const s=ctxSess();if(s)startNewFile(s.id)}
+  else if(b.dataset.script!==undefined){const s=ctxSess();if(s)runScript(s.id,b.dataset.script)}
+  else if(b.id==="s-branch"){const s=ctxSess();if(s)openBranchMenu(b,s.id)}
 });
 $("#ctx").addEventListener("input",e=>{
   if(e.target.id!=="x-q")return;const s=ctxSess();if(!s)return;
@@ -2262,6 +2539,7 @@ function closeDiff(refocus){
 
 /* ---------- panes: what a non-thread tab shows ---------- */
 function buildPane(){
+  disposeViewTerm();
   const tb=$("#threadbody"),i=paneInfo(pane);
   if(i.kind==="f")buildFile(tb,pane);
   else if(i.kind==="h")buildHist(tb,i.sid);
@@ -2271,7 +2549,9 @@ function buildPane(){
   }else buildSettings(tb);
 }
 /* ---- file tab: read-only ---- */
-function fileOf(key){let f=fileCache.get(key);if(!f){f={data:null,err:"",loading:false,mode:"preview"};fileCache.set(key,f)}return f}
+function fileOf(key){let f=fileCache.get(key);if(!f){f={data:null,err:"",loading:false,mode:"preview",editing:false,draft:null,saving:false,saveErr:"",conflict:false,confirm:null,caret:null};fileCache.set(key,f)}return f}
+const fileEditable=(d)=>!!d&&d.kind==="text"&&!d.truncated;
+function fileDirty(key){const f=fileCache.get(key);return !!(f&&f.editing&&f.data&&f.draft!=null&&f.draft!==String(f.data.text??""))}
 async function loadFile(key,force){
   const i=paneInfo(key),f=fileOf(key);if(f.loading||(f.data&&!force))return;
   f.loading=true;f.err="";if(pane===key&&!launching&&!f.data)buildPane();
@@ -2283,25 +2563,47 @@ async function loadFile(key,force){
 const isMdPath=(p)=>/\.(md|markdown|mdx)$/i.test(p);
 function buildFile(tb,key){
   const i=paneInfo(key),f=fileOf(key),d=f.data,cut=i.path.lastIndexOf("/")+1;
-  const isMd=!!d&&d.kind==="text"&&isMdPath(i.path),prev=isMd&&f.mode!=="source";
-  const head=`<div class="phead">${fileIcon(i.path)}<span class="pp" title="${esc(i.path)}">${esc(i.path.slice(0,cut))}<b>${esc(i.path.slice(cut))}</b></span>${d&&d.size!=null?`<span class="nums" style="white-space:nowrap">${fmtSize(d.size)}</span>`:""}<span style="white-space:nowrap">Read-only</span><span class="sp"></span>
-    ${isMd?`<span class="seg" role="group" aria-label="View"><button type="button" data-fmode="preview" data-k="fm:p" aria-pressed="${prev}">${icon("eye")}Preview</button><button type="button" data-fmode="source" data-k="fm:s" aria-pressed="${!prev}">${icon("code")}Source</button></span>`:""}
+  const editable=fileEditable(d),editing=editable&&f.editing,dirty=fileDirty(key);
+  const isMd=!!d&&d.kind==="text"&&isMdPath(i.path)&&!editing,prev=isMd&&f.mode!=="source";
+  const oIn=d&&(d.kind==="text"||d.kind==="image")?openInControl(i.sid,i.path):"";
+  const head=`<div class="phead">${fileIcon(i.path)}<span class="pp" title="${esc(i.path)}">${esc(i.path.slice(0,cut))}<b>${esc(i.path.slice(cut))}${dirty?' <span class="dirty" title="Unsaved changes">•</span>':""}</b></span>${d&&d.size!=null&&!editing?`<span class="nums" style="white-space:nowrap">${fmtSize(d.size)}</span>`:""}${!editable&&d&&d.kind==="text"?`<span style="white-space:nowrap">Read-only</span>`:""}<span class="sp"></span>
+    ${editing?`${dirty?`<span class="emodw" style="white-space:nowrap;color:var(--warning)">Unsaved</span>`:`<span class="emodw" style="white-space:nowrap;color:var(--mfg)">Saved</span>`}
+      <button type="button" class="btn secondary xs" data-fsave="1" data-k="fsave"${dirty&&!f.saving?"":" disabled"}>${f.saving?SPIN:icon("save","i14")}Save</button>
+      <button type="button" class="btn ghost xs" data-fdisc="1" data-k="fdisc">Discard</button>`
+    :`${isMd?`<span class="seg" role="group" aria-label="View"><button type="button" data-fmode="preview" data-k="fm:p" aria-pressed="${prev}">${icon("eye")}Preview</button><button type="button" data-fmode="source" data-k="fm:s" aria-pressed="${!prev}">${icon("code")}Source</button></span>`:""}
+      ${editable?`<button type="button" class="btn ghost xs" data-fedit="1" data-k="fedit" title="Edit this file">${icon("pencil","i14")}Edit</button>`:""}`}
+    ${oIn}
     <button class="iconbtn" data-freload="1" data-k="freload" aria-label="Reload the file" title="Reload the file">${f.loading?SPIN:icon("refresh")}</button></div>`;
   let body;
   if(f.err&&!d)body=`<div class="pmsg bad" role="alert">${icon("alert")}<span>Could not open the file: ${esc(f.err)}</span></div>`;
   else if(!d)body=`<div class="pmsg">${SPIN}Loading file</div>`;
-  else if(d.kind==="binary")body=`<div class="pmsg">${icon("file")}<span>This file is binary or too large to show here (${fmtSize(d.size)}).</span></div>`;
+  else if(d.kind==="binary")body=`<div class="pmsg">${icon("file")}<span>This file is binary or too large to show here (${fmtSize(d.size)}). It cannot be edited.</span></div>`;
   else if(d.kind==="image"){
     const ok=/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(d.dataUrl||""));
     body=ok?`<div class="imgview"><img src="${esc(d.dataUrl)}" alt="${esc(i.path)}" /></div>`:`<div class="pmsg bad">${icon("alert")}<span>The image came back in a form that cannot be shown.</span></div>`}
+  else if(editing){
+    const text=f.draft!=null?f.draft:String(d.text??"");
+    const conf=f.conflict?`<div class="pnote bad" role="alert" style="display:flex;align-items:center;gap:8px">${icon("alert")}<span style="flex:1">${esc(f.saveErr||"The file changed on disk since you opened it.")}</span>
+      <button type="button" class="btn secondary xs" data-freloaddisk="1" data-k="freloaddisk">Reload from disk</button>
+      <button type="button" class="btn secondary xs danger" data-foverwrite="1" data-k="foverwrite">Overwrite</button></div>`
+      :f.saveErr?`<div class="pnote bad" role="alert">${icon("alert")}<span>${esc(f.saveErr)}</span></div>`:"";
+    const cp=f.confirm==="close"?`<div class="pnote" role="alert" style="display:flex;align-items:center;gap:8px">${icon("alert")}<span style="flex:1">You have unsaved changes.</span>
+      <button type="button" class="btn secondary xs danger" data-fdiscclose="1" data-k="fdiscclose">Discard and close</button>
+      <button type="button" class="btn secondary xs" data-fkeep="1" data-k="fkeep">Keep editing</button></div>`
+      :f.confirm==="discard"?`<div class="pnote" role="alert" style="display:flex;align-items:center;gap:8px">${icon("alert")}<span style="flex:1">Discard your unsaved changes?</span>
+      <button type="button" class="btn secondary xs danger" data-fdiscconfirm="1" data-k="fdiscconfirm">Discard</button>
+      <button type="button" class="btn secondary xs" data-fkeep="1" data-k="fkeep">Keep editing</button></div>`:"";
+    body=`${conf}${cp}<div class="pbody"><div class="peditor"><div class="egutter" id="e-gutter" aria-hidden="true"></div><textarea id="e-area" class="earea" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Edit ${esc(i.path)}">${esc(text)}</textarea></div></div>`;
+  }
   else{
-    const text=String(d.text??""),note=d.truncated?`<div class="pnote">This file is large. Only the first part is shown.</div>`:"";
+    const text=String(d.text??""),note=d.truncated?`<div class="pnote">This file is large. Only the first part is shown, so it cannot be edited here.</div>`:"";
     if(prev)body=`${note}<div class="pbody"><div class="pscroll doc" id="f-doc" tabindex="0" aria-label="Preview of ${esc(i.path)}"><div class="md">${md(text)}</div></div>
       <nav class="toc" aria-label="Contents"><div class="toc-h">${icon("toc","i16")}Contents</div><div class="toc-l" id="f-toc"></div></nav></div>`;
     else{const lines=splitLines(text);
       body=`${note}<div class="pbody"><div class="pscroll" tabindex="0" aria-label="Contents of ${esc(i.path)}">${lines.length?`<div class="code">${lines.map((l,n)=>`<span class="cl"><span class="ln">${n+1}</span>${n<8000?hl(l):esc(l)}</span>`).join("")}</div>`:`<div class="pmsg">This file is empty.</div>`}</div></div>`}
   }
   tb.innerHTML=head+body;
+  if(editing){setupEditor(key);return}
   if(prev){
     // contents: one entry per heading; a click scrolls to it
     const doc=$("#f-doc"),hs=[...doc.querySelectorAll(".md h1,.md h2,.md h3,.md h4")],min=Math.min(4,...hs.map(h=>Number(h.tagName[1])));
@@ -2313,6 +2615,61 @@ function syncToc(doc,hs){
   let on=0;const top=doc.scrollTop+doc.getBoundingClientRect().top+32;
   hs.forEach((h,n)=>{if(h.getBoundingClientRect().top+doc.scrollTop<=top)on=n});
   document.querySelectorAll("#f-toc .toc-i").forEach((b,n)=>{const is=n===on;if(b.classList.contains("on")!==is){b.classList.toggle("on",is);if(is){b.setAttribute("aria-current","true");b.scrollIntoView({block:"nearest"})}else b.removeAttribute("aria-current")}});
+}
+/* ---- file editor (B) ---- */
+function updateGutter(){
+  const area=$("#e-area"),g=$("#e-gutter");if(!area||!g)return;
+  const n=area.value.split("\n").length;
+  if(g._n!==n){g._n=n;g.innerHTML=Array.from({length:n},(_,k)=>`<span>${k+1}</span>`).join("")}
+  g.scrollTop=area.scrollTop;
+}
+function syncEditHead(key){
+  const f=fileOf(key),dirty=fileDirty(key);
+  const sb=document.querySelector("[data-fsave]");if(sb)sb.disabled=!(dirty&&!f.saving);
+  const w=document.querySelector(".emodw");if(w){w.textContent=f.saving?"Saving…":dirty?"Unsaved":"Saved";w.style.color=dirty?"var(--warning)":"var(--mfg)"}
+  const dot=document.querySelector(".phead .pp b .dirty");if(dirty&&!dot){const b=document.querySelector(".phead .pp b");if(b)b.insertAdjacentHTML("beforeend",' <span class="dirty" title="Unsaved changes">•</span>')}else if(!dirty&&dot)dot.remove();
+  renderTabs();
+}
+function setupEditor(key){
+  const f=fileOf(key),area=$("#e-area");if(!area)return;
+  updateGutter();
+  if(f.caret!=null){try{area.setSelectionRange(f.caret,f.caret)}catch{}f.caret=null}
+  area.addEventListener("input",()=>{f.draft=area.value;updateGutter();syncEditHead(key)});
+  area.addEventListener("scroll",()=>{const g=$("#e-gutter");if(g)g.scrollTop=area.scrollTop},{passive:true});
+  area.addEventListener("keydown",e=>{
+    if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="s"){e.preventDefault();saveFile(key);return}
+    if(e.key==="Tab"&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      e.preventDefault();const s=area.selectionStart,en=area.selectionEnd,v=area.value;
+      if(s===en&&!e.shiftKey){area.setRangeText("  ",s,en,"end")}
+      else{
+        const ls=v.lastIndexOf("\n",s-1)+1,seg=v.slice(ls,en);
+        const out=e.shiftKey?seg.replace(/^(\t|  ?)/gm,""):seg.replace(/^/gm,"  ");
+        area.setRangeText(out,ls,en,"preserve");
+      }
+      f.draft=area.value;updateGutter();syncEditHead(key);
+    }
+  });
+  requestAnimationFrame(()=>area.focus());
+}
+function startEdit(key){const f=fileOf(key);if(!fileEditable(f.data))return;f.editing=true;f.draft=String(f.data.text??"");f.confirm=null;f.saveErr="";f.conflict=false;if(pane===key&&!launching)buildPane();renderTabs()}
+function leaveEdit(key){const f=fileOf(key);f.editing=false;f.draft=null;f.confirm=null;f.saveErr="";f.conflict=false;if(pane===key&&!launching)buildPane();renderTabs()}
+async function saveFile(key,overwrite){
+  const f=fileOf(key),i=paneInfo(key);if(!f.data||f.saving)return;
+  if(f.draft==null)f.draft=String(f.data.text??"");
+  if(!overwrite&&!fileDirty(key))return;
+  const area=$("#e-area");if(area)f.caret=area.selectionStart;
+  f.saving=true;f.saveErr="";f.conflict=false;syncEditHead(key);
+  const sb=document.querySelector("[data-fsave]");if(sb)sb.innerHTML=SPIN+"Save";
+  const body={id:i.sid,path:i.path,text:f.draft};
+  if(!overwrite&&f.data.mtime!=null)body.baseMtime=f.data.mtime;
+  try{const r=await api("/api/fs/file",body);
+    f.data={...f.data,text:f.draft,size:r.size,mtime:r.mtime};f.saving=false;
+    if(pane===key&&!launching)buildPane();else renderTabs();
+  }catch(e){
+    f.saving=false;
+    if(/changed on disk/i.test(e.message)){f.conflict=true;f.saveErr=e.message}else f.saveErr=e.message;
+    if(pane===key&&!launching)buildPane();
+  }
 }
 
 /* ---- Git History tab: pull request strip, then the commits ---- */
@@ -2397,7 +2754,7 @@ function normSettings(r){
     mcpServers:(Array.isArray(r.mcpServers)?r.mcpServers:[]).filter(m=>m&&typeof m==="object").map(m=>({id:String(m.id||""),name:String(m.name||""),enabled:m.enabled!==false,command:String(m.command||""),
       args:Array.isArray(m.args)?m.args.map(String):[],env:m.env&&typeof m.env==="object"?Object.fromEntries(Object.entries(m.env).map(([k,v])=>[k,String(v)])):{}}))};
 }
-function applySettings(){if(!settings)return;applyLook(settings.theme,settings.textSize);store.set("theme",settings.theme);store.set("textSize",settings.textSize)}
+function applySettings(){if(!settings)return;applyLook(settings.theme,settings.textSize);store.set("theme",settings.theme);store.set("textSize",settings.textSize);if(typeof retheme==="function")retheme()}
 let settingsBusy=false;
 async function loadSettings(){
   if(settingsBusy)return;settingsBusy=true;
@@ -2495,29 +2852,165 @@ async function setClick(b){
 }
 
 /* ---------- terminal drawer: a shell in the thread's folder, under the thread ---------- */
+/* ---------- real terminal (xterm.js) ----------
+   One controller drives one mount element. The vendor build is loaded the
+   first time a terminal is shown; after that each controller opens an
+   EventSource for a PTY session, writes the screen + data events into the
+   emulator, sends keystrokes back in order (batched, one POST at a time),
+   fits to the box and reports the size, reconnects with a short backoff when
+   the stream drops, and falls back to the polled view when the vendor files
+   are missing. */
+let xtermAssets=null, xtermMode="pending";   // "pending" | "ok" | "fallback"
+function loadXtermAssets(){
+  if(xtermAssets)return xtermAssets;
+  const add=(make)=>new Promise((res,rej)=>{const el=make();el.onload=()=>res();el.onerror=()=>rej(new Error("asset failed to load"));document.head.appendChild(el)});
+  xtermAssets=(async()=>{
+    await add(()=>{const l=document.createElement("link");l.rel="stylesheet";l.href="/vendor/xterm.css";return l});
+    await add(()=>{const s=document.createElement("script");s.src="/vendor/xterm.js";s.async=false;return s});
+    await add(()=>{const s=document.createElement("script");s.src="/vendor/addon-fit.js";s.async=false;return s});
+    if(!window.Terminal||!window.FitAddon)throw new Error("The terminal library did not load.");
+    return true;
+  })();
+  xtermAssets.then(()=>{xtermMode="ok"},()=>{xtermMode="fallback"});
+  return xtermAssets;
+}
+function termTheme(){
+  const cs=getComputedStyle(document.documentElement),dark=document.documentElement.dataset.theme!=="light";
+  const v=(n,f)=>{const x=cs.getPropertyValue(n).trim();return x||f};
+  return {background:v("--bg","#08090a"),foreground:v("--fg","#e5e5e6"),
+    cursor:v("--primary","#3b9eff"),cursorAccent:v("--bg","#08090a"),
+    selectionBackground:dark?"rgba(90,162,245,.32)":"rgba(2,110,198,.22)",
+    black:v("--a0"),red:v("--a1"),green:v("--a2"),yellow:v("--a3"),blue:v("--a4"),magenta:v("--a5"),cyan:v("--a6"),white:v("--a7"),
+    brightBlack:v("--a8"),brightRed:v("--a9"),brightGreen:v("--a10"),brightYellow:v("--a11"),brightBlue:v("--a12"),brightMagenta:v("--a13"),brightCyan:v("--a14"),brightWhite:v("--a15")};
+}
+const xterms=new Set();   // every live controller, for re-theming
+function makeTermCtl(mount,opts){
+  const c={mount,id:null,term:null,fit:null,es:null,q:[],sending:false,disposed:false,exited:false,
+    reconnTimer:0,sizeTimer:0,roTimer:0,backoff:600,lastCols:0,lastRows:0,ro:null,
+    onExit:(opts&&opts.onExit)||null,onNote:(opts&&opts.onNote)||null,note:"",noteBad:false};
+  xterms.add(c);return c;
+}
+function termEmulator(c){
+  const cs=getComputedStyle(document.documentElement);
+  const term=new window.Terminal({fontFamily:(cs.getPropertyValue("--fmono").trim())||"monospace",
+    fontSize:12.5,lineHeight:1.15,cursorBlink:true,scrollback:4000,theme:termTheme(),allowProposedApi:true});
+  const fit=new window.FitAddon.FitAddon();term.loadAddon(fit);
+  term.open(c.mount);
+  term.onData(d=>termSendData(c,d));
+  term.onResize(({cols,rows})=>termPostResize(c,cols,rows));
+  c.term=term;c.fit=fit;
+  c.ro=new ResizeObserver(()=>{clearTimeout(c.roTimer);c.roTimer=setTimeout(()=>termFit(c),120)});
+  c.ro.observe(c.mount);
+  requestAnimationFrame(()=>termFit(c));
+}
+function termShow(c,id){
+  if(c.disposed)return;
+  if(c.id===id&&c.term){termFit(c);return}
+  termCloseStream(c);
+  c.id=id;c.exited=false;c.backoff=600;c.q=[];c.sending=false;termSetNote(c,"");
+  if(!c.term)termEmulator(c);else c.term.reset();
+  termConnect(c);
+}
+function termConnect(c){
+  if(c.disposed||!c.id)return;
+  clearTimeout(c.reconnTimer);termCloseStream(c);
+  const id=c.id,es=new EventSource("/api/pty/stream?id="+enc(id));c.es=es;
+  const stale=()=>c.es!==es||c.id!==id;
+  es.addEventListener("screen",e=>{if(stale())return;try{const d=JSON.parse(e.data);if(c.term){c.term.reset();c.term.write(d.d||"")}c.backoff=600;termSetNote(c,"");termFit(c)}catch{}});
+  es.addEventListener("data",e=>{if(stale())return;try{const d=JSON.parse(e.data);if(c.term)c.term.write(d.d||"")}catch{}});
+  es.addEventListener("exit",e=>{if(stale())return;c.exited=true;termCloseStream(c);if(c.onExit)c.onExit(c)});
+  es.onopen=()=>{if(!stale())termSetNote(c,"")};
+  es.onerror=()=>{
+    if(stale()||c.exited)return;
+    try{es.close()}catch{}if(c.es===es)c.es=null;
+    termSetNote(c,"Lost the connection to the terminal. Reconnecting…",false);
+    c.reconnTimer=setTimeout(()=>termConnect(c),c.backoff);
+    c.backoff=Math.min(8000,Math.round(c.backoff*1.8));
+  };
+}
+function termCloseStream(c){clearTimeout(c.reconnTimer);if(c.es){try{c.es.close()}catch{}c.es=null}}
+function termSendData(c,data){if(c.exited||!c.id)return;c.q.push(data);termFlush(c)}
+async function termFlush(c){
+  if(c.sending||!c.q.length||!c.id)return;
+  c.sending=true;const id=c.id,batch=c.q.join("");c.q=[];
+  try{await api("/api/send",{id,data:batch,enter:false})}catch{/* a dropped keystroke is best-effort */}
+  c.sending=false;
+  if(c.q.length&&c.id===id&&!c.disposed)termFlush(c);
+}
+function termPostResize(c,cols,rows){
+  if(!c.id||c.exited||(cols===c.lastCols&&rows===c.lastRows))return;
+  c.lastCols=cols;c.lastRows=rows;
+  clearTimeout(c.sizeTimer);
+  c.sizeTimer=setTimeout(()=>{if(c.id&&!c.disposed)api("/api/resize",{id:c.id,cols,rows}).catch(()=>{})},160);
+}
+function termFit(c){
+  if(!c.term||!c.fit||c.disposed)return;
+  const el=c.mount;if(!el||!el.clientWidth||!el.clientHeight)return;
+  try{c.fit.fit()}catch{}
+}
+function termDispose(c){
+  c.disposed=true;termCloseStream(c);clearTimeout(c.sizeTimer);clearTimeout(c.roTimer);
+  if(c.ro){try{c.ro.disconnect()}catch{}c.ro=null}
+  if(c.term){try{c.term.dispose()}catch{}c.term=null;c.fit=null}
+  c.id=null;xterms.delete(c);
+}
+function termSetNote(c,msg,bad){c.note=msg||"";c.noteBad=!!bad;if(c.onNote)c.onNote(c)}
+function retheme(){for(const c of xterms)if(c.term)try{c.term.options.theme=termTheme()}catch{}}
+
 function termOf(id){let t=terms.get(id);if(!t){t={meta:null,err:"",starting:false,cols:0,rows:0,hist:[],hi:0};terms.set(id,t)}return t}
 function termSess(){const s=launching||pane==="set"?null:cur();return s&&termOpen.has(s.id)?s:null}
+let drawerTerm=null;
+function ensureDrawerTerm(){
+  if(drawerTerm)return drawerTerm;
+  drawerTerm=makeTermCtl($("#t-xterm"),{onExit:syncTerm,onNote:()=>{if(termSess())paintDrawerNote()}});
+  return drawerTerm;
+}
+function paintDrawerNote(){
+  const c=drawerTerm,n=$("#t-note");
+  if(xtermMode==="ok"&&c&&c.note&&!c.exited){n.hidden=false;n.className="tnote"+(c.noteBad?" bad":"");n.textContent=c.note}
+  else n.hidden=true;
+}
 function syncTerm(){
   const s=termSess(),el=$("#termd");
-  if(el.hidden===!!s){el.hidden=!s}
-  if(!s){termFor=null;return}
+  if(el.hidden===!!s)el.hidden=!s;
+  if(!s){termFor=null;if(drawerTerm&&drawerTerm.id){termShowSwitch(null)}return}
   el.style.setProperty("--th",Math.min(termH,Math.max(120,innerHeight-220))+"px");
-  const t=termOf(s.id),ended=t.meta&&t.meta.status==="exited";
-  if(termFor!==s.id){termFor=s.id;const sc=$("#tscreen");sc._h=null;sc.innerHTML="";$("#t-in").value="";ensureTerm(s.id);requestAnimationFrame(sizeTerm)}
+  const t=termOf(s.id);
+  if(termFor!==s.id){termFor=s.id;const sc=$("#tscreen");sc._h=null;sc.innerHTML="";$("#t-in").value="";ensureTerm(s.id)}
+  if(xtermMode==="pending")loadXtermAssets().finally(()=>{if(termSess())syncTerm()});
+  const dc=xtermMode==="ok"?ensureDrawerTerm():null;
+  const exited=(t.meta&&t.meta.status==="exited")||(dc&&dc.id===(t.meta&&t.meta.id)&&dc.exited);
+  // which panel the drawer shows
+  $("#t-xterm").hidden=!(xtermMode==="ok"&&t.meta&&!exited);
+  $("#t-polled").hidden=!(xtermMode==="fallback"&&t.meta&&!exited);
+  if(xtermMode==="pending"){$("#t-note").hidden=false;$("#t-note").className="tnote";$("#t-note").textContent="Loading the terminal…"}
+  else if(xtermMode==="ok"&&t.meta&&!exited&&dc){termShowSwitch(t.meta.id);paintDrawerNote()}
+  else $("#t-note").hidden=true;
+  if(xtermMode==="ok"&&(!t.meta||exited)&&dc&&dc.id)termShowSwitch(null);
   setHtml($("#t-head"),`${icon("term")}<span>Terminal</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.cwd)}">· ${esc(shortCwd(s.cwd))}</span>
-    ${t.starting?`<span class="worked">${SPIN}Starting the shell</span>`:t.err?`<span style="color:var(--destructive);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" role="alert" title="${esc(t.err)}">${esc(t.err)}</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Try again</button>`:ended?`<span>The shell has ended.</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Start a new one</button>`:""}
+    ${t.starting?`<span class="worked">${SPIN}Starting the shell</span>`:t.err?`<span style="color:var(--destructive);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" role="alert" title="${esc(t.err)}">${esc(t.err)}</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Try again</button>`:exited?`<span>The shell has ended.</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Start a new one</button>`:xtermMode==="fallback"?`<span style="color:var(--mfg)">Simple view (the terminal library did not load)</span>`:""}
     <span class="sp"></span><button class="iconbtn" id="t-close" data-k="t-close" aria-label="Hide the terminal" title="Hide the terminal (the shell keeps running)">${icon("x")}</button>`);
-  $("#t-in").disabled=!t.meta||!!ended;
+  $("#t-in").disabled=!t.meta||!!exited;
+  if(xtermMode==="fallback"&&t.meta&&!exited)requestAnimationFrame(sizeTerm);
+}
+/* point the single drawer controller at a PTY id (or detach with null) */
+function termShowSwitch(id){
+  const dc=ensureDrawerTerm();
+  if(id===null){if(dc.id){termCloseStream(dc);dc.id=null;if(dc.term)dc.term.reset()}return}
+  termShow(dc,id);
 }
 async function ensureTerm(id,force){
   const t=termOf(id);if(t.starting||(t.meta&&t.meta.status!=="exited"&&!force))return;
+  if(force&&drawerTerm&&t.meta&&drawerTerm.id===t.meta.id){termCloseStream(drawerTerm);drawerTerm.id=null;drawerTerm.exited=false}
   t.starting=true;t.err="";if(termFor===id)syncTerm();
   try{const m=await api("/api/terminal",{id});if(!m||!m.id)throw new Error("The terminal did not start.");t.meta=m;t.cols=0;t.rows=0}
   catch(e){t.err=e.message}
   t.starting=false;
-  if(termFor===id){syncTerm();sizeTerm();refreshTerm()}
+  if(termFor===id){syncTerm();if(xtermMode==="fallback"){sizeTerm();refreshTerm()}}
 }
+/* polled fallback only (xterm streams instead) */
 async function refreshTerm(){
+  if(xtermMode==="ok")return;
   const s=termSess();if(!s)return;const t=termOf(s.id),id=s.id;if(!t.meta)return;
   try{const {screen}=await api("/api/screen?id="+enc(t.meta.id));
     if(termFor!==id)return;
@@ -2526,9 +3019,10 @@ async function refreshTerm(){
     if(t.err){t.err="";syncTerm()}
   }catch(e){if(termFor===id&&t.err!==e.message){t.err=e.message;syncTerm()}}
 }
-/* tell the shell how many columns and rows the drawer shows */
+/* polled fallback: tell the shell how many columns and rows the drawer shows */
 let sizeTimer=0;
 function sizeTerm(){
+  if(xtermMode==="ok"){if(drawerTerm)termFit(drawerTerm);return}
   clearTimeout(sizeTimer);
   sizeTimer=setTimeout(()=>{
     const s=termSess();if(!s)return;const t=termOf(s.id),el=$("#tscreen");if(!t.meta||t.meta.status==="exited"||!el.clientWidth)return;
@@ -2546,8 +3040,12 @@ function toggleTerm(force){
   if(on)termOpen.add(s.id);else termOpen.delete(s.id);
   store.set("termOpen",[...termOpen]);
   syncTerm();renderTabs();renderSbar();
-  if(on){const i=$("#t-in");requestAnimationFrame(()=>{i.focus();sizeTerm()})}
+  if(on)requestAnimationFrame(()=>{focusDrawerTerm();sizeTerm()});
   else{const b=$("#t-term");if(b)b.focus()}
+}
+function focusDrawerTerm(){
+  if(xtermMode==="ok"&&drawerTerm&&drawerTerm.term)drawerTerm.term.focus();
+  else{const i=$("#t-in");if(i&&!i.disabled)i.focus()}
 }
 async function termSend(data,enter){
   const s=termSess();if(!s)return;const t=termOf(s.id);if(!t.meta)return;
@@ -2566,7 +3064,7 @@ $("#termd").addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(b&&b.id==="t-close")toggleTerm(false);
   else if(b&&b.id==="t-retry"){const s=termSess();if(s)ensureTerm(s.id,true)}
-  else if(e.target.closest("#tscreen")&&!String(getSelection())){$("#t-in").focus()}
+  else if(xtermMode==="fallback"&&e.target.closest("#tscreen")&&!String(getSelection())){$("#t-in").focus()}
 });
 (()=>{ // drag the top edge; arrows when it has the focus
   const d=$("#t-drag");let y0=0,h0=0;
@@ -2577,6 +3075,65 @@ $("#termd").addEventListener("click",e=>{
   d.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();set($("#termd").offsetHeight+(e.key==="ArrowUp"?24:-24));store.set("termH",termH);sizeTerm()}});
 })();
 
+/* ---------- Open in another app, and project scripts (C) ---------- */
+let toastT=0;
+function toast(msg,bad){const el=$("#toast");if(!msg){el.hidden=true;return}el.className="toast"+(bad?" bad":"");el.textContent=msg;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{if($("#toast").textContent===msg)$("#toast").hidden=true},bad?6000:3200)}
+async function loadOpenApps(){
+  if(openApps)return;
+  try{const r=await api("/api/open/apps");openApps=r&&Array.isArray(r.apps)?r.apps:[];}
+  catch{openApps=[]}
+  if(openApps.length){renderSbar();renderCtx();if(!launching&&pane&&paneInfo(pane).kind==="f")buildPane()}
+}
+const appShort=(n)=>String(n).replace(/^Visual Studio /,"VS ");
+function openInControl(sid,path){
+  if(!openApps||!openApps.length)return "";
+  const def=openApps.find(a=>a.id===defaultApp)||openApps[0];
+  return `<button type="button" class="btn ghost xs openin" data-openin-sid="${esc(sid)}"${path?` data-openin-path="${esc(path)}"`:""} aria-haspopup="menu" title="Open ${path?"this file":"the thread's folder"} in another app">${icon("ext","i14")}Open in ${esc(appShort(def.name))}${icon("down","i12")}</button>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest(".openin");if(!b)return;e.preventDefault();e.stopPropagation();openInMenu(b)},true);
+function openInMenu(anchor){
+  if(!openApps||!openApps.length)return;
+  const sid=anchor.dataset.openinSid,path=anchor.dataset.openinPath||"";
+  openMenu(anchor,"Open in",openApps.map(a=>({name:a.name,current:a.id===(defaultApp||openApps[0].id),ih:icon("ext")})),i=>{
+    const a=openApps[i];defaultApp=a.id;store.set("openApp",a.id);
+    openInApp(sid,a.id,path);
+    renderSbar();renderCtx();if(!launching&&pane&&paneInfo(pane).kind==="f")buildPane();
+  });
+}
+async function openInApp(sid,app,path){
+  const a=openApps&&openApps.find(x=>x.id===app);
+  try{await api("/api/open",{id:sid,app,...(path?{path}:{})});toast(`Opened ${path?baseName(path):"the folder"} in ${a?a.name:app}.`)}
+  catch(e){toast(e.message,true)}
+}
+/* project scripts: cached per thread, loaded on demand */
+function scriptsOf(id){return scriptsCache.get(id)||null}
+async function loadScripts(id){
+  if(scriptsCache.has(id))return scriptsCache.get(id);
+  scriptsCache.set(id,{runner:null,scripts:[],loading:true});
+  try{const r=await api("/api/scripts?id="+enc(id));scriptsCache.set(id,{runner:r&&r.runner||null,scripts:r&&Array.isArray(r.scripts)?r.scripts:[],loading:false})}
+  catch{scriptsCache.set(id,{runner:null,scripts:[],loading:false})}
+  if(id===current&&!launching)renderCtx();
+  return scriptsCache.get(id);
+}
+/* run a script: open the thread's terminal drawer and type "<runner> run <name>" + Enter */
+function runScript(id,name){
+  const sc=scriptsOf(id);if(!sc||!sc.runner)return;
+  if(id!==current){select(id)}
+  toggleTerm(true);
+  const line=`${sc.runner} run ${name}`;
+  // wait for the helper terminal to be ready, then type the command
+  let tries=0;
+  const tryType=()=>{
+    const t=termOf(id);
+    if(t.meta&&t.meta.status!=="exited"){
+      if(xtermMode==="ok"){const dc=drawerTerm;if(dc&&dc.id===t.meta.id&&!dc.exited){termSendData(dc,line+"\r");return}}
+      else{termSend(line,true);return}
+    }
+    if(++tries<40)setTimeout(tryType,120);
+  };
+  setTimeout(tryType,160);
+}
+
 /* ---------- status bar: where the open thread works; terminal, notifications, settings ---------- */
 let pathCopied=0;
 function renderSbar(){
@@ -2586,16 +3143,17 @@ function renderSbar(){
   const anyNote=!!settings&&(settings.notify.needsYou||settings.notify.done);
   const noteTip=!settings?"Notifications (settings not loaded yet)":anyNote?"Notifications are on. Press to turn them off.":"Notifications are off. Press to turn them on.";
   setHtml($("#sbar"),`${name?`<span class="sb" title="Project: ${esc(name)}">${icon("server")}<span>${esc(name)}</span></span>`:""}
-    ${br&&!launching?`<button type="button" class="sb" id="sb-branch" data-k="sb-branch" title="Branch ${esc(g.branch||"")}${g.base?" (from "+esc(g.base)+")":""}. Opens the changes">${icon("branch")}<span>${esc(br)}</span>${icon("down","i12")}</button>`:br?`<span class="sb">${icon("branch")}<span>${esc(br)}</span></span>`:""}
+    ${br&&!launching?`<button type="button" class="sb" id="sb-branch" data-k="sb-branch" aria-haspopup="menu" title="Branch ${esc(g.branch||"")}${g.base?" (from "+esc(g.base)+")":""}. Switch branch">${icon("branch")}<span>${esc(br)}</span>${icon("down","i12")}</button>`:br?`<span class="sb">${icon("branch")}<span>${esc(br)}</span></span>`:""}
     ${folder?`<button type="button" class="sb" id="sb-path" data-k="sb-path" title="${esc(folder)} (press to copy the path)">${icon(Date.now()<pathCopied?"check":"folder")}<span>${Date.now()<pathCopied?"Copied":esc(shortCwd(folder))}</span></button>`:""}
     <span class="sp"></span>
+    ${t&&openApps&&openApps.length?`<button type="button" class="sb openin" data-openin-sid="${esc(s.id)}" aria-label="Open the folder in another app" title="Open the thread's folder in another app">${icon("ext")}<span>Open in ${esc(appShort((openApps.find(a=>a.id===defaultApp)||openApps[0]).name))}</span></button>`:""}
     ${t?`<button type="button" class="sb ico" id="sb-term" data-k="sb-term" aria-pressed="${term}" aria-label="${term?"Hide":"Show"} the terminal" title="${term?"Hide":"Show"} the terminal (Ctrl \`)">${icon("term")}</button>`:""}
     <button type="button" class="sb ico${anyNote?"":" off"}" id="sb-bell" data-k="sb-bell" aria-pressed="${anyNote}" aria-label="${esc(noteTip)}" title="${esc(noteTip)}"${settings?"":" disabled"}>${icon(anyNote||!settings?"bell":"belloff")}</button>
     <button type="button" class="sb ico" id="sb-set" data-k="sb-set" aria-label="Settings" title="Settings">${icon("gear")}</button>`);
 }
 $("#sbar").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.id==="sb-branch")openChanges();
+  if(b.id==="sb-branch"){const s=cur();if(s)openBranchMenu(b,s.id)}
   else if(b.id==="sb-path"){const s=launching?launchSess():cur(),p=s?s.cwd:launchCwd;copyText(p).then(ok=>{if(!ok)return;pathCopied=Date.now()+1300;renderSbar();setTimeout(renderSbar,1400)})}
   else if(b.id==="sb-term")toggleTerm();
   else if(b.id==="sb-bell"){if(!settings)return;const on=settings.notify.needsYou||settings.notify.done;saveSettings({notify:{needsYou:!on,done:!on}},"notify")}
@@ -2732,6 +3290,7 @@ function paintThread(){
    user expanded all survive a poll. */
 let acpEls=new Map(), boxes=new Map();
 function buildAcp(s){
+  disposeViewTerm();
   const tb=$("#threadbody");
   tb.innerHTML=`<div class="chatcol" id="acp"><div id="acp-tail" aria-live="polite"></div></div>`;
   acpEls=new Map();boxes=new Map();
@@ -2992,7 +3551,7 @@ function renderTool(el,it,t){
       if(!c||c.type!=="diff")return `<pre class="tout">${esc(c&&c.text)}</pre>`;
       const d=toolDiff(c),p=String(c.path||""),cut=p.lastIndexOf("/")+1,k=it.id+":"+i,full=t.full.has(k);
       const adds=(d.html.match(/class="dl add"/g)||[]).length,dels=(d.html.match(/class="dl del"/g)||[]).length;
-      return `<div class="dcard${full?" full":""}"><div class="dhead" title="${esc(p)}">${extBadge(p)}<span class="fn">${esc(p.slice(cut))}</span>${d.rows&&!d.note?`<span class="stat nums">${stat(adds,dels)}</span>`:""}<span class="dir">${esc(p.slice(0,cut))}</span><span class="mark">${mark}</span></div>
+      return `<div class="dcard${full?" full":""}" data-dpath="${esc(p)}"><div class="dhead" title="${esc(p)}">${extBadge(p)}<span class="fn">${esc(p.slice(cut))}</span>${d.rows&&!d.note?`<span class="stat nums">${stat(adds,dels)}</span>`:""}<span class="dir">${esc(p.slice(0,cut))}</span><span class="mark">${mark}</span></div>
         ${d.note?`<div class="dnote"${d.html?"":' style="border:0"'}>${esc(d.note)}</div>`:""}
         ${d.html?`<div class="dwrap"><div class="dscroll"${d.rows>FOLD&&!full?' style="overflow-y:hidden"':""}><div class="dlines">${d.html}</div></div>
           ${d.rows>FOLD?`<div class="dmore"><button type="button" class="btn secondary xs" data-full="${esc(k)}" data-tid="${esc(it.id)}">${full?"Show less":`Show all ${d.rows} lines`}</button></div>`:""}</div>`:""}</div>`}).join("");
@@ -3070,6 +3629,14 @@ function paneClick(b){
   const d=b.dataset,i=paneInfo(pane);
   if(d.set!==undefined)setClick(b);
   else if(d.fmode){fileOf(pane).mode=d.fmode;buildPane();const n=document.querySelector(`[data-fmode="${d.fmode}"]`);if(n)n.focus()}
+  else if(d.fedit)startEdit(pane);
+  else if(d.fsave)saveFile(pane);
+  else if(d.fdisc){const f=fileOf(pane);if(fileDirty(pane)){f.confirm="discard";buildPane()}else leaveEdit(pane)}
+  else if(d.fdiscconfirm){leaveEdit(pane)}
+  else if(d.fkeep){const f=fileOf(pane);f.confirm=null;buildPane()}
+  else if(d.fdiscclose){const k=pane;leaveEdit(k);reallyCloseTab(k)}
+  else if(d.freloaddisk){const f=fileOf(pane);f.conflict=false;f.saveErr="";f.draft=null;loadFile(pane,true)}
+  else if(d.foverwrite)saveFile(pane,true);
   else if(d.freload)loadFile(pane,true);
   else if(d.toc!==undefined){const h=document.querySelectorAll("#f-doc .md h1,#f-doc .md h2,#f-doc .md h3,#f-doc .md h4")[Number(d.toc)];
     if(h){const doc=$("#f-doc");doc.scrollTo({top:h.getBoundingClientRect().top-doc.getBoundingClientRect().top+doc.scrollTop-16,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}
@@ -3143,6 +3710,7 @@ async function pollThread(){
 /* ---------- PTY sessions: transcript chat and terminal, as before ---------- */
 function resetPty(){chat={available:false,items:[]};chatKey="";ptyErr=""}
 function renderChat(s){
+  disposeViewTerm();
   const tb=$("#threadbody");const had=!!tb.querySelector(".chatcol");
   const atB=!had||nearBottom(tb);const top=tb.scrollTop;
   let html="",tools=[];
@@ -3169,9 +3737,22 @@ function renderChat(s){
   tb.innerHTML=`<div class="chatcol" style="gap:16px">${html}</div>`;
   tb.scrollTop=atB?tb.scrollHeight:top;
 }
+let viewTerm=null;
+function disposeViewTerm(){if(viewTerm){termDispose(viewTerm);viewTerm=null}}
 function renderTerminal(){
-  $("#threadbody").innerHTML=`<div class="chatcol wide"><div class="termpanel">
-    <div class="th">${icon("term")}<span>Terminal</span></div><pre id="screen"></pre></div></div>`;
+  const s=cur();
+  disposeViewTerm();
+  $("#threadbody").innerHTML=`<div class="chatcol wide"><div class="termview">
+    <div class="th">${icon("term")}<span>Terminal</span>${s?`<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.cwd)}">· ${esc(shortCwd(s.cwd))}</span>`:""}</div>
+    <div class="tvx" id="screen-x"${xtermMode==="ok"?"":" hidden"}></div>
+    <div class="tnote" id="screen-note" role="status"${xtermMode==="pending"?"":" hidden"}>Loading the terminal…</div>
+    <pre id="screen"${xtermMode==="fallback"?"":" hidden"} style="margin:0;padding:8px 14px;font:12.5px/18px var(--fmono);white-space:pre;overflow:auto;flex:1;min-height:0"></pre></div></div>`;
+  if(!s)return;
+  if(xtermMode==="pending"){loadXtermAssets().finally(()=>{if(cur()===s&&!isAcp(s)&&viewMode(s)==="term"&&!pane&&!launching){painted=null;paintThread()}});return}
+  if(xtermMode==="ok"){
+    viewTerm=makeTermCtl($("#screen-x"));
+    termShow(viewTerm,s.id);
+  }else refreshScreen();
 }
 async function refreshChat(){
   const s=cur();if(!s||isAcp(s)||launching)return;
@@ -3185,7 +3766,8 @@ async function refreshChat(){
   }catch{}
 }
 async function refreshScreen(){
-  const s=cur();if(!s||isAcp(s)||!$("#screen"))return;
+  if(xtermMode==="ok")return;
+  const s=cur();if(!s||isAcp(s)||!$("#screen")||$("#screen").hidden)return;
   const id=s.id;
   try{const{screen}=await api("/api/screen?id="+enc(id));
     if(id!==current)return;
@@ -3271,7 +3853,7 @@ function syncComposer(){
   const g=gitOf(s.id).status,wt=!!(s.git&&s.git.worktree),br=g&&g.isRepo?(g.branch?branchShort(g.branch):"No branch"):"";
   setHtml($("#ctray"),`<span class="tbtn" title="${esc(s.cwd)}">${icon("folder")}<span class="keep">${wt?"Worktree":"Current folder"}</span><span class="dim">· ${esc(shortCwd(s.cwd))}</span></span>
     <span class="sp"></span>${pct?`<span class="nums" title="${esc(words)}" style="padding:0 8px;white-space:nowrap">context ${pct}%</span>`:""}
-    ${br?`<button type="button" class="tbtn" id="c-branch" data-k="branch" title="Branch ${esc(g.branch||"")}${g.base?" (from "+esc(g.base)+")":""}. Open details">${icon("branch")}<span>${esc(br)}</span>${icon("down","i12")}</button>`:""}`);
+    ${br?`<button type="button" class="tbtn" id="c-branch" data-k="branch" aria-haspopup="menu" title="Branch ${esc(g.branch||"")}${g.base?" (from "+esc(g.base)+")":""}. Switch branch">${icon("branch")}<span>${esc(br)}</span>${icon("down","i12")}</button>`:""}`);
   renderChg();renderNotes();
 }
 /* "Changed files N +a −b" above the box; open to the files, a file opens its diff */
@@ -3290,7 +3872,7 @@ $("#chg").addEventListener("click",e=>{
   if(b.dataset.chg){chgOpen.has(current)?chgOpen.delete(current):chgOpen.add(current);renderChg()}
   else if(b.dataset.fi!==undefined){const st=gitOf(current).status,f=st&&st.files[Number(b.dataset.fi)];if(f)openDiff(f.path)}
 });
-$("#ctray").addEventListener("click",e=>{if(e.target.closest("#c-branch"))openChanges()});
+$("#ctray").addEventListener("click",e=>{const b=e.target.closest("#c-branch");if(b){const s=cur();if(s)openBranchMenu(b,s.id)}});
 /* lines above the composer: a waiting permission that scrolled away, the session's error, a failed send */
 function renderNotes(){
   const s=cur();if(!s||launching)return;
@@ -3327,7 +3909,41 @@ $("#composer .cfoot").addEventListener("click",e=>{
 });
 function autoGrow(){ta.style.height="auto";ta.style.height=Math.min(160,ta.scrollHeight)+"px";syncComposer()}
 ta.addEventListener("input",autoGrow);
-ta.addEventListener("keydown",e=>{if(acKey(e))return;if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if($("#send").dataset.mode!=="stop")send()}});
+/* prompt history: ArrowUp/ArrowDown in an empty composer walk the messages the
+   user sent in this thread (newest first); typing or Escape leaves the mode. */
+let histId=null, histIdx=-1;
+function promptList(){
+  const s=cur();if(!s)return [];
+  const msgs=[];
+  if(isAcp(s)){const t=thr(s.id);for(const id of t.order){const it=t.items.get(id);if(it&&it.kind==="message"&&it.role==="user"&&typeof it.text==="string")msgs.push(it.text)}}
+  else{for(const it of (chat.items||[]))if(it.kind==="user")msgs.push(String(it.text));for(const p of (pending[s.id]||[]))msgs.push(String(p.text))}
+  return msgs.reverse();
+}
+function applyHist(v){ta.value=v;ta.setSelectionRange(v.length,v.length);autoGrow()}
+function histActive(){const s=cur();return histIdx>=0&&!!s&&histId===s.id}
+ta.addEventListener("keydown",e=>{
+  if(acKey(e))return;
+  if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if($("#send").dataset.mode!=="stop")send();return}
+  if(e.key==="Escape"&&histActive()){histIdx=-1;return}
+  if((e.key==="ArrowUp"||e.key==="ArrowDown")&&!e.shiftKey&&!e.metaKey&&!e.altKey&&!e.ctrlKey&&!ac){
+    const s=cur();if(!s||launching)return;
+    const active=histActive();
+    if(e.key==="ArrowUp"){
+      if(!active&&ta.value!=="")return;   // never override text the user typed
+      const list=promptList();if(!list.length)return;
+      if(!active){histId=s.id;histIdx=-1}
+      if(histIdx+1>=list.length){e.preventDefault();return}
+      histIdx++;applyHist(list[histIdx]);e.preventDefault();
+    }else{
+      if(!active)return;
+      const list=promptList();
+      if(histIdx<=0){histIdx=-1;applyHist("")}else{histIdx--;applyHist(list[histIdx])}
+      e.preventDefault();
+    }
+  }
+});
+// a real keystroke (not our programmatic set) leaves history mode
+ta.addEventListener("input",()=>{histIdx=-1});
 ta.addEventListener("input",syncAc);
 ta.addEventListener("click",syncAc);
 ta.addEventListener("keyup",e=>{if(/^(Arrow(Left|Right)|Home|End)$/.test(e.key))syncAc()});
@@ -3432,6 +4048,76 @@ function acKey(e){
 }
 /* the picked files that the text still names, for the prompt's "files" */
 function mentionList(id,text){return [...(mentions.get(id)||[])].filter(p=>text.includes("@"+p)).slice(0,20)}
+
+/* ---------- Add to chat: selecting text in a file or a diff offers a chip ----------
+   Inserts @path:L<start>-L<end> into the thread's composer and registers the
+   file so it goes out with the message. */
+const addchatBtn=$("#addchat");addchatBtn.innerHTML=icon("addchat","i14")+"<span>Add to chat</span>";
+addchatBtn.addEventListener("mousedown",e=>e.preventDefault()); // keep the selection
+function linesIn(container,rowCls){
+  const sel=getSelection();if(!sel.rangeCount)return [null,null];
+  const range=sel.getRangeAt(0);let lo=Infinity,hi=-Infinity;
+  for(const row of container.querySelectorAll("."+rowCls)){
+    if(!range.intersectsNode(row))continue;
+    const ln=row.querySelector(".ln"),n=ln?parseInt(ln.textContent.trim(),10):NaN;
+    if(Number.isFinite(n)){lo=Math.min(lo,n);hi=Math.max(hi,n)}
+  }
+  return lo===Infinity?[null,null]:[lo,hi];
+}
+function mkRef(sid,path,l1,l2){
+  if(!path)return null;
+  let lines="";
+  if(l1&&l2)lines=l1===l2?":L"+l1:":L"+Math.min(l1,l2)+"-L"+Math.max(l1,l2);
+  else if(l1)lines=":L"+l1;
+  return {sid:sid||current,path,token:"@"+path+lines+" "};
+}
+function addChatInfo(){
+  const sel=window.getSelection();
+  if(!sel||sel.rangeCount===0||sel.isCollapsed||!String(sel).trim())return null;
+  const r=sel.getRangeAt(0),a=r.commonAncestorContainer,el=(a.nodeType===3?a.parentElement:a);
+  if(!el||!el.closest)return null;
+  const code=el.closest(".code");
+  if(code&&!launching&&pane&&paneInfo(pane).kind==="f"){const i=paneInfo(pane);const[l1,l2]=linesIn(code,"cl");return mkRef(i.sid,i.path,l1,l2)}
+  const doc=el.closest(".pscroll.doc");
+  if(doc&&!launching&&pane&&paneInfo(pane).kind==="f"){const i=paneInfo(pane);return mkRef(i.sid,i.path,null,null)}
+  const dlines=el.closest(".dlines");
+  if(dlines){
+    const card=el.closest(".dcard");let path=null,sid=null;
+    if(card&&card.dataset.dpath!==undefined){path=card.dataset.dpath;sid=current}
+    else if(!launching&&pane&&paneInfo(pane).kind==="c"&&diff){path=diff.path;sid=diff.id}
+    if(path){const[l1,l2]=linesIn(dlines,"dl");return mkRef(sid,path,l1,l2)}
+  }
+  return null;
+}
+function updateAddChat(){
+  const info=addChatInfo(),btn=$("#addchat");
+  if(!info||!sessions.some(x=>x.id===info.sid)){btn.hidden=true;btn._info=null;return}
+  btn._info=info;btn.hidden=false;
+  const rects=getSelection().getRangeAt(0).getClientRects(),rr=rects[rects.length-1]||getSelection().getRangeAt(0).getBoundingClientRect();
+  btn.style.left=Math.max(8,Math.min(innerWidth-160,rr.right-10))+"px";
+  btn.style.top=Math.min(innerHeight-40,rr.bottom+6)+"px";
+}
+function hideAddChat(){const b=$("#addchat");b.hidden=true;b._info=null}
+function addToChat(info){
+  const sid=info.sid||current;
+  if(!sessions.some(x=>x.id===sid))return;
+  if(launching||pane||current!==sid)select(sid);
+  let set=mentions.get(sid);if(!set){set=new Set();mentions.set(sid,set)}set.add(info.path);
+  requestAnimationFrame(()=>{
+    const el=ta;let pos=document.activeElement===el?el.selectionStart:el.value.length;
+    const before=el.value.slice(0,pos),after=el.value.slice(pos);
+    const sep=before&&!/\s$/.test(before)?" ":"";
+    const ins=sep+info.token;
+    el.value=before+ins+after;const np=(before+ins).length;el.setSelectionRange(np,np);
+    histIdx=-1;autoGrow();el.focus();
+  });
+  hideAddChat();
+}
+$("#addchat").onclick=()=>{const info=$("#addchat")._info;if(info)addToChat(info)};
+document.addEventListener("mouseup",e=>{if(e.target.closest&&e.target.closest("#addchat"))return;setTimeout(updateAddChat,0)});
+document.addEventListener("keyup",e=>{if(e.shiftKey||/^Arrow/.test(e.key))setTimeout(updateAddChat,0)});
+document.addEventListener("selectionchange",()=>{if(getSelection().isCollapsed)hideAddChat()});
+window.addEventListener("scroll",hideAddChat,true);
 $("#send").onclick=()=>{$("#send").dataset.mode==="stop"?stopTurn():send()};
 async function send(){
   const s=cur(),v=ta.value.trim();if(!s||!v||$("#send").disabled)return;
@@ -3482,6 +4168,8 @@ function select(id){
   renderThreads();paintThread();autoGrow();
   pollThread();refreshGit();refreshChat();refreshScreen();
   if(!cps.has(id))loadCps(id);
+  if(!scriptsCache.has(id))loadScripts(id);
+  histId=null;histIdx=-1;
   presence();
 }
 
@@ -3501,6 +4189,10 @@ function palItems(){
     if(t&&t.state&&t.state.activeTurn&&s.status!=="exited")act("Stop the agent","stop",stopTurn,"cancel interrupt");
     if(!isAcp(s)&&chat.available)viewMode(s)==="chat"?act("Switch to terminal","term",()=>setView("term"),"view screen"):act("Switch to chat","list",()=>setView("chat"),"view messages");
     act("Rename thread","pencil",()=>startRename(s.id),"name title");
+    act(s.pinned?"Unpin thread":"Pin thread","pin",()=>flag(s.id,{pinned:!s.pinned,...(s.archived?{archived:false}:{})}),"favourite top");
+    act(s.archived?"Restore from archive":"Archive thread",s.archived?"restore":"archive",()=>flag(s.id,{archived:!s.archived}),"hide stash");
+    const sc=scriptsOf(s.id);if(sc&&sc.scripts.length)for(const x of sc.scripts)act("Run script: "+x.name,"term",()=>runScript(s.id,x.name),"npm bun task run "+x.name+" "+x.command);
+    if(openApps&&openApps.length)act("Open in "+appShort((openApps.find(a=>a.id===defaultApp)||openApps[0]).name),"ext",()=>openInApp(s.id,(defaultApp||openApps[0].id),""),"editor vscode cursor zed finder reveal");
     act("Changes","filediff",()=>openPane("c|"+s.id),"open git diff commit push pull request files");
     act("Git History","history",()=>openPane("h|"+s.id),"open log commits pull request merge checks");
     act(termOpen.has(s.id)?"Hide terminal":"Terminal","term",()=>toggleTerm(),"open shell console drawer toggle");
@@ -3517,6 +4209,7 @@ function palItems(){
 }
 function openPalette(){
   if(pal)return;closeMenu(false);
+  const s=launching||pane==="set"?null:cur();if(s&&!scriptsOf(s.id))loadScripts(s.id).then(()=>{if(pal)renderPal()});
   pal={back:document.activeElement,items:[],sel:0,msgs:[],mq:"",mseq:0,mt:0,files:[],fid:""};
   $("#pal").hidden=false;const q=$("#pal-q");q.value="";renderPal();q.focus();
 }
@@ -3652,7 +4345,7 @@ $("#csearch").insertAdjacentHTML("afterbegin",icon("search"));
 wireDrop($("#cbox"),ta,()=>launching||pane?"":current||"");
 window.addEventListener("resize",()=>{applyPanel();renderTabs();syncTerm();sizeTerm()});
 setMini(mini);renderSide();
-renderFoot();renderThreads();paintThread();loadAgents();loadSettings();presence();
+renderFoot();renderThreads();paintThread();loadAgents();loadSettings();loadOpenApps();presence();
 loop(refreshTerm,600,10000);
 loop(refreshList,1500,8000);
 loop(pollThread,700,5000);
