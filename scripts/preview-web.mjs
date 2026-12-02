@@ -1069,7 +1069,38 @@ function needAcp(id) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A made-up folder tree for the launcher's folder picker (GET /api/browse).
+const BROWSE_TREE = {
+  "": ["Desktop", "Documents", "Downloads", "dev", "notes"],
+  dev: ["billing-api", "claude-code-llm", "field-app", "marketing-site", "release-bot", "sandbox"],
+  "dev/sandbox": ["experiments", "scratch"],
+  Documents: ["contracts", "design"],
+};
+const BROWSE_REPOS = new Set(["dev/billing-api", "dev/claude-code-llm", "dev/field-app", "dev/marketing-site", "dev/release-bot"]);
+function browse(q) {
+  let wanted = (q.get("path") || "").trim() || HOME;
+  wanted = wanted.replace(/^~(?=\/|$)/, HOME);
+  if (!wanted.startsWith("/")) throw new HttpError(400, "Give the full path of the folder, starting with / or ~.");
+  wanted = wanted.replace(/\/+$/, "") || "/";
+  if (wanted !== HOME && !wanted.startsWith(HOME + "/")) {
+    // above the home folder: just enough to walk back down
+    const parts = HOME.split("/").filter(Boolean), at = wanted === "/" ? [] : wanted.split("/").filter(Boolean);
+    if (at.some((x, i) => parts[i] !== x)) throw new HttpError(404, `Folder not found: ${wanted}`);
+    const next = parts[at.length];
+    return { path: wanted, parent: at.length ? "/" + at.slice(0, -1).join("/") : null, home: HOME, repo: false,
+      entries: next ? [{ name: next, path: (wanted === "/" ? "" : wanted) + "/" + next, repo: false }] : [], truncated: false };
+  }
+  const rel = wanted === HOME ? "" : wanted.slice(HOME.length + 1);
+  if (rel && !(rel in BROWSE_TREE) && !Object.values(BROWSE_TREE).some((kids, i) => kids.includes(rel.split("/").pop()) && (Object.keys(BROWSE_TREE)[i] ? Object.keys(BROWSE_TREE)[i] + "/" : "") + rel.split("/").pop() === rel)) {
+    throw new HttpError(404, `Folder not found: ${wanted}`);
+  }
+  const names = (BROWSE_TREE[rel] || []).concat(q.get("hidden") === "1" && !rel ? [".config", ".maestro"] : []).sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
+  return { path: wanted, parent: wanted === "/" ? null : wanted.slice(0, wanted.lastIndexOf("/")) || "/", home: HOME, repo: BROWSE_REPOS.has(rel),
+    entries: names.map((name) => ({ name, path: wanted + "/" + name, repo: BROWSE_REPOS.has((rel ? rel + "/" : "") + name) })), truncated: false };
+}
+
 const routes = {
+  "GET /api/browse": (q) => browse(q),
   "GET /api/agents": () => AGENTS,
   "GET /api/list": () => {
     if (soonDone) {

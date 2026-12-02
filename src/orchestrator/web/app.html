@@ -499,6 +499,23 @@
   .mi[aria-disabled="true"] svg{opacity:.5}
   .mi .d{color:var(--mfg)}
   .mi span{overflow-wrap:anywhere}
+  /* folder picker: walk the folders of this machine (the page cannot open the system dialog) */
+  .fb{position:fixed;z-index:60;width:380px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;border-radius:12px;background:var(--popover);box-shadow:var(--shadow-pop);animation:pop .12s var(--ease-out);overflow:hidden}
+  .fbh{display:flex;align-items:center;gap:2px;padding:6px 6px 4px}
+  .fbp{flex:1;min-width:0;padding:0 6px;font:12px/16px var(--fmono);color:var(--fg2);white-space:nowrap;overflow:hidden}
+  .fbq{margin:0 8px 6px;height:28px;padding:0 8px;border:0;border-radius:7px;background:var(--bg);box-shadow:0 0 0 .5px var(--popover-edge);color:var(--fg);font-size:12px;line-height:16px}
+  .fbq::placeholder{color:var(--mfg)}
+  .fbl{flex:1;min-height:120px;max-height:320px;overflow:auto;padding:0 4px 4px;display:flex;flex-direction:column;gap:1px}
+  .fbl .sec{padding:8px 8px 4px;color:var(--mfg);font-size:12px;line-height:16px}
+  .fbl .mi{align-items:center}
+  .fbl .mi .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fbl .mi .tg{flex:0 0 auto;color:var(--mfg)}
+  .fbl .none{padding:10px 8px;color:var(--mfg);font-size:12px;line-height:16px}
+  .fbl .none.bad{color:var(--destructive)}
+  .fbf{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--border)}
+  .fbf label{display:inline-flex;align-items:center;gap:6px;color:var(--mfg);font-size:12px;line-height:16px;cursor:pointer}
+  .fbf .sp{flex:1}
+
   .pal-back{position:fixed;inset:0;z-index:70;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:min(18vh,160px) 16px 16px}
   .pal{width:560px;max-width:100%;max-height:min(480px,calc(100vh - 200px));display:flex;flex-direction:column;border-radius:12px;background:var(--popover);box-shadow:var(--shadow-pop);overflow:hidden;animation:pop .14s var(--ease-out)}
   .pal-in{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 auto;padding:0 12px 0 14px;border-bottom:1px solid var(--border);color:var(--mfg)}
@@ -813,15 +830,10 @@
   .sbar .sp{flex:1}
   .sbar :focus-visible{outline-color:var(--sbar-fg);outline-offset:-2px}
   .sbar .off{opacity:.6}
-  /* start screen after the README: bigger mark and headline, tall box, three suggestions */
+  /* start screen after the README: bigger mark and headline, tall box */
   .launch{padding-top:9vh}
   .launch h1{font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.022em;margin:22px 0 28px}
   .launch .cbox textarea{min-height:72px}
-  .sugs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-  .sug{display:flex;flex-direction:column;gap:4px;text-align:left;border:0;border-radius:14px;background:rgba(var(--ink),.02);box-shadow:inset 0 0 0 1px var(--edge);padding:14px 16px 14px;cursor:pointer;color:var(--mfg);font-size:12px;line-height:18px;transition:background-color .15s var(--ease-out)}
-  .sug b{font-size:14px;line-height:20px;font-weight:500;color:var(--fg)}
-  .sug:hover{background:var(--hover-pop)}
-  @media(max-width:900px){.sugs{grid-template-columns:1fr}}
   /* attachments */
   .atts{display:flex;flex-wrap:wrap;gap:8px;padding:0 28px 10px 0}
   .atts:empty{display:none}
@@ -1476,6 +1488,98 @@ function openMenu(anchor,label,items,onPick){
   (btns.find(b=>b.classList.contains("on"))||btns[0]||el).focus();
 }
 
+/* ---------- folder picker ---------- */
+let fb=null;
+function closeFolderPicker(refocus){
+  if(!fb)return;const f=fb;fb=null;
+  f.el.remove();document.removeEventListener("mousedown",f.out,true);window.removeEventListener("resize",f.close);
+  if(f.anchor.isConnected){f.anchor.setAttribute("aria-expanded","false");if(refocus)f.anchor.focus()}
+}
+/* onPick(absolutePath). Starts in `start` when it is a folder, else in the home folder. */
+function openFolderPicker(anchor,start,onPick){
+  if(fb){const same=fb.anchor===anchor;closeFolderPicker(same);if(same)return}
+  closeMenu(false);
+  const el=document.createElement("div");el.className="fb";el.setAttribute("role","dialog");el.setAttribute("aria-label","Choose a folder");
+  el.innerHTML=`<div class="fbh">
+      <button type="button" class="iconbtn" id="fb-up" aria-label="Go to the parent folder" title="Parent folder">${icon("up")}</button>
+      <button type="button" class="iconbtn" id="fb-home" aria-label="Go to the home folder" title="Home folder">${icon("folder")}</button>
+      <span class="fbp" id="fb-path"></span>
+    </div>
+    <input class="fbq" id="fb-q" placeholder="Filter folders" aria-label="Filter folders" autocomplete="off" spellcheck="false" />
+    <div class="fbl" id="fb-list" role="group" aria-label="Folders"></div>
+    <div class="fbf"><label><input type="checkbox" id="fb-hidden" /> Hidden folders</label><span class="sp"></span>
+      <button type="button" class="btn primary xs" id="fb-use" disabled>Use this folder</button></div>`;
+  document.body.appendChild(el);
+  const r=anchor.getBoundingClientRect(),h=el.offsetHeight,above=r.top-12,below=innerHeight-r.bottom-12,up=above>=h||above>below;
+  el.style.left=Math.max(8,Math.min(r.left>innerWidth/2?r.right-el.offsetWidth:r.left,innerWidth-el.offsetWidth-8))+"px";
+  if(up)el.style.bottom=(innerHeight-r.top+6)+"px";else el.style.top=(r.bottom+6)+"px";
+  const q=el.querySelector("#fb-q"),list=el.querySelector("#fb-list"),use=el.querySelector("#fb-use"),hidden=el.querySelector("#fb-hidden");
+  const st={dir:null,seq:0,first:true};
+  const recent=knownFolders();
+  const rows=()=>[...list.querySelectorAll(".mi")];
+  const pick=(dir)=>{closeFolderPicker(true);onPick(dir)};
+  const paint=()=>{
+    const d=st.dir,f=q.value.trim().toLowerCase();
+    // a long path keeps its end, which is the part that tells folders apart
+    const label=d?shortCwd(d.path):"";
+    el.querySelector("#fb-path").textContent=label.length>44?"…"+label.slice(-43):label;el.querySelector("#fb-path").title=d?d.path:"";
+    el.querySelector("#fb-up").disabled=!d||!d.parent;
+    use.disabled=!d;use.textContent=d?(d.path===d.home?"Use the home folder":`Use ${baseName(d.path)||"this folder"}`):"Use this folder";use.title=d?d.path:"";
+    if(st.err){list.innerHTML=`<div class="none bad" role="alert">${esc(st.err)}</div>`;return}
+    if(!d){list.innerHTML=`<div class="none">${SPIN} Reading folders</div>`;return}
+    let html="";
+    // projects already in use come first, once, where the picker opens
+    if(st.first&&!f&&recent.length){
+      html+=`<div class="sec">Projects</div>`+recent.map((x,i)=>`<button type="button" class="mi" data-recent="${i}" title="${esc(x.path)}">${tileOf(x.name)}<span class="nm">${esc(x.name)}</span><span class="tg">${esc(shortCwd(x.path))}</span></button>`).join("")+`<div class="sec">Folders in ${esc(baseName(d.path)||d.path)}</div>`;
+    }
+    const shown=d.entries.filter(e=>!f||e.name.toLowerCase().includes(f));
+    html+=shown.map((e,i)=>`<button type="button" class="mi" data-dir="${esc(e.path)}" title="${esc(e.path)}${e.repo?" · git repository":""}">${icon("folder")}<span class="nm">${esc(e.name)}</span>${e.repo?`<span class="tg" title="Git repository">${icon("branch","i12")}</span>`:""}${icon("chev","i12")}</button>`).join("");
+    if(!shown.length)html+=`<div class="none">${d.entries.length?"No folder here matches the filter.":"No folders inside this one."}</div>`;
+    if(d.truncated)html+=`<div class="none">Only the first ${d.entries.length} folders are listed. Filter to narrow it down.</div>`;
+    list.innerHTML=html;list.scrollTop=0;
+  };
+  const go=async(where)=>{
+    const seq=++st.seq;st.err="";
+    try{const d=await api("/api/browse?path="+encodeURIComponent(where||"")+(hidden.checked?"&hidden=1":""));
+      if(seq!==st.seq||fb!==me)return;st.dir=d;q.value=""}
+    catch(e){if(seq!==st.seq||fb!==me)return;
+      // a typed path that is not a folder: fall back to the home folder once, quietly
+      if(st.dir===null&&where){st.first=true;return go("")}
+      st.err=e.message}
+    paint();
+  };
+  list.addEventListener("click",e=>{
+    const b=e.target.closest(".mi");if(!b)return;
+    if(b.dataset.recent!==undefined)return pick(recent[Number(b.dataset.recent)].path);
+    st.first=false;go(b.dataset.dir);q.focus();
+  });
+  list.addEventListener("dblclick",e=>{const b=e.target.closest(".mi[data-dir]");if(b)pick(b.dataset.dir)});
+  el.querySelector("#fb-up").onclick=()=>{if(st.dir&&st.dir.parent){st.first=false;go(st.dir.parent)}};
+  el.querySelector("#fb-home").onclick=()=>{st.first=false;go("")};
+  hidden.onchange=()=>{if(st.dir)go(st.dir.path)};
+  use.onclick=()=>{if(st.dir)pick(st.dir.path)};
+  q.addEventListener("input",paint);
+  el.addEventListener("keydown",e=>{
+    const all=rows(),i=all.indexOf(document.activeElement);
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeFolderPicker(true)}
+    else if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();if(st.dir)pick(st.dir.path)}
+    else if(e.key==="ArrowDown"){e.preventDefault();(all[i+1]||all[0]||q).focus()}
+    else if(e.key==="ArrowUp"){e.preventDefault();(i<=0?q:all[i-1]).focus()}
+    else if(e.key==="Enter"&&document.activeElement===q){e.preventDefault();if(all.length===1)all[0].click();else if(all[0])all[0].focus()}
+    else if(e.key==="Backspace"&&document.activeElement!==q&&st.dir&&st.dir.parent){e.preventDefault();st.first=false;go(st.dir.parent)}
+    else if(e.key==="Tab"){
+      // keep focus inside while it is open
+      const foc=[...el.querySelectorAll("button:not(:disabled),input")],at=foc.indexOf(document.activeElement);
+      e.preventDefault();foc[(at+(e.shiftKey?-1:1)+foc.length)%foc.length].focus();
+    }
+  });
+  const me={el,anchor,close:()=>closeFolderPicker(false)};
+  me.out=(e)=>{if(!el.contains(e.target)&&!anchor.contains(e.target))closeFolderPicker(false)};
+  document.addEventListener("mousedown",me.out,true);window.addEventListener("resize",me.close);
+  anchor.setAttribute("aria-expanded","true");fb=me;
+  paint();q.focus();go(start||"");
+}
+
 /* ---------- launcher (the start screen) ---------- */
 async function loadAgents(){
   try{const a=await api("/api/agents");if(!Array.isArray(a))throw new Error("The agent list came back in an unexpected shape.");
@@ -1514,10 +1618,6 @@ function knownFolders(){
   for(const s of sessions){const p=(s.git&&s.git.repo)||s.cwd;if(p&&!m.has(p))m.set(p,repoName(s))}
   return [...m].map(([path,name])=>({path,name}));
 }
-const SUGS=[
-  ["Find the next best task","Look across the recent work and the current state of the repository.","Look across the recent commits and the current state of this repository, then suggest the next best task and say why."],
-  ["Do a focused quality pass","Audit this project for the most likely rough edge from recent work.","Audit this project for the most likely rough edge from recent work. Show me what you find before changing anything."],
-  ["Prepare a project handoff","Summarise what matters in this project right now.","Summarise what matters in this project right now, for someone picking it up tomorrow: state, open work and risks."]];
 function renderLauncher(){
   $("#threadbody").innerHTML=`<div class="glow" aria-hidden="true"><i></i></div><div class="launch">
     <span class="bigmark">${markSvg(72)}</span>
@@ -1529,7 +1629,7 @@ function renderLauncher(){
         <textarea id="l-msg" rows="1" placeholder="Ask anything… The first message starts the thread" aria-label="First message"></textarea>
         <div class="cfoot">
           <button type="button" class="pill sq" id="l-attach" disabled aria-label="Attach images: possible once the thread has started" title="Images can be attached once the thread has started">${icon("clip","i16")}</button>
-          <button type="button" class="pill sq" id="l-plus" aria-haspopup="menu" aria-expanded="false" aria-label="Choose a project folder" title="Choose a project folder">${icon("plus","i16")}</button>
+          <button type="button" class="pill sq" id="l-plus" aria-haspopup="dialog" aria-expanded="false" aria-label="Choose a folder" title="Choose a folder on this computer">${icon("plus","i16")}</button>
           <div class="cright">
             <button type="button" class="pill" id="l-agent" aria-haspopup="menu" aria-expanded="false"></button>
             <button class="btn primary send" id="l-send" aria-label="Start thread" title="Start thread">${SEND_SVG}</button>
@@ -1539,14 +1639,13 @@ function renderLauncher(){
       <div class="tray under">
         <button type="button" class="tbtn" id="l-where" aria-haspopup="menu" aria-expanded="false"></button>
         <span class="sp"></span>
-        <input class="lin" id="l-cwd" placeholder="Folder (default: where maestro runs)" aria-label="Folder" title="Folder the thread works in" value="${esc(launchCwd)}" spellcheck="false" autocomplete="off" />
+        <input class="lin" id="l-cwd" placeholder="Home folder" aria-label="Folder" title="Folder the thread works in. Type a path or choose one." value="${esc(launchCwd)}" spellcheck="false" autocomplete="off" />
+        <button type="button" class="tbtn" id="l-browse" aria-haspopup="dialog" aria-expanded="false" title="Choose a folder on this computer">${icon("folder")}<span>Choose folder</span></button>
       </div>
     </div>
     <div class="lerr" id="l-err" role="alert" hidden></div>
-    <div class="lnote" id="l-note"></div>
-    <div class="sugs" role="group" aria-label="Suggestions">${SUGS.map((x,i)=>`<button type="button" class="sug" data-sug="${i}" title="Puts this into the message box. Nothing is sent."><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join("")}</div></div>`;
+    <div class="lnote" id="l-note"></div></div>`;
   const msg=$("#l-msg");
-  for(const b of document.querySelectorAll(".sug"))b.onclick=()=>{msg.value=SUGS[Number(b.dataset.sug)][2];msg.dispatchEvent(new Event("input"));msg.focus()};
   wireDrop($("#l-box"),msg,()=>"launch");
   renderAtts("launch");
   msg.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();launch()}});
@@ -1560,12 +1659,9 @@ function renderLauncher(){
       {name:"New worktree",description:"Its own folder and branch"+(from?", from "+from:""),current:launchWorktree,ih:icon("branch")}],
       i=>{launchWorktree=i===1;syncLauncher()});
   };
-  $("#l-plus").onclick=()=>{
-    const f=knownFolders();
-    if(!f.length){$("#l-cwd").focus();return}
-    openMenu($("#l-plus"),"Project folder",f.map(x=>({name:x.name,description:shortCwd(x.path),current:x.path===launchCwd,ih:tileOf(x.name)})),
-      i=>{launchCwd=f[i].path;$("#l-cwd").value=launchCwd;syncLauncher()});
-  };
+  const pickFolder=(anchor)=>openFolderPicker(anchor,launchCwd,(dir)=>{launchCwd=dir;const f=$("#l-cwd");if(f)f.value=dir;syncLauncher()});
+  $("#l-plus").onclick=()=>pickFolder($("#l-plus"));
+  $("#l-browse").onclick=()=>pickFolder($("#l-browse"));
   $("#l-agent").onclick=()=>{
     if(!agents)return;
     const cur=pickedAgent();
@@ -1784,16 +1880,25 @@ function viewMode(s){return isAcp(s)?"acp":chat.available&&view[s.id]!=="term"?"
 function setView(v){if(!current)return;view[current]=v;painted=null;paintThread();refreshScreen()}
 
 /* ---------- side panel: Explorer / Changes / Details. Opened from the tab bar; remembered. ---------- */
-function panelOpen(){return narrow()?drawer:panelPref==null?innerWidth>=1280:!!panelPref}
+/* A thread in the home folder (or the disk root) has no project: its side panel stays shut
+   until the user opens it, and the Explorer does not list the home folder. */
+const noProject=(s)=>{const n=s?repoName(s):"";return n==="Home"||n==="Computer"||n==="No folder"};
+let homePanel=false;
+function panelOpen(){
+  if(narrow())return drawer;
+  if(noProject(ctxSess()))return homePanel;
+  return panelPref==null?innerWidth>=1280:!!panelPref}
 function applyPanel(){$("#body").classList.toggle("ctx-open",!!ctxSess()&&panelOpen())}
 function togglePanel(){
-  if(narrow())drawer=!drawer;else{panelPref=!panelOpen();store.set("panel",panelPref)}
+  if(narrow())drawer=!drawer;
+  else if(noProject(ctxSess()))homePanel=!homePanel;   // not remembered: it must not change the default for projects
+  else{panelPref=!panelOpen();store.set("panel",panelPref)}
   applyPanel();renderTabs();renderCtx();sizeTerm();
   const c=$("#c-chg");if(c)c.focus();
 }
 function showPanel(seg){
   if(seg&&seg!==panelSeg){panelSeg=seg;store.set("seg",seg)}
-  if(!panelOpen()){if(narrow())drawer=true;else{panelPref=true;store.set("panel",true)}}
+  if(!panelOpen()){if(narrow())drawer=true;else if(noProject(ctxSess()))homePanel=true;else{panelPref=true;store.set("panel",true)}}
   applyPanel();renderTabs();renderCtx();sizeTerm();
 }
 let ctxFor=null, killArmed=0, delArmed=0;
@@ -1813,7 +1918,9 @@ function renderCtx(){
   if(ctxFor!==key){
     ctxFor=key;killArmed=0;delArmed=0;
     body.className="ctxbody"+(seg==="details"?"":" fix");
-    if(seg==="explorer"){
+    if(seg==="explorer"&&noProject(s)){
+      body.innerHTML=`<div class="xp"><div class="xnote" style="align-items:flex-start;line-height:18px;padding-top:10px">${icon("folder")}<span>This thread works in your ${repoName(s)==="Home"?"home folder":"computer's top folder"}, not in a project, so there are no project files to show. Start a thread in a project folder to browse its files here.</span></div></div>`;
+    }else if(seg==="explorer"){
       const t=treeOf(s.id);
       body.innerHTML=`<div class="xp"><div style="display:flex;gap:4px;align-items:center;padding-right:8px"><label class="field" style="flex:1;margin-right:0">${icon("search")}<input id="x-q" placeholder="Search files…" aria-label="Filter files by name" autocomplete="off" spellcheck="false" value="${esc(t.q)}" /></label>
         <button class="iconbtn" id="x-refresh" aria-label="Reload the file tree" title="Reload the file tree" style="margin-bottom:8px">${icon("refresh")}</button></div>

@@ -2,6 +2,7 @@ import http from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { BrowseError, listFolders } from "./browse.ts";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import { createWorktree, repoRoot } from "./git.ts";
 import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
@@ -161,6 +162,15 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(readFileSync(PAGE, "utf8"));
       return;
+    }
+    if (get && pathname === "/api/browse") {
+      // Folders of this machine, for the launcher's folder picker (names only, never file contents).
+      try {
+        return json(res, 200, await listFolders(query.get("path") ?? undefined, { hidden: query.get("hidden") === "1" }));
+      } catch (err) {
+        if (err instanceof BrowseError) throw new HttpError(err.status, err.message);
+        throw err;
+      }
     }
     if (get && pathname === "/api/agents") {
       return json(res, 200, await daemon<AgentInfo[]>({ type: "agents" }));

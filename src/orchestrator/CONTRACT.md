@@ -381,3 +381,17 @@ The daemon tells the user when a thread needs them or finished while they were n
 - A "Finished" notification is shown when a turn of 10 seconds or more ends for any reason except the user's stop, and only when no queued message starts right after it.
 - The range check of `/api/resize` is done by the web server; the daemon's `resize` request (used by `maestro attach`) takes any size.
 - Environment, for tests: `MAESTRO_NOTIFY_LOG=<file>` appends each notification to the file as a JSON line instead of showing it; `MAESTRO_NOTIFY=off` (or `NODE_ENV=test`) shows none; `MAESTRO_NOTIFY_MIN_TURN_MS` replaces the 10 seconds.
+
+## Folder picker
+
+GET `/api/browse` — query `path?` (absolute, or starting with `~`; default the home folder), `hidden?` (`1` to include folders whose name starts with a dot).
+
+```ts
+type BrowseResult = { path: string;            // the folder listed, absolute, symlinks resolved
+  parent: string | null;                       // null at the top of the disk
+  home: string; repo: boolean;                 // repo: the listed folder is a git repository
+  entries: { name: string; path: string; repo: boolean }[];   // folders only, sorted by name ignoring case, at most 500
+  truncated: boolean };
+```
+
+It lists folder names only, never files or their contents. Errors are 400 (not an absolute path, a file), 403 (not allowed to read it) or 404 (not found), each with a sentence for the user.
