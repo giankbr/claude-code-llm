@@ -1427,8 +1427,9 @@ async function refreshProjectStats(){
 }
 function renderFoot(){
   const f=$("#foot");$("#footw").className="foot"+(online?"":" bad");
-  f.title=online?"Daemon connected":"Daemon unreachable. Retrying.";
-  setHtml(f,online?`${lamp("success")}<span class="lbl">Daemon connected</span>`:`${lamp("destructive")}<span class="lbl">Daemon unreachable. Retrying.</span>`);
+  // Nothing to say while it works; the footer only speaks up when the daemon is gone.
+  f.title=online?"":"Daemon unreachable. Retrying.";
+  setHtml(f,online?"":`${lamp("destructive")}<span class="lbl">Daemon unreachable. Retrying.</span>`);
 }
 function setMini(v){
   mini=!!v;store.set("mini",mini);$("#body").classList.toggle("mini",mini);

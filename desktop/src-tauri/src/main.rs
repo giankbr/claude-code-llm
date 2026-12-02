@@ -18,7 +18,11 @@ use std::time::{Duration, Instant};
 
 use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
-const START_TIMEOUT: Duration = Duration::from_secs(40);
+/// How long a start may take while maestro is still running. The first launch of a new
+/// build can sit behind a macOS check or a permission prompt for well over half a minute.
+const START_TIMEOUT: Duration = Duration::from_secs(300);
+/// After this long the start screen says that it is taking a while, and what to look for.
+const SLOW_AFTER: Duration = Duration::from_secs(12);
 const STDERR_KEEP: usize = 4000;
 
 /// The `maestro web` process this app started.
@@ -165,10 +169,16 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
 }
 
 /// Wait until the server accepts connections, or say why it will not.
-fn wait_ready(port: u16, server: &Server, tail: &Arc<Mutex<String>>) -> Result<(), String> {
+fn wait_ready(port: u16, server: &Server, tail: &Arc<Mutex<String>>, on_slow: impl Fn()) -> Result<(), String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let deadline = Instant::now() + START_TIMEOUT;
+    let started = Instant::now();
+    let deadline = started + START_TIMEOUT;
+    let mut told = false;
     loop {
+        if !told && started.elapsed() >= SLOW_AFTER {
+            told = true;
+            on_slow();
+        }
         if TcpStream::connect_timeout(&addr, Duration::from_millis(250)).is_ok() {
             return Ok(());
         }
@@ -295,7 +305,10 @@ fn main() {
                     if let Ok(mut guard) = server.0.lock() {
                         *guard = Some(child);
                     }
-                    wait_ready(port, &server, &tail)
+                    let slow = window.clone();
+                    wait_ready(port, &server, &tail, move || {
+                        let _ = slow.eval("window.maestroStillStarting && window.maestroStillStarting()");
+                    })
                 });
                 match started {
                     Ok(()) => {
