@@ -13,6 +13,8 @@
  *   "whoami"           answers with the ACP session id it was called with
  *   "slow"             answers after 300 ms (or stops at once on cancel)
  *   "links"            answers with the `resource_link` blocks it received, as JSON
+ *   "images"           answers with the `image` blocks it received (type and decoded size), as JSON
+ *   "mcp"              answers with how its session was opened and the MCP servers it was given, as JSON
  *   anything else      echoes the text (end_turn)
  * After a session is opened it sends an `available_commands_update`.
  * Env: FAKE_ACP_AUTH=1 makes opening a session fail with "auth required";
@@ -23,6 +25,7 @@
  *        before it answers;
  *      FAKE_ACP_RESTORE unset advertises neither;
  *      FAKE_ACP_RESTORE_FAIL=1 makes resume and load fail (the session is unknown).
+ * Args: `--images` advertises that it accepts images in a prompt.
  */
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -35,6 +38,9 @@ let counter = 0;
 
 const legacy = !!process.env.FAKE_ACP_LEGACY_MODES;
 const restore = process.env.FAKE_ACP_RESTORE || "";
+const images = process.argv.includes("--images");
+/** How the session was opened and with which MCP servers. */
+let openedWith: { via: string; servers: acp.McpServer[] } = { via: "", servers: [] };
 
 const commands: acp.AvailableCommand[] = [
   { name: "review", description: "Review the changes", input: { hint: "what to look at" } },
@@ -87,19 +93,24 @@ const app = acp
   .onRequest(acp.methods.agent.initialize, () => ({
     protocolVersion: acp.PROTOCOL_VERSION,
     agentInfo: { name: "fake-agent", version: "0.0.1" },
-    agentCapabilities:
-      restore === "resume" ? { sessionCapabilities: { resume: {} } } : restore === "load" ? { loadSession: true } : {},
+    agentCapabilities: {
+      ...(restore === "resume" ? { sessionCapabilities: { resume: {} } } : restore === "load" ? { loadSession: true } : {}),
+      ...(images ? { promptCapabilities: { image: true } } : {}),
+    },
   }))
-  .onRequest(acp.methods.agent.session.new, ({ client }) => {
+  .onRequest(acp.methods.agent.session.new, ({ params, client }) => {
+    openedWith = { via: "new", servers: params.mcpServers };
     const sessionId = `fake-${process.pid}`;
     return { sessionId, ...opened(client, sessionId) };
   })
   .onRequest(acp.methods.agent.session.resume, ({ params, client }) => {
     known(params.sessionId);
+    openedWith = { via: "resume", servers: params.mcpServers ?? [] };
     return opened(client, params.sessionId);
   })
   .onRequest(acp.methods.agent.session.load, async ({ params, client }) => {
     known(params.sessionId);
+    openedWith = { via: "load", servers: params.mcpServers };
     const sessionId = params.sessionId;
     const replay = (u: acp.SessionUpdate) => client.notify(update, { sessionId, update: u });
     await replay({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "replayed question" } });
@@ -212,7 +223,13 @@ const app = acp
     else if (text.startsWith("links")) {
       const links = params.prompt.flatMap((b) => (b.type === "resource_link" ? [{ name: b.name, uri: b.uri }] : []));
       await say(`links=${JSON.stringify(links)}`);
-    } else if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
+    } else if (text.startsWith("images")) {
+      const got = params.prompt.flatMap((b) =>
+        b.type === "image" ? [{ mime: b.mimeType, bytes: Buffer.from(b.data, "base64").length }] : []
+      );
+      await say(`images=${JSON.stringify(got)}`);
+    } else if (text === "mcp") await say(`mcp=${JSON.stringify(openedWith)}`);
+    else if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
     else await say(`echo: ${text}`);
     return { stopReason: "end_turn" };
   });

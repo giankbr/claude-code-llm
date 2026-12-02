@@ -42,6 +42,8 @@ export type SessionSpec = {
   name?: string;
   parentId?: string;
   git?: GitInfo;
+  /** The thread this is the helper terminal of. */
+  attachedTo?: string;
   cols: number;
   rows: number;
   env: NodeJS.ProcessEnv;
@@ -61,6 +63,8 @@ export class AgentSession extends EventEmitter {
   name?: string;
   readonly parentId?: string;
   readonly git?: GitInfo;
+  /** The thread this is the helper terminal of (see CONTRACT.md, "Terminal for a thread"). */
+  readonly attachedTo?: string;
   readonly createdAt = Date.now();
 
   status: SessionStatus = "starting";
@@ -87,6 +91,7 @@ export class AgentSession extends EventEmitter {
     this.name = spec.name;
     this.parentId = spec.parentId;
     this.git = spec.git;
+    this.attachedTo = spec.attachedTo;
 
     this.term = pty.spawn(spec.command, spec.args, {
       name: "xterm-256color",
@@ -237,6 +242,7 @@ export class AgentSession extends EventEmitter {
       createdAt: this.createdAt,
       lastDataAt: this.lastDataAt,
       transport: "pty",
+      attachedTo: this.attachedTo,
     };
   }
 }

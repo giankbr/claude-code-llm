@@ -5,7 +5,8 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
-import type { AgentState, GitInfo, PromptResult, SessionMeta, SessionStatus, ThreadResponse } from "../protocol.ts";
+import type { AgentState, GitInfo, McpServer, PromptImage, PromptResult, SessionMeta, SessionStatus, ThreadResponse } from "../protocol.ts";
+import { resolveMcpServers } from "../settings.ts";
 import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 
@@ -34,6 +35,19 @@ export type AcpSessionSpec = {
    * uninstall). Default: the command the session was created with.
    */
   relaunch?: () => Promise<{ command: string; args: string[] }>;
+  /**
+   * The user's MCP servers. Asked every time the agent is started or woken; the
+   * enabled ones whose command is found are handed to the agent.
+   */
+  mcpServers?: () => readonly McpServer[];
+  /**
+   * Called at the start of every turn, before the prompt is sent, with the
+   * working folder, the session id, the turn number (1 for the first message)
+   * and the start of the user's message. The turn waits for it, but no longer
+   * than `checkpointTimeoutMs` (default 5 seconds), and starts whatever it does.
+   */
+  checkpoint?: (cwd: string, sessionId: string, turn: number, label: string) => Promise<void>;
+  checkpointTimeoutMs?: number;
   /** A session read from disk. It starts dormant: no process until `wake()`. */
   restored?: {
     thread: Thread;
@@ -65,6 +79,10 @@ type Run = {
 
 const newRun = (): Run => ({ replaying: false, killed: false, stderrTail: "", over: false });
 
+/** How a turn ended, for the `turn` event. `idle` is false when the next queued message was sent at once. */
+export type TurnEnd = { ms: number; outcome: "ended" | "cancelled" | "failed"; idle: boolean };
+
+const LABEL_MAX = 120;
 const AUTH_REQUIRED = -32000;
 const STDERR_KEEP = 4000;
 
@@ -94,8 +112,9 @@ function isAuthError(err: unknown): boolean {
  * the session is `resumable`: `wake()` starts a new process and restores the
  * conversation in it.
  *
- * Emits `exit` (code) and `status` like the PTY session, `turn` when a turn
- * ends and `change` whenever something worth saving changed. Nothing here
+ * Emits `exit` (code) and `status` like the PTY session, `turn` (a `TurnEnd`)
+ * when a turn ends, `needs` (the tool's title) when the agent starts waiting
+ * for a permission, and `change` whenever something worth saving changed. Nothing here
  * throws out of an event handler: a launch failure, a crash or a broken pipe
  * ends up as `error` on the session and an error notice in the thread.
  */
@@ -122,6 +141,11 @@ export class AcpSession extends EventEmitter {
   private renamed = false;
   private readonly startTimeoutMs: number;
   private readonly relaunch?: () => Promise<{ command: string; args: string[] }>;
+  private readonly mcpSource?: () => readonly McpServer[];
+  private readonly checkpoint?: AcpSessionSpec["checkpoint"];
+  private readonly checkpointTimeoutMs: number;
+  /** The turn whose checkpoint is being taken; its prompt has not gone to the agent yet. */
+  private preparing?: { cancelled: boolean };
   private run: Run = newRun();
   /** The agent's id for this conversation; kept across processes so it can be restored. */
   private acpSessionId?: string;
@@ -142,6 +166,9 @@ export class AcpSession extends EventEmitter {
     this.custom = !!spec.custom;
     this.startTimeoutMs = spec.startTimeoutMs ?? 180_000;
     this.relaunch = spec.relaunch;
+    this.mcpSource = spec.mcpServers;
+    this.checkpoint = spec.checkpoint;
+    this.checkpointTimeoutMs = spec.checkpointTimeoutMs ?? 5000;
 
     const restored = spec.restored;
     this.thread = restored?.thread ?? new Thread();
@@ -278,9 +305,12 @@ export class AcpSession extends EventEmitter {
       throw new Error(`it speaks ACP version ${init.protocolVersion}, maestro needs ${acp.PROTOCOL_VERSION}`);
     }
 
+    this.thread.setPromptImage(init.agentCapabilities?.promptCapabilities?.image === true);
+
+    const mcpServers = this.mcpServers();
     const opened =
-      (restore && this.acpSessionId ? await this.restoreSession(run, agent, init, this.acpSessionId) : undefined) ??
-      (await this.newSession(run, agent, restore));
+      (restore && this.acpSessionId ? await this.restoreSession(run, agent, init, this.acpSessionId, mcpServers) : undefined) ??
+      (await this.newSession(run, agent, restore, mcpServers));
     clearTimeout(run.startTimer);
     if (run.over || this.status !== "starting") return; // killed or failed meanwhile
 
@@ -302,7 +332,8 @@ export class AcpSession extends EventEmitter {
     run: Run,
     agent: acp.ClientConnection["agent"],
     init: acp.InitializeResponse,
-    sessionId: string
+    sessionId: string,
+    mcpServers: acp.McpServer[]
   ): Promise<SessionSetup | undefined> {
     const caps = init.agentCapabilities;
     // A failed restore is not fatal unless the agent itself is gone or wants a sign-in.
@@ -312,7 +343,7 @@ export class AcpSession extends EventEmitter {
     run.sessionId = sessionId;
     if (caps?.sessionCapabilities?.resume) {
       try {
-        return await agent.request(acp.methods.agent.session.resume, { sessionId, cwd: this.cwd, mcpServers: [] });
+        return await agent.request(acp.methods.agent.session.resume, { sessionId, cwd: this.cwd, mcpServers });
       } catch (err) {
         giveUp(err);
       }
@@ -321,7 +352,7 @@ export class AcpSession extends EventEmitter {
       // The agent sends the whole conversation again; the thread already has it.
       run.replaying = true;
       try {
-        const res = await agent.request(acp.methods.agent.session.load, { sessionId, cwd: this.cwd, mcpServers: [] });
+        const res = await agent.request(acp.methods.agent.session.load, { sessionId, cwd: this.cwd, mcpServers });
         // Replayed updates that arrived together with the answer are still being handed out.
         await new Promise((resolve) => setImmediate(resolve));
         return res ?? {};
@@ -335,8 +366,26 @@ export class AcpSession extends EventEmitter {
     return undefined;
   }
 
-  private async newSession(run: Run, agent: acp.ClientConnection["agent"], restore: boolean): Promise<SessionSetup> {
-    const session = await agent.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers: [] });
+  /** The user's enabled MCP servers for this start; one that cannot be found is skipped with a notice. */
+  private mcpServers(): acp.McpServer[] {
+    try {
+      const { servers, skipped } = resolveMcpServers(this.mcpSource?.() ?? [], this.cwd, this.env.PATH ?? "");
+      for (const s of skipped) {
+        this.thread.notice("info", `The MCP server "${s.name}" was skipped: ${s.command} was not found.`);
+      }
+      return servers;
+    } catch {
+      return [];
+    }
+  }
+
+  private async newSession(
+    run: Run,
+    agent: acp.ClientConnection["agent"],
+    restore: boolean,
+    mcpServers: acp.McpServer[]
+  ): Promise<SessionSetup> {
+    const session = await agent.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers });
     run.sessionId = session.sessionId;
     if (restore && !run.over) {
       this.thread.notice(
@@ -385,17 +434,19 @@ export class AcpSession extends EventEmitter {
    * Send a message. It starts a turn at once when the agent is idle; otherwise
    * it is queued and sent when the agent is ready for it (the running turn
    * ended, the session started, or a resumable session woke up — which this
-   * call begins). `files` are paths relative to `workDir`, already checked.
+   * call begins). `files` are paths relative to `workDir`, already checked;
+   * so are `images`, which are refused when the agent does not take them.
    */
-  prompt(text: string, files: string[] = []): PromptResult {
+  prompt(text: string, files: string[] = [], images: PromptImage[] = []): PromptResult {
     if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
     if (this.status === "exited" && !this.resumable) throw new Error(this.thread.error || "This session has ended");
+    if (images.length > 0 && !this.thread.promptImage) throw new Error(`${this.agent} does not accept images.`);
 
     if (this.canSend() && this.thread.queue.length === 0) {
-      this.send(text, files);
+      this.send(text, files, images);
       return { queued: false };
     }
-    this.thread.enqueue(text, files);
+    this.thread.enqueue(text, files, images);
     if (this.status === "exited") this.wake();
     else this.drain();
     return { queued: true };
@@ -422,6 +473,8 @@ export class AcpSession extends EventEmitter {
   cancel(): void {
     this.thread.clearQueue();
     const run = this.run;
+    // The prompt of this turn is not with the agent yet: it is simply not sent.
+    if (this.preparing) this.preparing.cancelled = true;
     if (!this.thread.activeTurn || run.over || !run.conn || !run.sessionId) return;
     this.settleWaiting();
     this.thread.cancelPermissions();
@@ -549,36 +602,85 @@ export class AcpSession extends EventEmitter {
   private drain(): void {
     if (!this.canSend()) return;
     const next = this.thread.dequeue();
-    if (next) this.send(next.text, next.files ?? []);
+    if (next) this.send(next.text, next.files ?? [], next.images ?? []);
   }
 
   /** Start a turn. The caller checked `canSend()`. */
-  private send(text: string, files: string[]): void {
+  private send(text: string, files: string[], images: PromptImage[]): void {
     const run = this.run;
+    // A queued message can outlive the agent that accepted its images (a wake with another version).
+    const withImages = this.thread.promptImage ? images : [];
     const prompt: acp.ContentBlock[] = [{ type: "text", text }];
+    for (const image of withImages) prompt.push({ type: "image", mimeType: image.mime, data: image.data });
     for (const rel of files) {
       prompt.push({ type: "resource_link", uri: pathToFileURL(path.join(this.workDir, rel)).href, name: rel });
     }
-    this.thread.startTurn(text);
-    run
-      .conn!.agent.request(acp.methods.agent.session.prompt, { sessionId: run.sessionId!, prompt })
-      .then(
-        (res) => {
-          if (run.over) return;
-          this.settleWaiting();
-          this.thread.endTurn(res.stopReason);
-          // Only a turn that ended normally sends the next message; after a stop, a refusal or a limit the queue waits.
-          if (res.stopReason === "end_turn") this.drain();
-        },
-        (err) => {
-          this.settleWaiting();
-          // When the agent died, finish() reports it; this would only repeat it.
-          if (run.over || run.failure || run.killed || run.conn?.signal.aborted) return;
-          const message = errorText(err);
-          this.thread.failTurn(isAuthError(err) ? `Not signed in to ${this.agent}: ${message}` : message);
-        }
-      )
-      .finally(() => this.emit("turn"));
+    const turn = this.thread.userTurns() + 1;
+    const startedAt = Date.now();
+    this.thread.startTurn(text, withImages.length);
+    if (withImages.length < images.length) {
+      this.thread.notice("info", `The images were not sent: ${this.agent} does not accept images.`);
+    }
+    let outcome: TurnEnd["outcome"] = "failed";
+    const done = () => {
+      const end: TurnEnd = { ms: Date.now() - startedAt, outcome, idle: !this.thread.activeTurn };
+      this.emit("turn", end);
+    };
+    const dispatch = () => {
+      run
+        .conn!.agent.request(acp.methods.agent.session.prompt, { sessionId: run.sessionId!, prompt })
+        .then(
+          (res) => {
+            if (run.over) return;
+            outcome = res.stopReason === "cancelled" ? "cancelled" : "ended";
+            this.settleWaiting();
+            this.thread.endTurn(res.stopReason);
+            // Only a turn that ended normally sends the next message; after a stop, a refusal or a limit the queue waits.
+            if (res.stopReason === "end_turn") this.drain();
+          },
+          (err) => {
+            this.settleWaiting();
+            // When the agent died, finish() reports it; this would only repeat it.
+            if (run.over || run.failure || run.killed || run.conn?.signal.aborted) return;
+            const message = errorText(err);
+            this.thread.failTurn(isAuthError(err) ? `Not signed in to ${this.agent}: ${message}` : message);
+          }
+        )
+        .finally(done);
+    };
+    if (!this.checkpoint) return dispatch();
+
+    // The checkpoint comes first; the turn already counts as running, so nothing else is sent meanwhile.
+    const preparing = { cancelled: false };
+    this.preparing = preparing;
+    void this.takeCheckpoint(turn, text).then(() => {
+      if (this.preparing === preparing) this.preparing = undefined;
+      if (run.over) return done(); // the agent went away meanwhile; finish() closed the turn
+      if (preparing.cancelled) {
+        outcome = "cancelled";
+        this.thread.endTurn("cancelled");
+        return done();
+      }
+      dispatch();
+    });
+  }
+
+  /** Run the checkpoint hook: at most `checkpointTimeoutMs`, and no failure of it reaches the turn. */
+  private takeCheckpoint(turn: number, text: string): Promise<void> {
+    const flat = text.replace(/\s+/g, " ").trim();
+    const label = flat.length > LABEL_MAX ? flat.slice(0, LABEL_MAX - 1) + "…" : flat;
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, this.checkpointTimeoutMs);
+      const settle = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      try {
+        this.checkpoint!(this.workDir, this.id, turn, label).then(settle, settle);
+      } catch {
+        settle();
+      }
+    });
   }
 
   private askPermission(
@@ -589,6 +691,8 @@ export class AcpSession extends EventEmitter {
     if (run.over || run.replaying || signal.aborted) return Promise.resolve({ outcome: { outcome: "cancelled" } });
     this.lastDataAt = Date.now();
     const id = this.thread.addPermission(params);
+    const asked = this.thread.get(id);
+    this.emit("needs", asked?.kind === "permission" ? asked.title : "");
     return new Promise((resolve) => {
       const answer = (outcome: acp.RequestPermissionOutcome) => {
         signal.removeEventListener("abort", onAbort);

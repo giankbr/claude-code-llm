@@ -182,8 +182,10 @@ function forest(sessions: SessionMeta[]): Array<{ s: SessionMeta; depth: number 
   const children = new Map<string, SessionMeta[]>();
   const roots: SessionMeta[] = [];
   for (const s of sessions) {
-    if (s.parentId && byId.has(s.parentId)) {
-      (children.get(s.parentId) ?? children.set(s.parentId, []).get(s.parentId)!).push(s);
+    // A helper terminal is listed under its thread, like a child.
+    const above = s.attachedTo ?? s.parentId;
+    if (above && byId.has(above)) {
+      (children.get(above) ?? children.set(above, []).get(above)!).push(s);
     } else {
       roots.push(s);
     }

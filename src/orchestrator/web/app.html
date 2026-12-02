@@ -23,29 +23,66 @@
     --primary:#3b9eff; --primary-fill:#0d74ce; --primary-fill-hover:#0e6abe;
     --success:#22c55e; --warning:#eab305; --destructive:#ef4444; --diff-added:#69d390; --diff-removed:#f47f7f;
     --diff-added-bg:rgba(105,211,144,.11); --diff-removed-bg:rgba(239,68,68,.13);
-    --hover:rgba(229,229,230,.03); --hover-pop:rgba(229,229,230,.06);
-    --edge:rgba(229,229,230,.09);
+    --hover:rgba(var(--ink),.03); --hover-pop:rgba(var(--ink),.06);
+    --edge:rgba(var(--ink),.09);
     --radius:8px;
     --ease-out:cubic-bezier(.23,1,.32,1);
     --shadow-emboss:0 1px 2px rgba(0,0,0,.22),0 4px 8px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 1px rgba(0,0,0,.16);
     --shadow-emboss-hover:0 1px 2px rgba(0,0,0,.26),0 5px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(0,0,0,.2);
     --shadow-control:0 0 0 .5px var(--popover-edge),0 1px 2px rgba(0,0,0,.5);
     --shadow-pop:0 0 0 .5px var(--popover-edge),0 12px 32px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4);
-    --keycap-shadow:inset 0 1px 0 rgba(229,229,230,.08),0 1px 2px rgba(0,0,0,.25);
+    --keycap-shadow:inset 0 1px 0 rgba(var(--ink),.08),0 1px 2px rgba(0,0,0,.25);
     --fsans:"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
     --fmono:"Paper Mono","JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
     --col:768px; --read:14px;
+    --ink:229,229,230; --side:var(--bg); --box:#111213; --box2:#0d0e0f; --ctl-hover:#272829; --logo:#d2d3d5;
+    --shadow-box:0 4px 16px rgba(0,0,0,.35); --scrim:rgba(0,0,0,.45);
+    --warn-wash:var(--warn-wash); --sbar:#434b59; --sbar-fg:#e6e9ee;
+    --hk:#f47f8e; --hs:#9ecbff; --hn:#79b8ff; --ht:#ffab70; --hf:#b392f0;
+    --ic-blue:#5aa2f5; --ic-yellow:#e2b93d; --ic-orange:#f0834d; --ic-green:#5cc98a; --ic-purple:#a78bfa; --ic-red:#ef6b73; --ic-cyan:#58c4dc; --ic-gray:#8a8f98; --ic-folder:#7f9cc9;
+    --a0:#5b6069; --a1:#ef4444; --a2:#22c55e; --a3:#eab305; --a4:#3b9eff; --a5:#a78bfa; --a6:#38bdf8; --a7:#e5e5e6;
+    --a8:#8a8f98; --a9:#fca5a5; --a10:#86efac; --a11:#fde047; --a12:#93c5fd; --a13:#d8b4fe; --a14:#7dd3fc; --a15:#ffffff;
+    color-scheme:dark;
   }
+  /* Troupe Light: page #fcfcfc, cards white, shell #f6f6f6, hairline #ededed, ink #202020 / #646464, the same blue fill */
+  :root[data-theme="light"]{
+    --bg:#fcfcfc; --card:#ffffff; --popover:#ffffff; --muted:#ebebeb;
+    --border:#ededed; --field-border:#8d8d8d; --popover-edge:#d9d9d9;
+    --fg:#202020; --fg2:#474747; --mfg:#646464; --dfg:#8d8d8d;
+    --primary:#026ec6;
+    --success:#15803d; --warning:#8a5a00; --destructive:#c4262e; --diff-added:#1a7f37; --diff-removed:#cf222e;
+    --diff-added-bg:rgba(26,127,55,.13); --diff-removed-bg:rgba(207,34,46,.11);
+    --hover:rgba(32,32,32,.04); --hover-pop:rgba(32,32,32,.07);
+    --edge:rgba(32,32,32,.11);
+    --shadow-control:0 0 0 1px rgba(32,32,32,.1),0 1px 1px rgba(0,0,0,.12);
+    --shadow-pop:0 0 0 .5px #cfcfcf,0 12px 32px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.08);
+    --keycap-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 0 .5px rgba(32,32,32,.1),0 1px 2px rgba(0,0,0,.12);
+    --ink:32,32,32; --side:#f6f6f6; --box:#ffffff; --box2:#f6f6f6; --ctl-hover:#e2e2e2; --logo:#202020;
+    --shadow-box:0 2px 10px rgba(0,0,0,.07); --scrim:rgba(0,0,0,.25);
+    --warn-wash:rgba(180,120,0,.14); --sbar:#e3e7ee; --sbar-fg:#2a3340;
+    --hk:#cf222e; --hs:#0a3069; --hn:#0550ae; --ht:#953800; --hf:#8250df;
+    --ic-blue:#1d6fd6; --ic-yellow:#946800; --ic-orange:#c2501c; --ic-green:#1a7f37; --ic-purple:#7c4ddb; --ic-red:#c4262e; --ic-cyan:#0b7285; --ic-gray:#6e6e6e; --ic-folder:#5578ad;
+    --a0:#3a3a3a; --a1:#c4262e; --a2:#1a7f37; --a3:#8a5a00; --a4:#026ec6; --a5:#7c4ddb; --a6:#0b7285; --a7:#474747;
+    --a8:#646464; --a9:#cf222e; --a10:#15803d; --a11:#946800; --a12:#1d6fd6; --a13:#8250df; --a14:#0e7490; --a15:#202020;
+    color-scheme:light;
+  }
+  :root[data-theme="light"] *::-webkit-scrollbar-thumb{background-color:rgba(32,32,32,.2)}
+  :root[data-theme="light"] .glow{filter:invert(1)}
+  :root[data-theme="light"] .bubble{background:#efefef}
+  :root[data-theme="light"] .sw{background:rgba(32,32,32,.28)}
+  :root[data-theme="light"] .sw[aria-checked="true"]{background:var(--primary-fill)}
+  :root[data-theme="light"] .ptile:not(.plain),:root[data-theme="light"] .ext{color:#fff}
+  :root[data-theme="light"] .btn.primary:disabled{background:#e4e4e4;color:#8d8d8d}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{background:var(--bg);color:var(--fg);font:14px/20px var(--fsans);-webkit-font-smoothing:antialiased;overflow:hidden}
   ::selection{background:rgba(59,158,255,.25)}
   *::-webkit-scrollbar{width:8px;height:8px}
-  *::-webkit-scrollbar-thumb{background:rgba(229,229,230,.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover{background:rgba(229,229,230,.24);background-clip:padding-box}
+  *::-webkit-scrollbar-thumb{background:rgba(var(--ink),.14);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover{background:rgba(var(--ink),.24);background-clip:padding-box}
   *::-webkit-scrollbar-corner{background:transparent}
   button,select,input,textarea{font:inherit;color:inherit;outline:none}
-  :focus-visible{outline:2px solid rgba(229,229,230,.45);outline-offset:2px}
+  :focus-visible{outline:2px solid rgba(var(--ink),.55);outline-offset:2px}
   [hidden]{display:none!important}
   svg.i{flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .i14{width:14px;height:14px}.i16{width:16px;height:16px}.i12{width:12px;height:12px}
@@ -71,7 +108,7 @@
   .btn.primary:hover{background:var(--primary-fill-hover);box-shadow:var(--shadow-emboss-hover)}
   .btn.primary:disabled{background:var(--muted);color:var(--dfg);box-shadow:var(--keycap-shadow);cursor:default;scale:1}
   .btn.secondary{background:var(--muted);color:var(--fg);box-shadow:var(--shadow-control)}
-  .btn.secondary:hover{background:#272829}
+  .btn.secondary:hover{background:var(--ctl-hover)}
   .btn.secondary:disabled{background:var(--muted);color:var(--dfg);cursor:default;scale:1}
   .btn.ghost{background:transparent;color:var(--fg2)}
   .btn.ghost:hover{background:var(--hover-pop);color:var(--fg)}
@@ -92,11 +129,11 @@
   @media(max-width:1100px){
     .app.ctx-open{grid-template-columns:var(--sw) minmax(0,1fr)}
     /* the details panel becomes a drawer */
-    .app.ctx-open .ctx{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:calc(100vw - 48px);z-index:30;background:var(--bg);box-shadow:-16px 0 40px rgba(0,0,0,.55)}
+    .app.ctx-open .ctx{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:calc(100vw - 48px);z-index:30;background:var(--bg);box-shadow:-16px 0 40px var(--scrim)}
   }
 
   /* ---- rail (sidebar-v2: width 248, header 44, nav rows 28, rows 30, 12/16, keycap on the open thread) ---- */
-  aside{border-right:1px solid var(--border);min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+  aside{background:var(--side);border-right:1px solid var(--border);min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
   .shead{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 10px 0 18px}
   .desktop-mac .shead{padding-left:76px}
   .shead .mark{display:flex;color:var(--fg)}
@@ -143,7 +180,7 @@
   .run{color:var(--primary);display:flex}
   .run.q{color:var(--mfg)}
   .newm{display:inline-flex;align-items:center;gap:6px;color:var(--fg);font-size:12px;line-height:16px;white-space:nowrap}
-  .needs{display:inline-flex;align-items:center;gap:5px;height:18px;padding:0 7px;border-radius:999px;background:rgba(234,179,5,.12);color:var(--warning);font-size:12px;line-height:16px;font-weight:500;flex:0 0 auto;white-space:nowrap}
+  .needs{display:inline-flex;align-items:center;gap:5px;height:18px;padding:0 7px;border-radius:999px;background:var(--warn-wash);color:var(--warning);font-size:12px;line-height:16px;font-weight:500;flex:0 0 auto;white-space:nowrap}
   .lamp{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
   .slot{width:12px;height:12px;display:grid;place-items:center;flex:0 0 auto}
   .rail-empty{color:var(--mfg);font-size:12px;line-height:16px;padding:8px 12px}
@@ -157,7 +194,7 @@
   .app.mini .sec-h{padding:12px 0 0;justify-content:center}.app.mini .sec-h .iconbtn{margin:0}
   .app.mini .rail{scrollbar-width:none}
   .app.mini .foot{padding:0;justify-content:center}
-  .app.mini .crow[data-st="working"] .agw::after,.app.mini .crow[data-st="needs"] .agw::after,.app.mini .crow[data-st="new"] .agw::after,.app.mini .crow[data-st="failed"] .agw::after{content:"";position:absolute;right:-4px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--bg)}
+  .app.mini .crow[data-st="working"] .agw::after,.app.mini .crow[data-st="needs"] .agw::after,.app.mini .crow[data-st="new"] .agw::after,.app.mini .crow[data-st="failed"] .agw::after{content:"";position:absolute;right:-4px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px var(--side)}
   .app.mini .crow[data-st="needs"] .agw::after{background:var(--warning)}
   .app.mini .crow[data-st="failed"] .agw::after{background:var(--destructive)}
   /* desktop: the traffic lights sit over the collapsed rail, so the toggle moves into the tab bar */
@@ -171,7 +208,7 @@
   .tabbar{display:flex;align-items:center;gap:4px;padding:0 8px 0 12px;border-bottom:1px solid var(--border);min-width:0}
   .tabs{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;padding:4px 0}
   .tabs::-webkit-scrollbar{display:none}
-  .tab{display:flex;align-items:center;height:28px;border-radius:8px;color:var(--mfg);flex:0 1 auto;min-width:64px;max-width:232px;transition:background-color .15s var(--ease-out)}
+  .tab{display:flex;align-items:center;height:28px;border-radius:8px;color:var(--mfg);flex:0 1 auto;min-width:104px;max-width:232px;transition:background-color .15s var(--ease-out)}
   .tab:hover{background:var(--hover);color:var(--fg2)}
   .tab.on{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg);flex-shrink:0;max-width:260px}
   .tsel{display:flex;align-items:center;gap:8px;height:28px;padding:0 0 0 10px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:12px;line-height:16px;min-width:0;flex:1 1 auto;cursor:pointer;text-align:left}
@@ -202,7 +239,7 @@
   .glow{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   /* three rings of a dome rising from the bottom right: dots, then plus signs, then small rings (CSS only) */
   .glow::before,.glow::after,.glow i{content:"";position:absolute;inset:0;background-size:6px 6px}
-  .glow::before{background-image:radial-gradient(circle,rgba(229,229,230,.15) .6px,transparent 1px);
+  .glow::before{background-image:radial-gradient(circle,rgba(var(--ink),.15) .6px,transparent 1px);
     mask-image:radial-gradient(ellipse 92% 92% at 86% 128%,#000 97%,transparent 98.5%)}
   .glow i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M3 1v4M1 3h4' stroke='%23e5e5e6' stroke-opacity='.17' stroke-width='.7'/%3E%3C/svg%3E");
     mask-image:radial-gradient(ellipse 70% 72% at 90% 128%,#000 96%,transparent 98.5%)}
@@ -210,7 +247,7 @@
     mask-image:radial-gradient(ellipse 50% 52% at 96% 128%,#000 95%,transparent 98.5%);animation:breathe 8s ease-in-out infinite}
   @keyframes breathe{50%{opacity:.6}}
   .launch{position:relative;width:100%;max-width:calc(var(--col) + 40px);margin:auto;padding:12vh 20px 40px;display:flex;flex-direction:column;align-items:stretch}
-  .launch .bigmark{align-self:center;color:#d2d3d5;display:flex}
+  .launch .bigmark{align-self:center;color:var(--logo);display:flex}
   .launch h1{margin:24px 0 30px;font-size:20px;line-height:28px;font-weight:400;letter-spacing:-.005em;text-align:center;color:var(--fg);text-wrap:balance;overflow-wrap:anywhere}
   .lerr{margin:10px 12px 0;color:var(--destructive);font-size:12px;line-height:16px;display:flex;gap:6px;align-items:flex-start;overflow-wrap:anywhere}
   .lerr svg{margin-top:1px}
@@ -226,16 +263,16 @@
   .cnote.bad{color:var(--destructive)}
   .cnote.ask{align-items:center;padding:4px 4px 4px 10px}
   .cnote .btn{flex:0 0 auto}
-  .cshell{max-width:var(--col);margin:0 auto;border-radius:20px;background:rgba(229,229,230,.028);box-shadow:inset 0 0 0 1px var(--edge);padding:6px;position:relative}
-  .launch .cshell{max-width:none;margin:0;background:#0d0e0f}
-  .cbox{border-radius:14px;background:#111213;box-shadow:0 0 0 1px var(--edge),0 4px 16px rgba(0,0,0,.35);padding:14px 8px 8px 16px;position:relative}
+  .cshell{max-width:var(--col);margin:0 auto;border-radius:20px;background:rgba(var(--ink),.028);box-shadow:inset 0 0 0 1px var(--edge);padding:6px;position:relative}
+  .launch .cshell{max-width:none;margin:0;background:var(--box2)}
+  .cbox{border-radius:14px;background:var(--box);box-shadow:0 0 0 1px var(--edge),var(--shadow-box);padding:14px 8px 8px 16px;position:relative}
   .cbox textarea{display:block;width:100%;border:0;background:transparent;resize:none;font-size:14px;line-height:22px;max-height:160px;padding:0 36px 0 0;color:var(--fg)}
   .launch .cbox{padding:16px 8px 8px 18px}
   .launch .cbox textarea{font-size:16px;line-height:24px}
   .cbox textarea::placeholder{color:var(--mfg)}
   /* the box carries the focus edge, not the bare textarea */
   .cbox textarea:focus-visible{outline:none}
-  .cbox:has(textarea:focus-visible){box-shadow:0 0 0 1px rgba(229,229,230,.22),0 4px 16px rgba(0,0,0,.35)}
+  .cbox:has(textarea:focus-visible){box-shadow:0 0 0 1px rgba(var(--ink),.26),var(--shadow-box)}
   .ring{position:absolute;right:14px;top:15px;width:18px;height:18px;display:grid;place-items:center;color:var(--mfg)}
   .launch .ring{top:19px}
   .ring svg{width:16px;height:16px;transform:rotate(-90deg)}
@@ -249,11 +286,12 @@
   .pill>span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
   .pill .dim{color:var(--mfg)}
   button.pill{cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .pill .pn{opacity:.75}.pill .pn::after{content:":"}
   button.pill:hover,button.pill[aria-expanded="true"]{background:var(--hover-pop);color:var(--fg)}
   button.pill:disabled{cursor:default;color:var(--dfg);background:transparent}
   .pill.sq{width:32px;height:32px;padding:0;justify-content:center}
   /* a permissive mode is said in the warning role, with a shield */
-  button.pill.warn{background:rgba(234,179,5,.12);color:var(--warning);font-weight:500;padding:0 12px 0 10px}
+  button.pill.warn{background:var(--warn-wash);color:var(--warning);font-weight:500;padding:0 12px 0 10px}
   button.pill.warn:hover,button.pill.warn[aria-expanded="true"]{background:rgba(234,179,5,.18);color:var(--warning)}
   .cright{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 1 auto;padding-left:8px;min-width:0}
   .creason{color:var(--mfg);font-size:12px;line-height:16px;text-align:right;min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
@@ -301,7 +339,7 @@
   .acm .none{padding:10px 8px;color:var(--mfg);font-size:12px;line-height:16px;overflow-wrap:anywhere}
   .acm .none.bad{color:var(--destructive)}
   /* a file named in a sent message */
-  .fchip{display:inline-block;font:500 .85em/1.5 var(--fmono);background:rgba(229,229,230,.07);box-shadow:inset 0 0 0 1px rgba(229,229,230,.09);border-radius:6px;padding:0 .45em;margin:0 .05em;vertical-align:baseline}
+  .fchip{display:inline-block;font:500 .85em/1.5 var(--fmono);background:rgba(var(--ink),.07);box-shadow:inset 0 0 0 1px rgba(var(--ink),.09);border-radius:6px;padding:0 .45em;margin:0 .05em;vertical-align:baseline}
   /* an item the palette's message search jumped to */
   .flash{box-shadow:0 0 0 6px rgba(59,158,255,.1),0 0 0 7px rgba(59,158,255,.32);border-radius:8px;background:rgba(59,158,255,.1)}
   .msg.user.flash{box-shadow:none;background:none}.msg.user.flash .bubble{box-shadow:0 0 0 2px rgba(59,158,255,.6)}
@@ -337,14 +375,14 @@
   .md li::marker{color:var(--fg)}
   .md a{color:var(--primary);text-decoration:none}.md a:hover{text-decoration:underline}
   .md strong{font-weight:600}
-  .md code{font:500 .85em/1.4 var(--fmono);background:rgba(229,229,230,.045);box-shadow:inset 0 0 0 1px rgba(229,229,230,.07);border-radius:6px;padding:.12em .42em;margin:0 .05em}
+  .md code{font:500 .85em/1.4 var(--fmono);background:rgba(var(--ink),.045);box-shadow:inset 0 0 0 1px rgba(var(--ink),.07);border-radius:6px;padding:.12em .42em;margin:0 .05em}
   .md pre{background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);border-radius:10px;padding:12px 14px;overflow:auto}
   .md pre code{font:12px/20px var(--fmono);background:none;box-shadow:none;padding:0;margin:0;white-space:pre}
   .md .tw{overflow-x:auto;border-radius:10px;box-shadow:inset 0 0 0 1px var(--edge)}
   .md table{border-collapse:collapse;width:100%;font-size:var(--read)}
   .md th,.md td{text-align:left;padding:9px 12px;vertical-align:top}
   .md tr+tr td{border-top:1px solid var(--border)}
-  .md th{font-weight:600;color:var(--fg);background:rgba(229,229,230,.045);border-bottom:1px solid var(--border)}
+  .md th{font-weight:600;color:var(--fg);background:rgba(var(--ink),.045);border-bottom:1px solid var(--border)}
   /* the work of a turn: one line when finished, the steps when open */
   .work{display:flex;flex-direction:column;gap:4px;min-width:0}
   .wh,.rh,.trow{display:flex;align-items:center;gap:8px;height:28px;border:0;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:pointer;padding:0 8px;margin-left:-8px;border-radius:7px;text-align:left;min-width:0;transition:background-color .15s var(--ease-out),color .15s var(--ease-out)}
@@ -372,11 +410,11 @@
   button.tool{cursor:pointer;transition:background-color .15s var(--ease-out)}
   button.tool:hover{background:var(--hover-pop)}
   .tool .verb{color:var(--mfg);flex:0 1 auto;min-width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tool .det{font-weight:500;color:var(--fg2);flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool .det{font-weight:500;color:var(--fg2);flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tool .mark{margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:12px;justify-content:flex-end;font-size:12px}
   .tout{margin:2px 0 6px;padding:10px 12px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font:12px/18px var(--fmono);color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
   /* diff card: file + stat, numbered lines, tinted rows */
-  .dcard{border-radius:10px;background:rgba(229,229,230,.012);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;margin:2px 0 4px;min-width:0}
+  .dcard{border-radius:10px;background:rgba(var(--ink),.012);box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;margin:2px 0 4px;min-width:0}
   .dhead{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;font-size:12px;line-height:16px;font-weight:500;color:var(--fg);border-bottom:1px solid var(--edge);min-width:0}
   .dhead .fn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dhead .dir{color:var(--mfg);font-weight:400;min-width:0;flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -398,7 +436,7 @@
   .dl.add{background:var(--diff-added-bg)} .dl.add .sg{color:var(--diff-added)}
   .dl.del{background:var(--diff-removed-bg)} .dl.del .sg{color:var(--diff-removed)}
   /* code ink in diffs: keyword, string, number, type, call, comment */
-  .hk{color:#f47f8e}.hs{color:#9ecbff}.hn{color:#79b8ff}.ht{color:#ffab70}.hf{color:#b392f0}.hc{color:var(--mfg)}
+  .hk{color:var(--hk)}.hs{color:var(--hs)}.hn{color:var(--hn)}.ht{color:var(--ht)}.hf{color:var(--hf)}.hc{color:var(--mfg)}
   .dl.hunk,.dl.meta{color:var(--mfg);padding-left:12px}
   .dl.hunk{margin:2px 0;color:var(--dfg)}
   /* plan: pinned checklist card */
@@ -421,7 +459,7 @@
   .prio.high{background:rgba(239,68,68,.14);color:var(--diff-removed)}
   .prio.medium{background:rgba(234,179,5,.14);color:var(--warning)}
   /* permission: the agent is waiting on the user */
-  .perm{border-radius:14px;background:#111213;padding:14px 16px;box-shadow:0 0 0 1px rgba(234,179,5,.42),0 6px 20px rgba(0,0,0,.4);margin:4px 0}
+  .perm{border-radius:14px;background:var(--box);padding:14px 16px;box-shadow:0 0 0 1px rgba(234,179,5,.5),var(--shadow-box);margin:4px 0}
   .perm-h{display:flex;align-items:center;gap:10px;font-size:12px;line-height:16px;color:var(--mfg)}
   .perm-t{margin-top:10px;font-size:14px;line-height:20px;color:var(--fg);font-weight:500;overflow-wrap:anywhere}
   .perm-d{margin-top:2px;font:12px/18px var(--fmono);color:var(--mfg);overflow-wrap:anywhere}
@@ -461,7 +499,7 @@
   .mi[aria-disabled="true"] svg{opacity:.5}
   .mi .d{color:var(--mfg)}
   .mi span{overflow-wrap:anywhere}
-  .pal-back{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:min(18vh,160px) 16px 16px}
+  .pal-back{position:fixed;inset:0;z-index:70;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:min(18vh,160px) 16px 16px}
   .pal{width:560px;max-width:100%;max-height:min(480px,calc(100vh - 200px));display:flex;flex-direction:column;border-radius:12px;background:var(--popover);box-shadow:var(--shadow-pop);overflow:hidden;animation:pop .14s var(--ease-out)}
   .pal-in{display:flex;align-items:center;gap:10px;height:44px;flex:0 0 auto;padding:0 12px 0 14px;border-bottom:1px solid var(--border);color:var(--mfg)}
   .pal-in input{flex:1;min-width:0;border:0;background:transparent;font-size:14px;line-height:20px;color:var(--fg);padding:0}
@@ -528,8 +566,6 @@
   kbd{display:inline-block;background:var(--muted);box-shadow:var(--keycap-shadow);border-radius:4px;padding:0 5px;font:12px/18px var(--fmono);color:var(--fg2)}
 
   /* file diff: a large panel over the thread area */
-  .diffp{position:absolute;left:0;right:0;top:44px;bottom:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;min-height:0}
-  .diffh{height:40px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px;min-width:0}
   .diffh .dp{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg2);direction:rtl;text-align:left}
   .diffh .sp{margin-left:auto}
   .diffb{flex:1;min-height:0;overflow:auto}
@@ -537,6 +573,285 @@
   .diffb .dnote{border-bottom:1px solid var(--border)}
   .diffb .worked,.diffb .nerr{padding:20px 16px}
   .diffb:focus-visible{outline-offset:-2px}
+
+  /* ================= round 3 ================= */
+  .caps{text-transform:uppercase;letter-spacing:.06em}
+  main{grid-template-rows:44px minmax(0,1fr) auto auto auto}
+  /* sidebar: Projects | Chats, chat search, footer with settings */
+  .sseg{display:flex;gap:4px;padding:0 8px 2px;flex:0 0 auto}
+  .sseg button{flex:1 1 0;height:28px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;background:transparent;color:var(--mfg);font-size:12px;line-height:16px;cursor:pointer;transition:background-color .15s var(--ease-out)}
+  .sseg button:hover{background:var(--hover);color:var(--fg2)}
+  .sseg button[aria-selected="true"]{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .sec-h{height:36px;padding-top:8px}
+  .sec-h span{font-size:12px}
+  .csearch{display:flex;align-items:center;gap:8px;height:30px;margin:0 8px 4px;padding:0 10px;border-radius:8px;background:rgba(var(--ink),.04);color:var(--mfg);flex:0 0 auto}
+  .csearch:focus-within{box-shadow:inset 0 0 0 1px var(--field-border)}
+  .csearch input{flex:1;min-width:0;border:0;background:transparent;font-size:12px;line-height:16px;color:var(--fg);padding:0}
+  .csearch input::placeholder{color:var(--mfg)}
+  .csearch input:focus-visible{outline:none}
+  .cgh{height:28px;display:flex;align-items:flex-end;padding:0 12px 6px;color:var(--mfg);font-size:12px;line-height:16px}
+  .crow.flat{padding-left:12px}
+  .crow .proj{color:var(--mfg);flex:0 100 auto;min-width:28px;max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crow.flat .ttl{flex:1 1 auto}
+  .crow .ttl{color:inherit}
+  .prow .pname{min-width:40px}
+  .ptrail{min-width:0;overflow:hidden}
+  .foot{padding:0 6px 0 21px}
+  .foot .fstat{display:flex;align-items:center;gap:8px;min-width:0;flex:1;overflow:hidden}
+  .foot .fstat .lbl{overflow:hidden;text-overflow:ellipsis}
+  .foot .iconbtn{margin-left:auto}
+  .app.mini .sseg{visibility:hidden}
+  .app.mini .csearch{display:none}
+  .app.mini .sec-h{padding:8px 0 0}
+  .app.mini .sec-h .iconbtn{display:none}
+  .app.mini .sec-h::after{content:"";width:20px;height:1px;background:var(--border)}
+  .app.mini .cgh{visibility:hidden;height:8px;padding:0}
+  .app.mini .foot{height:auto;flex-direction:column-reverse;gap:4px;padding:6px 0}
+  .app.mini .foot .fstat{flex:0 0 auto;height:20px}
+  .app.mini .foot .iconbtn{margin:0}
+  .app.mini .proj{display:none}
+  /* tabs of every kind */
+  .tk{display:grid;place-items:center;width:14px;height:14px;flex:0 0 auto;color:var(--mfg)}
+  .tab.on .tk{color:var(--fg2)}
+  .tright .iconbtn[aria-pressed="true"]{background:var(--hover-pop);color:var(--fg)}
+  /* panes: file, history, changes, settings fill the thread area */
+  .threadbody.pane{padding:0;overflow:hidden;display:flex;flex-direction:column}
+  .phead{height:40px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px;color:var(--mfg);min-width:0}
+  .phead .pt{font-size:14px;line-height:20px;font-weight:600;color:var(--fg);white-space:nowrap}
+  .phead .pp{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fmono)}
+  .phead .pp b{font-weight:500;color:var(--fg2)}
+  .phead .sp{flex:1}
+  .phead .seg{margin:0}
+  .phead .seg button{display:inline-flex;align-items:center;gap:6px}
+  .field{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:8px;background:rgba(var(--ink),.045);color:var(--mfg);min-width:0}
+  .field:focus-within{box-shadow:inset 0 0 0 1px var(--field-border)}
+  .field input{flex:1;min-width:0;border:0;background:transparent;font-size:12px;line-height:16px;color:var(--fg);padding:0}
+  .field input::placeholder{color:var(--mfg)}
+  .field input:focus-visible{outline:none}
+  .pbody{flex:1;min-height:0;display:flex;min-width:0}
+  .pscroll{flex:1;min-width:0;min-height:0;overflow:auto}
+  .pscroll:focus-visible{outline-offset:-2px}
+  .pmsg{padding:28px 20px;color:var(--mfg);font-size:14px;line-height:20px;display:flex;align-items:center;gap:8px}
+  .pmsg.bad{color:var(--destructive)}
+  .pnote{padding:8px 16px;color:var(--mfg);font-size:12px;line-height:16px;border-bottom:1px solid var(--border);flex:0 0 auto}
+  /* code viewer */
+  .code{display:inline-block;min-width:100%;font:12.5px/21px var(--fmono);color:var(--fg2);white-space:pre;tab-size:2;padding:8px 0 28px}
+  .cl{display:block;padding-right:20px}
+  .cl .ln{display:inline-block;min-width:56px;padding-right:18px;text-align:right;color:var(--dfg);user-select:none}
+  /* markdown preview + contents */
+  .doc{padding:26px 36px 56px}
+  .doc .md{max-width:760px;font-size:calc(var(--read) + 1px);line-height:1.7}
+  .doc .md h1{font-size:1.9em;letter-spacing:-.02em;margin-top:0}
+  .doc .md h2{font-size:1.4em;margin-top:36px;letter-spacing:-.015em}
+  .doc .md h3{font-size:1.15em;margin-top:28px}
+  .doc .md h4{font-size:1em}
+  .doc .md pre{padding:16px 18px}
+  .doc .md pre code{font-size:12.5px;line-height:22px}
+  .toc{width:248px;flex:0 0 auto;border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+  .toc-h{height:44px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:14px;line-height:20px;font-weight:500;color:var(--fg);border-bottom:1px solid var(--border)}
+  .toc-l{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:1px}
+  .toc-i{min-height:30px;display:block;width:100%;border:0;border-radius:8px;background:transparent;color:var(--fg2);font-size:13px;line-height:18px;text-align:left;padding:6px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toc-i:hover{background:var(--hover-pop);color:var(--fg)}
+  .toc-i.on{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .toc-i:focus-visible{outline-offset:-2px}
+  .imgview{flex:1;min-height:0;display:grid;place-items:center;padding:24px;overflow:auto;
+    background-image:linear-gradient(45deg,rgba(var(--ink),.04) 25%,transparent 25%,transparent 75%,rgba(var(--ink),.04) 75%),linear-gradient(45deg,rgba(var(--ink),.04) 25%,transparent 25%,transparent 75%,rgba(var(--ink),.04) 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+  .imgview img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;box-shadow:0 0 0 1px var(--edge)}
+  @media(max-width:1250px){.toc{display:none}}
+  /* explorer */
+  .xp{display:flex;flex-direction:column;min-height:0;flex:1;margin:0 -12px}
+  .xp .field{margin:0 12px 8px;flex:0 0 auto}
+  .xtree{flex:1;min-height:0;overflow:auto;padding:0 6px 12px;display:flex;flex-direction:column}
+  .xr{height:26px;width:100%;flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 8px 0 calc(6px + var(--d,0) * 14px);border:0;border-radius:6px;background:transparent;color:var(--fg2);font-size:13px;line-height:16px;text-align:left;cursor:pointer;min-width:0}
+  .xr:hover{background:var(--hover-pop);color:var(--fg)}
+  .xr:focus-visible{outline-offset:-2px}
+  .xr.sel{background:var(--muted);box-shadow:var(--keycap-shadow);color:var(--fg)}
+  .xr.ign{color:var(--dfg)}
+  .xr.ign svg.fi{opacity:.5}
+  .xr .chv{width:14px;height:14px}
+  .xr .xn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .xr .xd{color:var(--mfg);min-width:0;flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+  svg.fi{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .xnote{padding:6px 12px;color:var(--mfg);font-size:12px;line-height:16px;display:flex;gap:8px;align-items:center}
+  .xnote.bad{color:var(--destructive)}
+  .xgh{padding:10px 10px 4px;color:var(--mfg);font-size:12px;line-height:16px}
+  /* right panel */
+  .ctx{padding:0 12px 0;gap:0}
+  .ctxhead{margin:0 -4px 0 0;padding:0;gap:8px}
+  .ctxhead .seg{margin:0;flex:1;min-width:0;background:rgba(var(--ink),.04);border-radius:8px;padding:2px}
+  .ctxhead .seg button{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+  .ctxhead .xt{padding-left:4px;color:var(--mfg);font-size:12px;flex:1}
+  .ctxbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;overflow:auto;margin:0 -12px;padding:4px 12px 12px}
+  .ctxbody.fix{overflow:hidden;padding-bottom:0}
+  /* changes (panel and tab), after the git panel */
+  .gitbox{display:flex;flex-direction:column;min-height:0;flex:1;min-width:0}
+  .gtop{display:flex;flex-direction:column;gap:8px;padding:2px 0 10px;flex:0 0 auto}
+  .gbr{display:flex;align-items:center;gap:8px;min-height:28px;font-size:14px;line-height:20px;color:var(--fg);padding:0 4px;min-width:0}
+  .gbr svg{color:var(--mfg)}
+  .gbr .bn{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gbr .from{color:var(--mfg);font-size:12px;white-space:nowrap}
+  .gbr .rs{margin-left:auto;color:var(--mfg);font-size:12px;white-space:nowrap}
+  .gch{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px;color:var(--mfg);font-size:12px;line-height:16px;border-top:1px solid var(--border);flex:0 0 auto;margin:0 -12px;padding:0 16px}
+  .gch .v{margin-left:auto;font-family:var(--fmono)}
+  .glist{flex:1 1 60px;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:1px;margin:0 -6px;padding:0 0 8px}
+  .gempty{padding:28px 8px;text-align:center;color:var(--mfg);font-size:12px;line-height:16px}
+  .gform{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border);margin:0 -12px;padding:12px 12px 12px}
+  .gin{display:block;width:100%;height:32px;padding:0 10px;border-radius:8px;background:rgba(var(--ink),.045);border:1px solid transparent;font-size:14px;line-height:20px;color:var(--fg)}
+  textarea.gin{height:64px;min-height:44px;max-height:160px;padding:6px 10px;resize:vertical}
+  .gin::placeholder{color:var(--mfg)}
+  .gin:hover{border-color:var(--border)}
+  .gin:focus-visible{outline:none;border-color:var(--field-border)}
+  .gform .btn{width:100%;height:34px}
+  .gform .btn.push{background:transparent;box-shadow:inset 0 0 0 1px var(--edge);color:var(--fg2)}
+  .gform .btn.push:hover:not(:disabled){background:var(--hover-pop)}
+  .gform .btn.push:disabled{color:var(--mfg)}
+  .gform .two{display:flex;gap:8px}
+  .gform .two .btn{flex:1 1 0;min-width:0}
+  .chgpane{flex:1;min-height:0;display:flex;min-width:0}
+  .chgpane .gcol{width:340px;flex:0 0 auto;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;padding:10px 12px 0}
+  .chgpane .dcol{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+  .diffh{height:40px;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);font-size:12px;line-height:16px;min-width:0}
+  .dsel{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mfg);font-size:12px;line-height:18px;text-align:center;padding:24px}
+  .dsel .ring2{width:48px;height:48px;border-radius:50%;background:rgba(var(--ink),.05);display:grid;place-items:center;margin-bottom:10px}
+  .dsel b{font-size:14px;line-height:20px;font-weight:500;color:var(--fg)}
+  .dsel span{max-width:280px}
+  @media(max-width:1000px){.chgpane .gcol{width:260px}}
+  /* git history */
+  .prs{flex:0 0 auto;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:16px;color:var(--fg2)}
+  .prs-r{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+  .prs .pn{color:var(--mfg);font-family:var(--fmono);flex:0 0 auto}
+  .prs .ptl{font-size:14px;line-height:20px;font-weight:500;color:var(--fg);min-width:0;flex:1 1 200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prs a.ptl{text-decoration:none}.prs a.ptl:hover{text-decoration:underline}
+  .pst{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:999px;background:rgba(var(--ink),.07);color:var(--fg2);flex:0 0 auto;white-space:nowrap}
+  .cks{display:inline-flex;align-items:center;gap:12px;height:28px;padding:0 8px;margin-left:-8px;border:0;border-radius:7px;background:transparent;color:var(--fg2);font-size:12px;cursor:pointer}
+  .cks:hover{background:var(--hover-pop)}
+  .ck{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .ck.pass{color:var(--success)}.ck.fail{color:var(--destructive)}.ck.pending{color:var(--warning)}.ck.skipped{color:var(--mfg)}
+  .ckl{display:flex;flex-direction:column;gap:2px;padding:2px 0}
+  .ckl>*{display:flex;align-items:center;gap:8px;min-height:24px;color:var(--fg2);text-decoration:none;min-width:0}
+  .ckl a:hover .cn{text-decoration:underline}
+  .ckl .cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ckl .cw{margin-left:auto;flex:0 0 auto}
+  .prs .res{overflow-wrap:anywhere}
+  .prs .res.bad{color:var(--destructive)}
+  .hrow{display:flex;align-items:stretch;min-height:34px;font-size:13px;line-height:18px;color:var(--fg2);min-width:0}
+  .hrow:hover .hmain{background:var(--hover)}
+  .hg{width:44px;flex:0 0 auto;position:relative}
+  .hg::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--ic-blue);opacity:.75}
+  .hrow:first-child .hg::before{top:50%}
+  .hrow:last-child .hg::before{bottom:50%}
+  .hg::after{content:"";position:absolute;left:18px;top:50%;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:var(--ic-blue);box-shadow:0 0 0 2px var(--bg)}
+  .hmain{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 16px 0 8px;border-bottom:1px solid var(--border)}
+  .hsub{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
+  .hsha{font-family:var(--fmono);font-size:12px;color:var(--mfg);flex:0 0 auto}
+  .hau{flex:0 0 auto;width:132px;text-align:right;color:var(--mfg);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hage{flex:0 0 auto;width:36px;text-align:right;color:var(--mfg);font-size:12px}
+  .ref{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;background:rgba(var(--ink),.07);color:var(--mfg);font-size:12px;line-height:16px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  .ref.head{background:rgba(59,158,255,.16);color:var(--primary)}
+  .ref svg{flex:0 0 auto}
+  @media(max-width:1000px){.hau{display:none}}
+  /* settings */
+  .setw{max-width:720px;margin:0 auto;padding:28px 24px 64px;display:flex;flex-direction:column;gap:28px}
+  .setw h1{margin:0;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+  .sets{display:flex;flex-direction:column;gap:8px}
+  .sets h2{margin:0 0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--fg)}
+  .scard{border-radius:12px;background:var(--card);box-shadow:0 0 0 .5px var(--popover-edge);display:flex;flex-direction:column}
+  .srow{display:flex;align-items:center;gap:16px;min-height:52px;padding:10px 14px;min-width:0}
+  .srow+.srow,.scard>*+*{border-top:1px solid var(--border)}
+  .srow .sl{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:20px;color:var(--fg)}
+  .srow .sl small{font-size:12px;line-height:16px;color:var(--mfg)}
+  .srow .seg{margin:0;background:rgba(var(--ink),.045);border-radius:8px;padding:2px}
+  .srow .seg button{height:26px;padding:0 12px}
+  .srow .state{font-size:12px;white-space:nowrap}
+  .sw{position:relative;width:34px;height:20px;flex:0 0 auto;border:0;border-radius:999px;background:rgba(var(--ink),.2);cursor:pointer;padding:0;transition:background-color .15s var(--ease-out)}
+  .sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s var(--ease-out)}
+  .sw[aria-checked="true"]{background:var(--primary-fill)}
+  .sw[aria-checked="true"]::after{transform:translateX(14px)}
+  .sw:disabled{opacity:.5;cursor:default}
+  .sstat{font-size:12px;line-height:16px;color:var(--mfg);min-height:16px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+  .sstat.ok{color:var(--success)}.sstat.bad{color:var(--destructive)}
+  .mcp{padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .mcp-h{display:flex;align-items:center;gap:10px;min-width:0}
+  .mcp-h .mn{font-size:14px;line-height:20px;font-weight:500;color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mcp-h .mc{font:12px/16px var(--fmono);color:var(--mfg);min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mform{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px;align-items:center;font-size:12px;line-height:16px;color:var(--mfg)}
+  .mform label{align-self:start;padding-top:8px}
+  .mform .gin{font-size:12px;font-family:var(--fmono)}
+  .mform .gin[aria-invalid="true"]{border-color:var(--destructive)}
+  .envs{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .env{display:flex;gap:6px;align-items:center;min-width:0}
+  .env .gin{min-width:0}
+  .env .gin:first-child{flex:0 1 38%}
+  .mwarn{grid-column:2;display:flex;gap:6px;align-items:flex-start;color:var(--warning);font-size:12px;line-height:16px}
+  .mact{grid-column:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .keys{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+  .keys>div{padding:9px 14px;font-size:12px;line-height:18px;color:var(--fg2);border-top:1px solid var(--border)}
+  .keys>div:nth-child(-n+2){border-top:0}
+  .keys>div:nth-child(even){text-align:right;white-space:nowrap}
+  /* terminal drawer */
+  .termd{--th:240px;height:var(--th);border-top:1px solid var(--border);display:flex;flex-direction:column;min-height:0;position:relative;background:var(--bg)}
+  .tdrag{position:absolute;left:0;right:0;top:-4px;height:8px;cursor:ns-resize;z-index:6}
+  .tdrag:hover,.tdrag.on{background:linear-gradient(to bottom,transparent 3px,var(--field-border) 3px,var(--field-border) 5px,transparent 5px)}
+  .termd .th{height:32px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;color:var(--mfg);font-size:12px;line-height:16px}
+  .termd .th .sp{flex:1}
+  .termd .th .iconbtn{width:24px;height:24px}
+  #tscreen{flex:1;min-height:0;margin:0;padding:4px 14px 6px;font:12.5px/18px var(--fmono);white-space:pre;overflow:auto;color:var(--fg)}
+  #tscreen:focus-visible{outline-offset:-2px}
+  .tline{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-top:1px solid var(--border);font:12.5px/18px var(--fmono);color:var(--mfg)}
+  .tline input{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:var(--fg);padding:0}
+  .tline input:focus-visible{outline:none}
+  .tline:focus-within{box-shadow:inset 0 1px 0 var(--field-border)}
+  .tline input::placeholder{color:var(--mfg);font-family:var(--fsans);font-size:12px}
+  /* status bar */
+  .sbar{height:30px;margin:0 8px 8px;border-radius:8px;background:var(--sbar);color:var(--sbar-fg);display:flex;align-items:center;gap:2px;padding:0 6px;font-size:12px;line-height:16px;min-width:0}
+  .sbar .sb{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:inherit;font-size:12px;line-height:16px;cursor:pointer;min-width:0;white-space:nowrap;flex:0 1 auto}
+  .sbar span.sb{cursor:default}
+  .sbar button.sb:hover,.sbar #sb-term[aria-pressed="true"]{background:rgba(255,255,255,.12)}
+  :root[data-theme="light"] .sbar button.sb:hover,:root[data-theme="light"] .sbar #sb-term[aria-pressed="true"]{background:rgba(32,32,32,.09)}
+  .sbar .sb span{overflow:hidden;text-overflow:ellipsis}
+  .sbar .sb.ico{width:28px;padding:0;justify-content:center;flex:0 0 auto}
+  .sbar .sp{flex:1}
+  .sbar :focus-visible{outline-color:var(--sbar-fg);outline-offset:-2px}
+  .sbar .off{opacity:.6}
+  /* start screen after the README: bigger mark and headline, tall box, three suggestions */
+  .launch{padding-top:9vh}
+  .launch h1{font-size:30px;line-height:38px;font-weight:600;letter-spacing:-.022em;margin:22px 0 28px}
+  .launch .cbox textarea{min-height:72px}
+  .sugs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+  .sug{display:flex;flex-direction:column;gap:4px;text-align:left;border:0;border-radius:14px;background:rgba(var(--ink),.02);box-shadow:inset 0 0 0 1px var(--edge);padding:14px 16px 14px;cursor:pointer;color:var(--mfg);font-size:12px;line-height:18px;transition:background-color .15s var(--ease-out)}
+  .sug b{font-size:14px;line-height:20px;font-weight:500;color:var(--fg)}
+  .sug:hover{background:var(--hover-pop)}
+  @media(max-width:900px){.sugs{grid-template-columns:1fr}}
+  /* attachments */
+  .atts{display:flex;flex-wrap:wrap;gap:8px;padding:0 28px 10px 0}
+  .atts:empty{display:none}
+  .att{position:relative;width:56px;height:56px;border-radius:10px;overflow:visible;flex:0 0 auto}
+  .att img{width:56px;height:56px;object-fit:cover;border-radius:10px;box-shadow:0 0 0 1px var(--edge);display:block}
+  .att button{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--popover);color:var(--fg);box-shadow:var(--shadow-control);display:grid;place-items:center;cursor:pointer;padding:0}
+  .att button:hover{background:var(--ctl-hover)}
+  .cbox.drop{box-shadow:0 0 0 2px var(--primary),var(--shadow-box)}
+  .attnote{display:flex;gap:6px;align-items:flex-start;color:var(--warning);font-size:12px;line-height:16px;padding:0 28px 8px 0;overflow-wrap:anywhere}
+  .imgs{display:flex;justify-content:flex-end;align-items:center;gap:6px;color:var(--mfg);font-size:12px;line-height:16px;margin:-4px 2px 6px 0}
+  .msg.user{flex-direction:column;align-items:flex-end;margin-bottom:0}
+  /* message actions: a quiet row of icon buttons */
+  .macts{display:flex;align-items:center;gap:2px;margin-top:-6px;min-height:26px}
+  .macts.u{flex-direction:column;align-items:flex-end;margin:-6px -4px 6px 0}
+  .macts .mrow{display:flex;align-items:center;gap:2px}
+  .macts.a{margin-left:-6px}
+  .macts .iconbtn{width:26px;height:26px}
+  .macts .iconbtn:disabled{color:var(--dfg);cursor:default;background:transparent}
+  .macts .ok{color:var(--success)}
+  .rconf{margin:6px 4px 0 0;border-radius:12px;background:var(--box);box-shadow:0 0 0 1px var(--edge),var(--shadow-box);padding:12px 14px;font-size:12px;line-height:18px;color:var(--fg2);text-align:left;max-width:460px}
+  .rconf b{display:block;font-size:14px;line-height:20px;font-weight:500;color:var(--fg);margin-bottom:4px}
+  .rconf .bs{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+  .rres{text-align:right;color:var(--mfg);font-size:12px;line-height:16px;overflow-wrap:anywhere;padding:2px 4px 0}
+  .rres.bad{color:var(--destructive)}
+  /* tool rows: muted verb, strong argument */
+  .tool .verb{flex:0 0 auto;min-width:0}
+  .tool .det{font-family:var(--fmono);font-size:12px;color:var(--fg)}
+  .tool .det.plain{font-family:var(--fsans)}
+  .tool .tstat{flex:0 0 auto;font-family:var(--fmono)}
+  .tool .sub{color:var(--mfg);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -554,14 +869,16 @@
       <button class="nrow" id="n-new" title="New thread"></button>
       <button class="nrow" id="n-search" aria-haspopup="dialog"></button>
     </nav>
-    <div class="sec-h"><span>Projects</span><button class="iconbtn" id="p-add" aria-label="New thread in a folder" title="New thread in a folder"></button></div>
+    <div class="sseg" id="sseg" role="tablist" aria-label="Sidebar list"></div>
+    <div class="sec-h"><span class="caps" id="sec-l">Projects</span><button class="iconbtn" id="p-add" aria-label="New thread in a folder" title="New thread in a folder"></button></div>
+    <label class="csearch" id="csearch" hidden><input id="c-q" placeholder="Search chats…" aria-label="Search chats" autocomplete="off" spellcheck="false" /></label>
     <div class="rail" id="threads"></div>
-    <div class="foot" id="foot" role="status"></div>
+    <div class="foot" id="footw"><span class="fstat" id="foot" role="status"></span><button class="iconbtn" id="f-set" aria-label="Settings" title="Settings"></button></div>
   </aside>
   <main>
     <div class="tabbar" id="tabbar">
       <button class="iconbtn" id="tb-side" aria-label="Expand sidebar" title="Expand sidebar"></button>
-      <div class="tabs" id="tabs" role="tablist" aria-label="Open threads"></div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Open tabs"></div>
       <div class="tspace" data-tauri-drag-region></div>
       <div class="tright" id="tright"></div>
     </div>
@@ -572,10 +889,14 @@
       <div class="cshell">
         <div id="chg"></div>
         <div id="queue" role="group" aria-label="Queued messages"></div>
-        <div class="cbox">
+        <div class="cbox" id="cbox">
+          <div class="atts" id="atts" role="group" aria-label="Attached images"></div>
+          <div class="attnote" id="attnote" role="status" hidden></div>
           <textarea id="msg" rows="1" placeholder="Ask anything… (/ for commands, @ for files)" aria-label="Message" aria-describedby="creason" aria-autocomplete="list" aria-expanded="false"></textarea>
           <span class="ring" id="usage" role="img" hidden></span>
           <div class="cfoot">
+            <button type="button" class="pill sq" id="attach" data-k="attach" aria-label="Attach images" title="Attach images"></button>
+            <input type="file" id="att-file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden />
             <div class="pills" id="pills-l"></div>
             <div class="cright">
               <span class="creason" id="creason" aria-live="polite"></span>
@@ -587,17 +908,20 @@
         <div class="tray under" id="ctray"></div>
       </div>
     </div>
-    <div class="diffp" id="diffp" role="dialog" aria-label="File diff" hidden>
-      <div class="diffh" id="d-head"></div>
-      <div class="diffb" id="d-body" tabindex="0"></div>
+    <div class="termd" id="termd" role="region" aria-label="Terminal" hidden>
+      <div class="tdrag" id="t-drag" role="separator" aria-orientation="horizontal" aria-label="Resize the terminal" tabindex="0" title="Drag to resize (arrow keys work too)"></div>
+      <div class="th" id="t-head"></div>
+      <pre id="tscreen" tabindex="0" aria-label="Terminal output"></pre>
+      <label class="tline"><span aria-hidden="true">$</span><input id="t-in" placeholder="Type a command, Enter runs it" aria-label="Terminal input" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
     </div>
+    <div class="sbar" id="sbar" role="group" aria-label="Status bar"></div>
   </main>
-  <div class="ctx" id="ctx" aria-label="Thread details"></div>
+  <div class="ctx" id="ctx" role="complementary" aria-label="Side panel"><div class="ctxhead" id="ctxhead"></div><div class="ctxbody" id="ctxbody"></div></div>
 </div>
 <div class="pal-back" id="pal" hidden>
   <div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="pal-in"><svg class="i i16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
-      <input id="pal-q" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Search threads and actions" placeholder="Search threads and actions" autocomplete="off" spellcheck="false" /><kbd>Esc</kbd></div>
+      <input id="pal-q" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Search threads and actions" placeholder="Search threads, files, actions and messages" autocomplete="off" spellcheck="false" /><kbd>Esc</kbd></div>
     <div class="pal-list" id="pal-list" role="listbox" aria-label="Results"></div>
   </div>
 </div>
@@ -635,7 +959,7 @@ const expanded=new Set(); const LIMIT=5;
 let collapsed=new Set(asList(store.get("collapsed",[])));
 function saveCollapsed(){store.set("collapsed",[...collapsed])}
 const firstVisit=store.get("tabs",null)===null;
-let tabs=asList(store.get("tabs",[]));
+let tabs=[...new Set(asList(store.get("tabs",[])))];
 let unread=new Set(asList(store.get("unread",[])));
 let mini=store.get("mini",false)===true;
 let panelPref=store.get("panel",null), drawer=false;   // panelPref null: decided by the window width
@@ -644,6 +968,23 @@ const lastStatus=new Map(), projStat=new Map(), chgOpen=new Set();
 // round 2: names the user gave, threads deleted here (never asked for again), files picked with "@" per thread
 const renamed=new Set(asList(store.get("renamed",[]))), removed=new Set(), mentions=new Map();
 let rename=null, jump=null;
+// round 3. pane: the key of the tab on screen when it is not a thread:
+// "f|<session>|<path>" a file, "h|<session>" Git History, "c|<session>" Changes, "set" Settings.
+let pane=null, backPane=null;
+const isPaneKey=(k)=>k==="set"||/^[fhc]\|/.test(String(k));
+function paneInfo(k){if(k==="set")return{kind:"set",sid:"",path:""};const a=String(k||"").split("|");return{kind:a[0],sid:a[1]||"",path:a.slice(2).join("|")}}
+const tabSid=(k)=>isPaneKey(k)?paneInfo(k).sid:k;
+let sideTab=store.get("side","projects")==="chats"?"chats":"projects", chatQ="";
+let panelSeg=["explorer","changes","details"].includes(store.get("seg",""))?store.get("seg",""):"explorer";
+const trees=new Map(), fileCache=new Map(), hists=new Map(), cps=new Map(), atts=new Map(), terms=new Map();
+let settings=null, settingsErr="", setStat={}, mcpEdit=null, mcpDel={id:"",until:0};
+let termOpen=new Set(asList(store.get("termOpen",[]))), termH=Math.max(120,num(store.get("termH",240))||240), termFor=null;
+// the theme and the text size are known before the server answers, so the page does not flash
+function applyLook(theme,size){
+  const r=document.documentElement;r.dataset.theme=theme==="light"?"light":"dark";
+  r.style.setProperty("--read",size==="small"?"13px":size==="large"?"16px":"14px");
+}
+applyLook(store.get("theme","dark"),store.get("textSize","normal"));
 
 /* ---------- net: errors carry the server's own sentence ---------- */
 async function api(path,body){
@@ -657,13 +998,12 @@ async function api(path,body){
 const enc=encodeURIComponent;
 
 /* ---- ANSI → HTML (keeps colour, drops control) ---- */
-const FG={30:"#5b6069",31:"#ef4444",32:"#22c55e",33:"#eab305",34:"#3b9eff",35:"#a78bfa",36:"#38bdf8",37:"#e5e5e6",
-  90:"#8a8f98",91:"#fca5a5",92:"#86efac",93:"#fde047",94:"#93c5fd",95:"#d8b4fe",96:"#7dd3fc",97:"#ffffff"};
+const FG={};for(let i=0;i<8;i++){FG[30+i]=`var(--a${i})`;FG[90+i]=`var(--a${8+i})`}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function num(x){const n=Number(x);return Number.isFinite(n)?n:0}
 function safeUrl(u){return typeof u==="string"&&/^https?:\/\//i.test(u)?u:""}
 function xterm256(n){ if(n>=232){const v=8+(n-232)*10;return `rgb(${v},${v},${v})`}
-  if(n<16){const base=["#000","#ef4444","#22c55e","#eab305","#3b9eff","#a78bfa","#38bdf8","#ccc","#555","#fca5a5","#86efac","#fde047","#93c5fd","#d8b4fe","#7dd3fc","#fff"];return base[n]}
+  if(n<16)return `var(--a${n})`;
   n-=16;const r=Math.floor(n/36),g=Math.floor((n%36)/6),b=n%6;const f=x=>x?55+x*40:0;return `rgb(${f(r)},${f(g)},${f(b)})`}
 function ansiToHtml(raw){
   let s=raw.replace(/\x1b\[(\d*)C/g,(_,n)=>" ".repeat(Math.min(400,parseInt(n||"1",10)))).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
@@ -726,7 +1066,63 @@ const P={
   down:'<path d="m6 9 6 6 6-6"/>',
   adown:'<path d="M12 5v14M6 13l6 6 6-6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  history:'<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8M12 7.5V12l3 2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.6 2.4 2.8-.6.9 2.7 2.7.9-.6 2.8 2.4 1.6-2.4 1.6.6 2.8-2.7.9-.9 2.7-2.8-.6-1.6 2.4-1.600-2.400-2.800.600-.900-2.700-2.700-.900.600-2.800L2.800 12.600l2.400-1.600-.600-2.800 2.700-.900.900-2.700 2.800.600z" transform="translate(0 -.6)"/>',
+  bell:'<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/>',
+  belloff:'<path d="M6 16.500V11a6 6 0 0 1 1.200-3.600M9.500 5.600A6 6 0 0 1 18 11v4M19.500 18.500h-15l1.500-2M10 21h4M4 4l16 16"/>',
+  clip:'<path d="M20 11.500 12.300 19.200a5 5 0 0 1-7.100-7.100l7.800-7.800a3.400 3.400 0 0 1 4.800 4.800l-7.700 7.700a1.800 1.800 0 0 1-2.500-2.500l7-7"/>',
+  image:'<rect x="3" y="4.500" width="18" height="15" rx="3"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="m4 18 5-4.500 3.500 3 3-2.500 4.500 4"/>',
+  refresh:'<path d="M20 12a8 8 0 0 1-14.300 4.900M4 12a8 8 0 0 1 14.300-4.900"/><path d="M18.500 3.500v4h-4M5.500 20.500v-4h4"/>',
+  undo:'<path d="M9 7 4.500 11.500 9 16"/><path d="M4.500 11.500H14a5.500 5.500 0 0 1 0 11h-2" transform="translate(0 -3)"/>',
+  retry:'<path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500"/><path d="M4 4v4.500h4.500"/>',
+  server:'<rect x="3.500" y="4" width="17" height="7" rx="2"/><rect x="3.500" y="13" width="17" height="7" rx="2"/><path d="M7 7.500h.010M7 16.500h.010"/>',
+  commit:'<circle cx="12" cy="12" r="3"/><path d="M3 12h6M15 12h6"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  tag:'<path d="M3.500 12.500V5a1.500 1.500 0 0 1 1.500-1.500h7.500l8 8-9 9z"/><path d="M8 8h.010"/>',
+  pr:'<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-3M14 3.500 11.500 6 14 8.500"/>',
+  chats:'<path d="M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 2.500V13a2 2 0 0 1-2-2z"/><path d="M19 9a2 2 0 0 1 1.500 2v5a2 2 0 0 1-2 2v2.500L15.500 18H12"/>',
+  toc:'<path d="M4 6h.010M4 12h.010M4 18h.010M8.500 6H20M8.500 12H20M8.500 18H20"/>',
+  code:'<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/>',
+  eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+  dash:'<path d="M6 12h12"/>',
+  dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
 };
+/* file-type marks for the explorer and file tabs: one small glyph per family, coloured by a token */
+const FI={
+  file:'<path d="M9.500 2H5a1.500 1.500 0 0 0-1.500 1.500v9A1.500 1.500 0 0 0 5 14h6a1.500 1.500 0 0 0 1.500-1.500V5z"/><path d="M9.500 2v3h3"/>',
+  braces:'<path d="M6 2.500c-1.500 0-2 .700-2 2v1.700c0 .900-.500 1.500-1.500 1.800 1 .300 1.500.900 1.500 1.800v1.700c0 1.300.500 2 2 2M10 2.500c1.500 0 2 .700 2 2v1.700c0 .900.500 1.500 1.500 1.800-1 .300-1.500.900-1.500 1.800v1.700c0 1.300-.500 2-2 2"/>',
+  md:'<path d="M1.500 11V5l3 3.500 3-3.500v6M11.500 5v5.500M9.300 8.500l2.200 2.300 2.200-2.300"/>',
+  code:'<path d="M5.500 4.500 2 8l3.500 3.500M10.500 4.500 14 8l-3.500 3.500"/>',
+  atom:'<g stroke-width="1.100"><ellipse cx="8" cy="8" rx="6.300" ry="2.500"/><ellipse cx="8" cy="8" rx="6.300" ry="2.500" transform="rotate(60 8 8)"/><ellipse cx="8" cy="8" rx="6.300" ry="2.500" transform="rotate(120 8 8)"/></g><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/>',
+  hash:'<path d="M6 2.500 5 13.500M11 2.500l-1 11M2.800 6h10.700M2.500 10h10.700"/>',
+  html:'<path d="M3 2.500h10l-1 9.500-4 1.500-4-1.500z"/><path d="M10.300 5.500H5.800l.200 2.300h4l-.300 2.600-1.700.600-1.700-.600"/>',
+  image:'<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="5.800" cy="6.500" r="1"/><path d="m3 12 3.500-3.200 2.300 2 2-1.700L14 12"/>',
+  git:'<path d="M8 1.800 14.200 8 8 14.200 1.800 8z"/><path d="M8 6.200v3.600"/><circle cx="8" cy="5.700" r=".600" fill="currentColor"/><circle cx="8" cy="10.300" r=".600" fill="currentColor"/>',
+  conf:'<path d="M2.500 4.500h5M11.500 4.500h2M2.500 8h2M8.500 8h5M2.500 11.500h6M12.500 11.500h1"/><circle cx="9.500" cy="4.500" r="1.400"/><circle cx="6.500" cy="8" r="1.400"/><circle cx="10.500" cy="11.500" r="1.400"/>',
+  shell:'<path d="m3 5 3.500 3L3 11M8.500 11.500H13"/>',
+  bin:'<rect x="3" y="2.500" width="10" height="11" rx="2"/><path d="M6 5.500v2M9.500 9v2"/><rect x="8.800" y="5.500" width="1.400" height="2" rx=".700"/><rect x="5.300" y="9" width="1.400" height="2" rx=".700"/>',
+  lock:'<rect x="3.500" y="7" width="9" height="6.500" rx="1.500"/><path d="M5.500 7V5.300a2.500 2.500 0 0 1 5 0V7"/>',
+  folder:'<path d="M1.800 4.500a1.300 1.300 0 0 1 1.300-1.300h3l1.400 1.500h5.400a1.300 1.300 0 0 1 1.300 1.300v5.700a1.300 1.300 0 0 1-1.300 1.300H3.100a1.300 1.300 0 0 1-1.300-1.300z" fill="currentColor" fill-opacity=".62"/>',
+  folderopen:'<path d="M1.800 4.500a1.300 1.300 0 0 1 1.300-1.300h3l1.400 1.500h5.400a1.300 1.300 0 0 1 1.300 1.300v1H3.600L1.800 11.700z" fill="currentColor" fill-opacity=".12"/><path d="M1.900 12.200 3.600 7h11.200l-1.700 5.200a1.200 1.200 0 0 1-1.100.800H3a1.100 1.100 0 0 1-1.100-.800z" fill="currentColor" fill-opacity=".62"/>',
+};
+const FT={json:["braces","yellow"],jsonc:["braces","yellow"],md:["md","blue"],markdown:["md","blue"],mdx:["md","blue"],
+  ts:["code","blue"],mts:["code","blue"],js:["code","yellow"],mjs:["code","yellow"],cjs:["code","yellow"],tsx:["atom","cyan"],jsx:["atom","cyan"],
+  py:["code","green"],go:["code","cyan"],rs:["code","orange"],rb:["code","red"],java:["code","orange"],c:["code","blue"],h:["code","blue"],cpp:["code","blue"],swift:["code","orange"],kt:["code","purple"],
+  css:["hash","purple"],scss:["hash","purple"],html:["html","orange"],htm:["html","orange"],svg:["image","orange"],
+  png:["image","green"],jpg:["image","green"],jpeg:["image","green"],gif:["image","green"],webp:["image","green"],ico:["image","green"],icns:["image","green"],
+  toml:["conf","red"],yml:["conf","red"],yaml:["conf","red"],ini:["conf","gray"],env:["conf","yellow"],example:["conf","yellow"],
+  sh:["shell","green"],zsh:["shell","green"],bash:["shell","green"],lock:["lock","gray"],map:["bin","gray"],txt:["file","gray"]};
+function fileIcon(path){
+  const name=String(path||"").split("/").pop().toLowerCase(),m=/\.([a-z0-9]+)$/.exec(name);
+  const t=/^\.git/.test(name)?["git","orange"]:/^\.env/.test(name)?["conf","yellow"]:name==="license"?["file","gray"]:(m&&FT[m[1]])||["file","gray"];
+  return `<svg class="fi" viewBox="0 0 16 16" aria-hidden="true" style="color:var(--ic-${t[1]})">${FI[t[0]]}</svg>`}
+const folderIcon=(open)=>`<svg class="fi" viewBox="0 0 16 16" aria-hidden="true" style="color:var(--ic-folder)" stroke-width="1.2">${FI[open?"folderopen":"folder"]}</svg>`;
+function fmtSize(n){n=num(n);return n<1024?n+" B":n<1048576?(n/1024).toFixed(n<10240?1:0)+" KB":(n/1048576).toFixed(1)+" MB"}
+const fmtK=(n)=>{n=num(n);return n<10000?String(n):n<1e6?(n/1000).toFixed(n<100000?1:0)+"k":(n/1e6).toFixed(1)+"M"};
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);return true}
+  catch{try{const x=document.createElement("textarea");x.value=text;x.style.cssText="position:fixed;opacity:0";document.body.appendChild(x);x.select();const ok=document.execCommand("copy");x.remove();return ok}catch{return false}}
+}
 /* PTY transcript: tool name → [icon, past-tense verb] */
 const TOOL={Read:["file","Read"],Edit:["pencil","Edited"],MultiEdit:["pencil","Edited"],Write:["file","Wrote"],NotebookEdit:["pencil","Edited"],
   Bash:["term","Ran"],Grep:["search","Searched"],Glob:["search","Listed"],WebFetch:["globe","Fetched"],WebSearch:["globe","Searched the web"],
@@ -739,8 +1135,8 @@ const AG={
   claude:'<g fill="none" stroke="#e8875f" stroke-width="1.8" stroke-linecap="round"><path d="M2.500 12h19M12 2.500v19M3.800 7.250l16.400 9.500M7.250 3.800l9.500 16.400M16.750 3.800l-9.500 16.400M20.200 7.250 3.800 16.750"/></g>',
   codex:'<g fill="none" stroke="#3ecf8e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.500l8.200 4.750v9.500L12 21.500l-8.200-4.750v-9.500z"/><path d="M12 7.200l4.200 7.200H7.800z"/></g>',
   gemini:'<path fill="url(#gr-gem)" d="M12 1.500c.8 5.900 4.600 9.700 10.500 10.500-5.900.8-9.700 4.600-10.500 10.500C11.200 16.600 7.400 12.800 1.500 12c5.900-.8 9.700-4.600 10.500-10.500z"/>',
-  opencode:'<g fill="none" stroke="#d0d6e0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5.500v16H9M15 4h3.500v16H15"/></g>',
-  bash:'<g fill="none" stroke="#9aa3b2" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="m7 9.500 3 2.500-3 2.500M13 15h4"/></g>',
+  opencode:'<g fill="none" style="stroke:var(--fg2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5.500v16H9M15 4h3.500v16H15"/></g>',
+  bash:'<g fill="none" style="stroke:var(--mfg)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="m7 9.500 3 2.500-3 2.500M13 15h4"/></g>',
 };
 function agIcon(agent,cls){return `<svg class="ag${cls?" "+cls:""}" viewBox="0 0 24 24" aria-hidden="true">${AG[agent]||AG.bash}</svg>`}
 /* the app mark: a slanted m */
@@ -868,7 +1264,10 @@ function unifiedHtml(diff){
 /* ---- helpers ---- */
 function ageStr(ts){const x=Math.max(0,(Date.now()-ts)/1000);
   if(x<60)return Math.floor(x)+"s";if(x<3600)return Math.floor(x/60)+"m";if(x<86400)return Math.floor(x/3600)+"h";return Math.floor(x/86400)+"d"}
-function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";return p.split("/").filter(Boolean).pop()||"~"}
+/* the project a thread belongs to: its repository or folder name; the home folder and the disk root get words */
+function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";
+  if(/^\/(Users|home)\/[^/]+\/?$/.test(p)||p==="/root")return "Home";
+  return p.split("/").filter(Boolean).pop()||(p.startsWith("/")?"Computer":"No folder")}
 function shortCwd(p){return(p||"").replace(/^\/Users\/[^/]+/,"~")}
 function branchShort(b){return(b||"").replace(/^maestro\//,"")}
 /* the user's own name for a thread wins over the agent's title (the list has no field that says which is newer) */
@@ -920,15 +1319,17 @@ function stateBadge(s){
   return `<span class="state"><span class="lamp" style="background:rgba(138,143,152,.5)"></span>${w}</span>`;
 }
 /* +a −b; a side that is zero is left out when the other is not */
-const stat=(a,r)=>{a=num(a);r=num(r);return (a||!r?`<span class="add">+${a}</span>`:"")+(r?`<span class="del">&minus;${r}</span>`:"")};
+const stat=(a,r)=>{a=num(a);r=num(r);return (a||!r?`<span class="add">+${fmtK(a)}</span>`:"")+(r?`<span class="del">&minus;${fmtK(r)}</span>`:"")};
 
 /* ---------- rail ---------- */
 const TILES=["#3b82f6","#22a55b","#a855f7","#e5484d","#f08c2e","#0ea5a8","#d6409f","#6e6ade","#8f9a2b"];
 function tileOf(name){let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;
+  // places that are not a project (home, the disk root) get a plain folder mark, not a letter
+  if(name==="Home"||name==="Computer"||name==="No folder")return `<span class="ptile plain" aria-hidden="true">${icon("folder")}</span>`;
   const ch=(/[a-z0-9]/i.exec(String(name))||["?"])[0];
   return `<span class="ptile" style="background:${TILES[h%TILES.length]}" aria-hidden="true">${esc(ch)}</span>`}
 function chatRow(s){
-  const on=!launching&&s.id===current;
+  const on=!launching&&!pane&&s.id===current;
   return `<button class="crow${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(stateWord(s))} · started ${ageStr(s.createdAt)} ago"${on?' aria-current="true"':""}>
     <span class="agw">${agIcon(s.agent)}</span>
     <span class="ttl">${esc(titleOf(s))}</span>
@@ -945,6 +1346,26 @@ function projectGroups(){
   for(const s of sessions)if(!isEnded(s)){const g=repoName(s);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(s)}
   return groups;
 }
+/* Chats: every thread in one list, newest activity first, grouped Today / Earlier */
+const lastAct=(s)=>Math.max(num(s.createdAt),num(s.lastDataAt));
+function renderChatList(el){
+  const q=chatQ.trim().toLowerCase(),day=new Date();day.setHours(0,0,0,0);
+  const list=sessions.filter(s=>!q||[titleOf(s),repoName(s),s.agent].join(" ").toLowerCase().includes(q)).sort((a,b)=>lastAct(b)-lastAct(a));
+  if(!list.length){setHtml(el,`<div class="rail-empty">${q?`No chat matches “${esc(chatQ.trim())}”.`:"No threads yet."}</div>`);return}
+  const row=(s)=>{const on=!launching&&!pane&&s.id===current;
+    return `<button class="crow flat${on?" sel":""}" data-id="${esc(s.id)}" data-k="t:${esc(s.id)}" data-st="${markOf(s)}" title="${esc(titleOf(s))} · ${esc(repoName(s))} · ${esc(stateWord(s))}"${on?' aria-current="true"':""}>
+      <span class="agw">${agIcon(s.agent)}</span><span class="ttl">${esc(titleOf(s))}</span><span class="proj">${esc(repoName(s))}</span>
+      <span class="trail">${trail(s)||`<span class="age nums" title="Last activity ${ageStr(lastAct(s))} ago">${ageStr(lastAct(s))}</span>`}</span></button>`};
+  const today=list.filter(s=>lastAct(s)>=day.getTime()),earlier=list.filter(s=>lastAct(s)<day.getTime());
+  setHtml(el,(today.length?`<div class="cgh caps">Today</div>`+today.map(row).join(""):"")+(earlier.length?`<div class="cgh caps">Earlier</div>`+earlier.map(row).join(""):""));
+}
+function renderSide(){
+  setHtml($("#sseg"),[["projects","folder","Projects"],["chats","chats","Chats"]].map(([k,ic,l])=>`<button type="button" role="tab" aria-selected="${sideTab===k}" data-side="${k}" data-k="side:${k}" title="${l}">${icon(ic)}<span class="lbl">${l}</span></button>`).join(""));
+  $("#sec-l").textContent=sideTab==="chats"?"Chats":"Projects";
+  $("#csearch").hidden=sideTab!=="chats";
+}
+$("#sseg").addEventListener("click",e=>{const b=e.target.closest("[data-side]");if(!b)return;sideTab=b.dataset.side;store.set("side",sideTab);renderSide();renderThreads()});
+$("#c-q").addEventListener("input",e=>{chatQ=e.target.value;renderThreads()});
 function renderThreads(){
   const el=$("#threads");
   const live=sessions.filter(s=>!isEnded(s)), settled=sessions.filter(isEnded);
@@ -952,6 +1373,7 @@ function renderThreads(){
   document.title=needs?`(${needs}) Needs you · maestro`:"maestro";
   if(!listLoaded){setHtml(el,online?`<div class="rail-empty worked">${SPIN}Loading threads</div>`:`<div class="rail-empty">Threads will show here once the daemon answers.</div>`);return}
   if(!sessions.length){setHtml(el,'<div class="rail-empty">No threads yet.</div>');return}
+  if(sideTab==="chats"){renderChatList(el);return}
   let html="";
   for(const [g,list] of projectGroups()){
     const open=!collapsed.has(g);
@@ -1004,7 +1426,7 @@ async function refreshProjectStats(){
   renderThreads();
 }
 function renderFoot(){
-  const f=$("#foot");f.className="foot"+(online?"":" bad");
+  const f=$("#foot");$("#footw").className="foot"+(online?"":" bad");
   f.title=online?"Daemon connected":"Daemon unreachable. Retrying.";
   setHtml(f,online?`${lamp("success")}<span class="lbl">Daemon connected</span>`:`${lamp("destructive")}<span class="lbl">Daemon unreachable. Retrying.</span>`);
 }
@@ -1063,12 +1485,14 @@ async function loadAgents(){
 }
 function pickedAgent(){
   if(!agents)return null;
-  return agents.find(a=>a.id===launchAgent&&a.available)||agents.find(a=>a.id==="claude"&&a.available)||agents.find(a=>a.available)||null;
+  // the user's pick here, else the default from Settings, else Claude, else whatever can start
+  return agents.find(a=>a.id===launchAgent&&a.available)||agents.find(a=>settings&&a.id===settings.defaultAgent&&a.available)||agents.find(a=>a.id==="claude"&&a.available)||agents.find(a=>a.available)||null;
 }
 function openLauncher(cwd){
-  if(current&&!launching)drafts[current]=ta.value;
-  closeDiff(false);closeDrawer();closeMenu(false);
-  launching=true;launchCwd=cwd||"";painted=null;saveTabs();renderThreads();paintThread();
+  if(current&&!launching&&!pane)drafts[current]=ta.value;
+  closeDrawer();closeMenu(false);
+  if(!launching)backPane=pane;
+  pane=null;launching=true;launchCwd=cwd||"";painted=null;saveTabs();renderThreads();paintThread();
   if(!agents||agentsErr)loadAgents();
   const t=$("#l-msg");if(t)t.focus();
 }
@@ -1089,14 +1513,21 @@ function knownFolders(){
   for(const s of sessions){const p=(s.git&&s.git.repo)||s.cwd;if(p&&!m.has(p))m.set(p,repoName(s))}
   return [...m].map(([path,name])=>({path,name}));
 }
+const SUGS=[
+  ["Find the next best task","Look across the recent work and the current state of the repository.","Look across the recent commits and the current state of this repository, then suggest the next best task and say why."],
+  ["Do a focused quality pass","Audit this project for the most likely rough edge from recent work.","Audit this project for the most likely rough edge from recent work. Show me what you find before changing anything."],
+  ["Prepare a project handoff","Summarise what matters in this project right now.","Summarise what matters in this project right now, for someone picking it up tomorrow: state, open work and risks."]];
 function renderLauncher(){
   $("#threadbody").innerHTML=`<div class="glow" aria-hidden="true"><i></i></div><div class="launch">
-    <span class="bigmark">${markSvg(58)}</span>
+    <span class="bigmark">${markSvg(72)}</span>
     <h1 id="l-h"></h1>
     <div class="cshell">
-      <div class="cbox">
+      <div class="cbox" id="l-box">
+        <div class="atts" id="l-atts" role="group" aria-label="Attached images"></div>
+        <div class="attnote" id="l-attnote" role="status" hidden></div>
         <textarea id="l-msg" rows="1" placeholder="Ask anything… The first message starts the thread" aria-label="First message"></textarea>
         <div class="cfoot">
+          <button type="button" class="pill sq" id="l-attach" disabled aria-label="Attach images: possible once the thread has started" title="Images can be attached once the thread has started">${icon("clip","i16")}</button>
           <button type="button" class="pill sq" id="l-plus" aria-haspopup="menu" aria-expanded="false" aria-label="Choose a project folder" title="Choose a project folder">${icon("plus","i16")}</button>
           <div class="cright">
             <button type="button" class="pill" id="l-agent" aria-haspopup="menu" aria-expanded="false"></button>
@@ -1111,8 +1542,12 @@ function renderLauncher(){
       </div>
     </div>
     <div class="lerr" id="l-err" role="alert" hidden></div>
-    <div class="lnote" id="l-note"></div></div>`;
+    <div class="lnote" id="l-note"></div>
+    <div class="sugs" role="group" aria-label="Suggestions">${SUGS.map((x,i)=>`<button type="button" class="sug" data-sug="${i}" title="Puts this into the message box. Nothing is sent."><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join("")}</div></div>`;
   const msg=$("#l-msg");
+  for(const b of document.querySelectorAll(".sug"))b.onclick=()=>{msg.value=SUGS[Number(b.dataset.sug)][2];msg.dispatchEvent(new Event("input"));msg.focus()};
+  wireDrop($("#l-box"),msg,()=>"launch");
+  renderAtts("launch");
   msg.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();launch()}});
   msg.addEventListener("input",()=>{msg.style.height="auto";msg.style.height=Math.min(200,msg.scrollHeight)+"px"});
   $("#l-send").onclick=launch;
@@ -1172,7 +1607,7 @@ async function launch(){
   try{
     const m=await api("/api/spawn",body);
     if(!m||!m.id)throw new Error("The daemon did not start the thread.");
-    launchBusy=false;launching=false;launchCwd="";current=m.id;
+    launchBusy=false;launching=false;launchCwd="";current=m.id;pane=null;
     if(!sessions.some(x=>x.id===m.id))sessions=[m,...sessions];
     if(!tabs.includes(m.id))tabs.push(m.id);saveTabs();
     resetPty();painted=null;ta.value="";renderThreads();paintThread();autoGrow();ta.focus();
@@ -1185,7 +1620,7 @@ async function launch(){
 }
 
 /* ---------- tab bar: the threads opened in this browser ---------- */
-function saveTabs(){store.set("tabs",tabs);store.set("active",launching?null:current)}
+function saveTabs(){store.set("tabs",tabs);store.set("active",launching?null:pane||current)}
 function tabMark(s){
   const m=markOf(s);
   if(m==="working")return `<span class="tm live" role="img" aria-label="Working" title="Working">${SPIN}</span>`;
@@ -1197,7 +1632,7 @@ function tabMark(s){
 let tabOn="", tabsPainting=false;
 function startRename(id){
   const s=sessions.find(x=>x.id===id);if(!s)return;
-  if(launching||id!==current)select(id);
+  if(launching||pane||id!==current)select(id);
   rename={id,value:titleOf(s),err:"",busy:false};renderTabs();
   const i=$("#t-ren");if(i){i.focus();i.select()}
 }
@@ -1220,10 +1655,26 @@ async function saveRename(){
     const i=$("#t-ren");if(i)i.focus();
   }
 }
+const PANE_IC={h:"history",c:"filediff",set:"gear"};
+function paneLabel(k){const i=paneInfo(k);return i.kind==="set"?"Settings":i.kind==="h"?"Git History":i.kind==="c"?"Changes":baseName(i.path)}
+const changeCount=(id)=>{const g=gits.get(id),st=g&&g.status;return st&&st.isRepo?st.files.length:0};
+/* the thread the side panel, the status bar and the terminal belong to */
+function launchSess(){
+  if(!launchCwd)return null;
+  return sessions.find(x=>!isEnded(x)&&x.cwd===launchCwd&&!(x.git&&x.git.worktree))||sessions.find(x=>x.cwd===launchCwd)||null;
+}
+function ctxSess(){return launching?launchSess():pane==="set"?null:cur()}
 function renderTabs(){
-  const s=launching?null:cur();
+  const s=launching||pane?null:cur();
   let h="";
   for(const id of tabs){
+    if(isPaneKey(id)){
+      const i=paneInfo(id),x=i.sid?sessions.find(y=>y.id===i.sid):null;if(i.sid&&!x)continue;
+      const on=!launching&&pane===id,lab=esc(paneLabel(id)),n=i.kind==="c"?changeCount(i.sid):0;
+      const tip=esc(i.kind==="f"?i.path+" · "+repoName(x):paneLabel(id)+(x?" · "+repoName(x):""));
+      h+=`<div class="tab${on?" on":""}"><button class="tsel" role="tab" aria-selected="${on}" data-tab="${esc(id)}" data-k="tab:${esc(id)}" title="${tip}"><span class="tk">${i.kind==="f"?fileIcon(i.path):icon(PANE_IC[i.kind])}</span><span class="tt">${lab}</span>${n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}</button>
+        <button class="tx" data-close="${esc(id)}" data-k="tx:${esc(id)}" aria-label="Close tab: ${lab}" title="Close tab">${icon("x","i12")}</button></div>`;
+      continue}
     const x=sessions.find(y=>y.id===id);if(!x)continue;
     const on=!!s&&x.id===s.id,ti=esc(titleOf(x));
     if(rename&&rename.id===id){
@@ -1232,9 +1683,9 @@ function renderTabs(){
     h+=`<div class="tab${on?" on":""}"><button class="tsel" role="tab" aria-selected="${on}" data-tab="${esc(id)}" data-k="tab:${esc(id)}" title="${ti} (double-click to rename)">${agIcon(x.agent)}<span class="tt">${ti}</span>${tabMark(x)}</button>
       <button class="tx" data-close="${esc(id)}" data-k="tx:${esc(id)}" aria-label="Close tab: ${ti}" title="Close tab (the session keeps running)">${icon("x","i12")}</button></div>`;
   }
-  if(!s&&(launching||listLoaded)){
-    // the start screen is a tab too; it can close when there is a thread to go back to
-    const a=pickedAgent(),back=tabs.some(id=>sessions.some(y=>y.id===id));
+  if(launching||(!pane&&!cur()&&listLoaded)){
+    // the start screen is a tab too; it can close when there is a tab to go back to
+    const a=pickedAgent(),back=tabs.some(id=>id==="set"||sessions.some(y=>y.id===tabSid(id)));
     h+=`<div class="tab on${back?"":" solo"}"><button class="tsel" role="tab" aria-selected="true" data-k="tab:new" title="New thread">${agIcon(a?a.id:"claude")}<span class="tt">New thread</span></button>
       ${back?`<button class="tx" data-close="" data-k="tx:new" aria-label="Close tab: New thread" title="Close tab">${icon("x","i12")}</button>`:""}</div>`;
   }
@@ -1246,41 +1697,71 @@ function renderTabs(){
     const er=$("#t-ren-e");if(er){const r=rn.getBoundingClientRect();er.style.left=Math.max(8,r.left)+"px";er.style.top=(r.bottom+10)+"px"}}
   // a title fades only where it is cut
   for(const n of $("#tabs").querySelectorAll(".tt"))n.classList.toggle("cut",n.scrollWidth>n.clientWidth+1);
-  const now=s?s.id:"new";
+  const now=launching?"new":pane||(s?s.id:"new");
   if(now!==tabOn){tabOn=now;const el=$("#tabs .tab.on");if(el)el.scrollIntoView({block:"nearest",inline:"nearest"})}
   let r="";
+  const c=launching?null:ctxSess(),lc=ctxSess();
   if(s){
-    const m=viewMode(s),g=gitOf(s.id).status,n=g&&g.isRepo?g.files.length:0,open=panelOpen();
+    const m=viewMode(s);
     if(!isAcp(s)&&chat.available)r+=`<span class="seg" role="group" aria-label="View">
       <button data-v="chat" data-k="v:chat" aria-pressed="${m==="chat"}">Chat</button><button data-v="term" data-k="v:term" aria-pressed="${m==="term"}">Terminal</button></span>`;
-    r+=`<button class="iconbtn badge" id="c-chg" data-k="chg" aria-pressed="${open}" aria-label="Details: changes, git actions and session${n?` (${n} changed ${n===1?"file":"files"})`:""}" title="${open?"Hide":"Show"} details: changes, git actions, session">${icon("panel","i16")}${n&&!open?"<i></i>":""}</button><span class="tdiv"></span>`;
   }
+  if(c){const t=termOpen.has(c.id);
+    r+=`<button class="iconbtn" id="t-term" data-k="term" aria-pressed="${t}" aria-label="${t?"Hide":"Show"} the terminal" title="${t?"Hide":"Show"} the terminal (Ctrl \`)">${icon("term","i16")}</button>`}
+  if(lc){const n=changeCount(lc.id),open=panelOpen();
+    r+=`<button class="iconbtn badge" id="c-chg" data-k="chg" aria-pressed="${open}" aria-label="Side panel: explorer, changes and details${n?` (${n} changed ${n===1?"file":"files"})`:""}" title="${open?"Hide":"Show"} the side panel: explorer, changes, details">${icon("panel","i16")}${n&&!open?"<i></i>":""}</button>`}
+  if(c||lc)r+=`<span class="tdiv"></span>`;
   r+=`<button class="iconbtn" id="t-new" data-k="tnew" aria-label="New thread" title="New thread">${icon("plus","i16")}</button>`;
   setHtml($("#tright"),r);
 }
+function openTab(k){if(isPaneKey(k))openPane(k);else select(k)}
+/* show a file, Git History, Changes or Settings as a tab */
+function openPane(k){
+  const i=paneInfo(k);
+  if(i.sid&&!sessions.some(x=>x.id===i.sid))return;
+  if(current&&!launching&&!pane)drafts[current]=ta.value;
+  closeDrawer();closeMenu(false);closeAc();
+  if(rename)rename=null;
+  const moved=!!i.sid&&i.sid!==current;
+  if(moved){current=i.sid;resetPty();ta.value=drafts[current]||""}
+  launching=false;pane=k;painted=null;
+  if(!tabs.includes(k))tabs.push(k);
+  saveTabs();renderThreads();paintThread();
+  if(moved){pollThread();refreshGit();refreshChat()}
+  if(i.kind==="f"){loadFile(k);revealPath(i.sid,i.path)}
+  else if(i.kind==="h"){const h=histOf(i.sid);if(!h.commits&&!h.loading)loadHist(i.sid);loadPr(i.sid)}
+  else if(i.kind==="c")refreshGit(i.sid);
+  else if(i.kind==="set"){loadSettings();if(!agents)loadAgents()}
+  presence();
+}
+const openFile=(id,path)=>openPane("f|"+id+"|"+path);
 function closeTab(id){
-  if(!id){ // the start screen's tab: back to the thread that was open
+  if(!id){ // the start screen's tab: back to what was open
     launching=false;
-    const back=current&&sessions.some(x=>x.id===current)?current:[...tabs].reverse().find(t=>sessions.some(x=>x.id===t));
-    if(back)select(back);else{painted=null;paintThread()}
+    if(backPane&&tabs.includes(backPane)){const b=backPane;backPane=null;openPane(b);return}
+    const back=current&&sessions.some(x=>x.id===current)?current:[...tabs].reverse().find(t=>!isPaneKey(t)&&sessions.some(x=>x.id===t));
+    if(back)select(back);
+    else{const p=tabs.find(isPaneKey);if(p)openPane(p);else{painted=null;paintThread()}}
     return}
   const i=tabs.indexOf(id);if(i<0)return;
   tabs.splice(i,1);
-  if(id===current){
+  const isP=isPaneKey(id),shown=!launching&&(isP?pane===id:!pane&&id===current);
+  if(isP){if(paneInfo(id).kind==="f")fileCache.delete(id);if(backPane===id)backPane=null}
+  if(shown){
     const next=tabs[i]||tabs[i-1];
-    if(!launching&&next){select(next);return}
-    if(!launching){drafts[id]=ta.value;closeDiff(false);closeMenu(false)}
-    current=launching?(next||null):null;
-    if(!launching){resetPty();painted=null;renderThreads();paintThread();if(!agents)loadAgents()}
-  }
+    if(next){openTab(next);return}
+    if(!isP){drafts[id]=ta.value;closeMenu(false)}
+    pane=null;current=null;resetPty();painted=null;renderThreads();paintThread();if(!agents)loadAgents();
+  }else if(launching&&!isP&&id===current)current=tabs.find(k=>!isPaneKey(k))||null;
   saveTabs();renderTabs();
 }
 $("#tabbar").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.close!==undefined)closeTab(b.dataset.close);
-  else if(b.dataset.tab){if(launching||b.dataset.tab!==current)select(b.dataset.tab)}
+  else if(b.dataset.tab){const k=b.dataset.tab;if(launching||(isPaneKey(k)?pane!==k:pane||k!==current))openTab(k)}
   else if(b.dataset.v)setView(b.dataset.v);
   else if(b.id==="c-chg")togglePanel();
+  else if(b.id==="t-term")toggleTerm();
   else if(b.id==="t-new"){const s=cur();openLauncher(s?((s.git&&s.git.repo)||s.cwd):"")}
   else if(b.id==="tb-side")setMini(!mini);
 });
@@ -1301,13 +1782,18 @@ $("#tabbar").addEventListener("auxclick",e=>{
 function viewMode(s){return isAcp(s)?"acp":chat.available&&view[s.id]!=="term"?"chat":"term"}
 function setView(v){if(!current)return;view[current]=v;painted=null;paintThread();refreshScreen()}
 
-/* ---------- details panel: changes, git actions, session. Opened from the tab bar; remembered. ---------- */
-function panelOpen(){return narrow()?drawer:panelPref==null?innerWidth>=1560:!!panelPref}
-function applyPanel(){const s=launching?null:cur();$("#body").classList.toggle("ctx-open",!!s&&panelOpen())}
+/* ---------- side panel: Explorer / Changes / Details. Opened from the tab bar; remembered. ---------- */
+function panelOpen(){return narrow()?drawer:panelPref==null?innerWidth>=1280:!!panelPref}
+function applyPanel(){$("#body").classList.toggle("ctx-open",!!ctxSess()&&panelOpen())}
 function togglePanel(){
   if(narrow())drawer=!drawer;else{panelPref=!panelOpen();store.set("panel",panelPref)}
-  applyPanel();renderTabs();
+  applyPanel();renderTabs();renderCtx();sizeTerm();
   const c=$("#c-chg");if(c)c.focus();
+}
+function showPanel(seg){
+  if(seg&&seg!==panelSeg){panelSeg=seg;store.set("seg",seg)}
+  if(!panelOpen()){if(narrow())drawer=true;else{panelPref=true;store.set("panel",true)}}
+  applyPanel();renderTabs();renderCtx();sizeTerm();
 }
 let ctxFor=null, killArmed=0, delArmed=0;
 const ST={modified:["M","Modified",""],added:["A","Added","a"],deleted:["D","Deleted","d"],renamed:["R","Renamed",""],untracked:["U","Untracked","a"]};
@@ -1315,19 +1801,25 @@ const stOf=(f)=>ST[f.status]||["?",String(f.status||"Changed"),""];
 const STEP={commit:"Commit",push:"Push",pr:"Pull request"};
 const PLAN={commit:["commit"],push:["push"],commit_push:["commit","push"],create_pr:["pr"],commit_push_pr:["commit","push","pr"]};
 function renderCtx(){
-  const el=$("#ctx");const s=cur();
-  if(!s||launching){if(ctxFor!==null){el.innerHTML="";ctxFor=null}return}
-  if(ctxFor!==s.id){
-    ctxFor=s.id;killArmed=0;
-    el.innerHTML=`
-      <div class="ctxhead"><span>Details</span><button class="iconbtn" id="x-close" aria-label="Close details" title="Close details">${icon("x")}</button></div>
-      <div class="grp" id="g-changes" tabindex="-1" aria-label="Changes">
-        <div class="grp-h" id="g-head"></div>
-        <div id="g-body" class="grp"></div>
-        <textarea class="cmsg" id="g-msg" rows="2" placeholder="Commit message" aria-label="Commit message" hidden></textarea>
-        <div class="gacts" id="g-acts" hidden></div>
-        <div id="g-result" role="status"></div>
-      </div>
+  const s=ctxSess(),head=$("#ctxhead"),body=$("#ctxbody");
+  if(!s){if(ctxFor!==null){setHtml(head,"");body.innerHTML="";ctxFor=null}return}
+  // the start screen shows the folder it would start in; changes and details belong to a thread
+  const seg=launching?"explorer":panelSeg,key=s.id+":"+seg,n=changeCount(s.id);
+  const close=`<button class="iconbtn" id="x-close" data-k="x-close" aria-label="Close the side panel" title="Close the side panel">${icon("x")}</button>`;
+  setHtml(head,launching?`<span class="xt caps">Explorer</span>${close}`
+    :`<div class="seg" role="group" aria-label="Side panel">${[["explorer","Explorer"],["changes","Changes"],["details","Details"]].map(([k,l])=>
+      `<button type="button" aria-pressed="${seg===k}" data-seg="${k}" data-k="seg:${k}">${l}${k==="changes"&&n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}</button>`).join("")}</div>${close}`);
+  if(ctxFor!==key){
+    ctxFor=key;killArmed=0;delArmed=0;
+    body.className="ctxbody"+(seg==="details"?"":" fix");
+    if(seg==="explorer"){
+      const t=treeOf(s.id);
+      body.innerHTML=`<div class="xp"><div style="display:flex;gap:4px;align-items:center;padding-right:8px"><label class="field" style="flex:1;margin-right:0">${icon("search")}<input id="x-q" placeholder="Search files…" aria-label="Filter files by name" autocomplete="off" spellcheck="false" value="${esc(t.q)}" /></label>
+        <button class="iconbtn" id="x-refresh" aria-label="Reload the file tree" title="Reload the file tree" style="margin-bottom:8px">${icon("refresh")}</button></div>
+        <div class="xtree" id="x-tree" role="tree" aria-label="Files"></div></div>`;
+      if(!t.dirs.has(""))loadDir(s.id,"");
+    }else if(seg==="changes")body.innerHTML=`<div class="gitbox"></div>`;
+    else body.innerHTML=`
       <div class="grp"><div class="grp-h">Session</div><div class="panel" id="s-info"></div></div>
       <div class="grp">
         ${isAcp(s)?"":`<button class="btn secondary xs block" id="x-attach">${icon("copy")}<span id="x-attach-l">Copy attach command</span></button>`}
@@ -1336,34 +1828,116 @@ function renderCtx(){
         <div class="hint" id="x-hint"></div>
       </div>
       ${isAcp(s)?"":`<div class="hint">For the full terminal, run <kbd>maestro attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`}`;
-    $("#x-close").onclick=togglePanel;
-    // attaching is a terminal feature; a structured session has no terminal to attach to
-    const at=$("#x-attach");if(at)at.onclick=copyAttach;
-    $("#x-kill").onclick=()=>{
-      // two presses: the first arms it for a few seconds
-      if(Date.now()<killArmed){killArmed=0;killSession()}
-      else{killArmed=Date.now()+3000;$("#x-kill-l").textContent="Press again to kill";
-        setTimeout(()=>{const l=$("#x-kill-l");if(l&&Date.now()>=killArmed)l.textContent="Kill session"},3100)}};
-    $("#x-del").onclick=()=>{
-      if(Date.now()<delArmed){delArmed=0;removeThread()}
-      else{delArmed=Date.now()+3000;$("#x-del-l").textContent="Press again to delete for good";
-        setTimeout(()=>{const l=$("#x-del-l");if(l&&Date.now()>=delArmed)l.textContent="Delete thread"},3100)}};
-    $("#g-msg").addEventListener("input",syncGitButtons);
   }
-  $("#x-kill").hidden=s.status==="exited";
-  $("#x-hint").textContent=(s.status==="exited"?"":isAcp(s)?"Kill stops the agent. The thread stays and can be continued. ":"Kill ends the terminal session. ")+"Delete removes the thread for good. It does not delete a git worktree or branch.";
-  setHtml($("#s-info"),`
-    <div class="prow2"><span class="k">Status</span><span class="v">${stateBadge(s)}</span></div>
-    <div class="prow2"><span class="k">Agent</span><span class="v" style="display:inline-flex;align-items:center;gap:6px">${agIcon(s.agent)}${esc(s.agent)}</span></div>
-    <div class="prow2"><span class="k">ID</span><span class="v mono">${esc(s.id)}</span></div>
-    <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
-    <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
-    <div class="prow2"><span class="k">Folder</span><span class="v mono" title="${esc(s.cwd)}">${esc(shortCwd(s.cwd))}</span></div>`);
-  renderGit();
+  if(seg==="explorer")renderExplorer(s.id);
+  else if(seg==="changes")renderGit();
+  else{
+    $("#x-kill").hidden=s.status==="exited";
+    $("#x-hint").textContent=(s.status==="exited"?"":isAcp(s)?"Kill stops the agent. The thread stays and can be continued. ":"Kill ends the terminal session. ")+"Delete removes the thread for good. It does not delete a git worktree or branch.";
+    setHtml($("#s-info"),`
+      <div class="prow2"><span class="k">Status</span><span class="v">${stateBadge(s)}</span></div>
+      <div class="prow2"><span class="k">Agent</span><span class="v" style="display:inline-flex;align-items:center;gap:6px">${agIcon(s.agent)}${esc(s.agent)}</span></div>
+      <div class="prow2"><span class="k">ID</span><span class="v mono">${esc(s.id)}</span></div>
+      <div class="prow2"><span class="k">PID</span><span class="v mono nums">${esc(s.pid??"—")}</span></div>
+      <div class="prow2"><span class="k">Started</span><span class="v nums">${ageStr(s.createdAt)} ago</span></div>
+      <div class="prow2"><span class="k">Folder</span><span class="v mono" title="${esc(s.cwd)}">${esc(shortCwd(s.cwd))}</span></div>`);
+  }
 }
+$("#ctx").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.seg){panelSeg=b.dataset.seg;store.set("seg",panelSeg);renderCtx();const n=$(`#ctxhead [data-seg="${panelSeg}"]`);if(n)n.focus()}
+  else if(b.id==="x-close")togglePanel();
+  else if(b.id==="x-attach")copyAttach();
+  else if(b.id==="x-kill"){
+    // two presses: the first arms it for a few seconds
+    if(Date.now()<killArmed){killArmed=0;killSession()}
+    else{killArmed=Date.now()+3000;$("#x-kill-l").textContent="Press again to kill";
+      setTimeout(()=>{const l=$("#x-kill-l");if(l&&Date.now()>=killArmed)l.textContent="Kill session"},3100)}}
+  else if(b.id==="x-del"){
+    if(Date.now()<delArmed){delArmed=0;removeThread()}
+    else{delArmed=Date.now()+3000;$("#x-del-l").textContent="Press again to delete for good";
+      setTimeout(()=>{const l=$("#x-del-l");if(l&&Date.now()>=delArmed)l.textContent="Delete thread"},3100)}}
+  else if(b.id==="x-refresh"){const s=ctxSess();if(s)refreshTree(s.id,true)}
+  else if(b.dataset.dir!==undefined){const s=ctxSess();if(s)toggleDir(s.id,b.dataset.dir)}
+  else if(b.dataset.file!==undefined){const s=ctxSess();if(s){closeDrawer();openFile(s.id,b.dataset.file)}}
+  else if(b.dataset.retry!==undefined){const s=ctxSess();if(s){treeOf(s.id).dirs.delete(b.dataset.retry);loadDir(s.id,b.dataset.retry)}}
+});
+$("#ctx").addEventListener("input",e=>{
+  if(e.target.id!=="x-q")return;const s=ctxSess();if(!s)return;
+  const t=treeOf(s.id),q=e.target.value;t.q=q;t.hits=null;t.hitErr="";clearTimeout(t.timer);const seq=++t.seq,id=s.id;
+  renderExplorer(id);
+  // two characters or more: also ask the server for names anywhere in the project
+  if(q.trim().length>=2)t.timer=setTimeout(async()=>{
+    try{const r=await api(`/api/files?id=${enc(id)}&q=${enc(q.trim())}`);if(seq!==t.seq)return;t.hits=r&&Array.isArray(r.files)?r.files.map(String):[]}
+    catch(err){if(seq!==t.seq)return;t.hits=[];t.hitErr=err.message}
+    renderExplorer(id)},160);
+});
+$("#ctx").addEventListener("keydown",e=>{
+  // arrows walk the tree rows
+  const r=e.target.closest&&e.target.closest(".xr");if(!r||!/^Arrow(Up|Down)$/.test(e.key))return;
+  const rows=[...$("#x-tree").querySelectorAll(".xr")],i=rows.indexOf(r),n=rows[i+(e.key==="ArrowDown"?1:-1)];
+  if(n){e.preventDefault();n.focus()}
+});
+
+/* ---- explorer: one folder level per request, opened folders stay open ---- */
+function treeOf(id){let t=trees.get(id);if(!t){t={dirs:new Map(),open:new Set(),q:"",hits:null,hitErr:"",seq:0,timer:0};trees.set(id,t)}return t}
+async function loadDir(id,path,quiet){
+  const t=treeOf(id),old=t.dirs.get(path);
+  if(old&&old.loading)return;
+  const d=quiet&&old?old:{loading:true,entries:null,err:"",truncated:false};
+  d.loading=true;t.dirs.set(path,d);if(!quiet)renderExplorer(id);
+  try{const r=await api(`/api/fs/tree?id=${enc(id)}`+(path?`&path=${enc(path)}`:""));
+    if(!r||!Array.isArray(r.entries))throw new Error("The folder came back in an unexpected shape.");
+    d.entries=r.entries.filter(x=>x&&typeof x.path==="string");d.truncated=!!r.truncated;d.err=""}
+  catch(e){if(!quiet||!d.entries)d.err=e.message}
+  d.loading=false;renderExplorer(id);
+}
+function toggleDir(id,path){const t=treeOf(id);
+  if(t.open.has(path))t.open.delete(path);else{t.open.add(path);const d=t.dirs.get(path);if(!d||d.err){t.dirs.delete(path);loadDir(id,path);return}}
+  renderExplorer(id)}
+/* read again what is on screen (after a turn, a restore, or on request) */
+function refreshTree(id,loud){const t=trees.get(id);if(!t)return;
+  for(const p of [...t.dirs.keys()])if(p===""||t.open.has(p)){if(loud)t.dirs.delete(p);loadDir(id,p,!loud)}else t.dirs.delete(p)}
+/* open the folders above a file so its row can be seen */
+function revealPath(id,path){const t=treeOf(id),parts=String(path).split("/");let p="";
+  for(let i=0;i<parts.length-1;i++){p=p?p+"/"+parts[i]:parts[i];t.open.add(p);if(!t.dirs.has(p))loadDir(id,p)}
+  if(parts.length>1)renderExplorer(id)}
+function explorerRows(id,t,path,depth,sel,out){
+  const d=t.dirs.get(path),pad=`style="padding-left:calc(14px + ${depth} * 14px)"`;
+  if(!d||(d.loading&&!d.entries)){out.push(`<div class="xnote" ${pad}>${SPIN}Loading</div>`);return}
+  if(d.err){out.push(`<div class="xnote bad" ${pad} role="alert">${icon("alert")}<span style="min-width:0;overflow-wrap:anywhere">${esc(d.err)}</span><button type="button" class="btn ghost xs" data-retry="${esc(path)}" data-k="xr:${esc(path)}">Try again</button></div>`);return}
+  if(!d.entries.length){out.push(`<div class="xnote" ${pad}>${path?"Empty folder":"This folder is empty."}</div>`);return}
+  for(const e of d.entries){
+    const ign=e.ignored?" ign":"",tip=esc(e.path)+(e.ignored?" (ignored by git)":"");
+    if(e.kind==="dir"){const open=t.open.has(e.path);
+      out.push(`<button type="button" class="xr${ign}" style="--d:${depth}" data-dir="${esc(e.path)}" data-k="x:${esc(e.path)}" role="treeitem" aria-expanded="${open}" title="${tip}"><span class="chv">${icon("chev","i12")}</span>${folderIcon(open)}<span class="xn">${esc(e.name)}</span></button>`);
+      if(open)explorerRows(id,t,e.path,depth+1,sel,out)}
+    else out.push(`<button type="button" class="xr${ign}${sel===e.path?" sel":""}" style="--d:${depth}" data-file="${esc(e.path)}" data-k="x:${esc(e.path)}" role="treeitem"${sel===e.path?' aria-current="true"':""} title="${tip}"><span class="chv"></span>${fileIcon(e.name)}<span class="xn">${esc(e.name)}</span></button>`);
+  }
+  if(d.truncated)out.push(`<div class="xnote" ${pad}>Only the first 2,000 entries are shown.</div>`);
+}
+function renderExplorer(id){
+  const el=$("#x-tree"),s=ctxSess();if(!el||!s||s.id!==id)return;
+  const t=treeOf(id),pi=!launching&&pane?paneInfo(pane):null,sel=pi&&pi.kind==="f"&&pi.sid===id?pi.path:null,out=[];
+  const q=t.q.trim().toLowerCase();
+  if(!q)explorerRows(id,t,"",0,sel,out);
+  else{
+    // names already loaded, then names from anywhere in the project
+    const seen=new Set(),rows=[];
+    for(const d of t.dirs.values())for(const e of d.entries||[])if(e.kind==="file"&&String(e.name).toLowerCase().includes(q)&&!seen.has(e.path)){seen.add(e.path);rows.push(e)}
+    for(const p of t.hits||[])if(!seen.has(p)){seen.add(p);rows.push({path:p,name:baseName(p)})}
+    for(const e of rows.slice(0,200)){const cut=e.path.lastIndexOf("/")+1;
+      out.push(`<button type="button" class="xr${e.ignored?" ign":""}${sel===e.path?" sel":""}" data-file="${esc(e.path)}" data-k="x:${esc(e.path)}" role="treeitem" title="${esc(e.path)}">${fileIcon(e.name)}<span class="xn">${esc(e.name)}</span><span class="xd">${esc(e.path.slice(0,cut))}</span></button>`)}
+    if(t.hitErr)out.push(`<div class="xnote bad" role="alert">${icon("alert")}<span>${esc(t.hitErr)}</span></div>`);
+    else if(q.length>=2&&t.hits===null)out.push(`<div class="xnote">${SPIN}Searching the project</div>`);
+    else if(!rows.length)out.push(`<div class="xnote">${q.length<2?"No loaded file matches. Type one more letter to search the whole project.":`No file matches “${esc(t.q.trim())}”.`}</div>`);
+  }
+  setHtml(el,out.join(""));
+}
+
 function copyAttach(){
-  const s=cur();if(!s||!navigator.clipboard)return;
-  navigator.clipboard.writeText(`maestro attach ${s.id}`).then(()=>{const l=$("#x-attach-l");if(l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}},()=>{});
+  const s=cur();if(!s)return;
+  copyText(`maestro attach ${s.id}`).then(ok=>{const l=$("#x-attach-l");if(ok&&l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}});
 }
 async function killSession(){
   const s=cur();if(!s)return;
@@ -1376,24 +1950,29 @@ async function removeThread(){
   catch(e){if(isAcp(s))thr(id).sendErr=e.message;else ptyErr=e.message;if(id===current)renderNotes();return}
   forget(id);
 }
-/* a deleted thread: close its tab, drop what was cached, and never ask the server about it again */
+/* a deleted thread: close its tabs, drop what was cached, and never ask the server about it again */
 function forget(id){
   removed.add(id);
   sessions=sessions.filter(x=>x.id!==id);
   threads.delete(id);gits.delete(id);mentions.delete(id);lastStatus.delete(id);delete drafts[id];delete view[id];delete pending[id];
+  trees.delete(id);hists.delete(id);cps.delete(id);atts.delete(id);terms.delete(id);
+  if(termOpen.delete(id))store.set("termOpen",[...termOpen]);
   if(unread.delete(id))store.set("unread",[...unread]);
   if(renamed.delete(id))store.set("renamed",[...renamed]);
   if(rename&&rename.id===id)rename=null;
-  if(id===current&&!launching)ta.value="";
+  if(id===current&&!launching&&!pane)ta.value="";
+  for(const k of tabs.filter(k=>isPaneKey(k)&&paneInfo(k).sid===id))closeTab(k);
   if(tabs.includes(id))closeTab(id);
-  else if(id===current){current=null;resetPty();painted=null}
+  if(id===current){current=null;pane=null;resetPty();painted=null}
   renderThreads();paintThread();
 }
+
+/* ---- changes: the same box in the side panel and in the Changes tab ---- */
 function gitOffers(st){
   const files=st.files.length>0;
   const base=st.base||(["main","master"].includes(st.branch)?st.branch:"");
   const canPr=!!st.branch&&!st.pr&&st.branch!==base&&(!!st.base||!["main","master"].includes(st.branch));
-  const canPush=!files&&!!st.branch&&(st.hasUpstream===false||num(st.ahead)>0);
+  const canPush=!!st.branch&&(st.hasUpstream===false||num(st.ahead)>0);
   // a pull request needs the branch on the remote: go through commit and push unless it is already there
   const prAction=files||st.hasUpstream===false||num(st.ahead)>0?"commit_push_pr":"create_pr";
   return {files,canPr,canPush,prAction};
@@ -1405,34 +1984,49 @@ function fileRow(f,i,sel,pre){const [L,W,c]=stOf(f),p=String(f.path),cut=p.lastI
     <span class="fnum mono nums"><span class="add">+${num(f.added)}</span> <span class="del">&minus;${num(f.removed)}</span></span></button>`}
 function renderGit(){
   renderChg();
-  const s=cur();if(!s||ctxFor!==s.id)return;
-  const g=gitOf(s.id),st=g.status,head=$("#g-head"),body=$("#g-body"),msg=$("#g-msg"),acts=$("#g-acts"),res=$("#g-result");
+  const s=launching?null:cur();if(!s)return;
+  for(const root of document.querySelectorAll(".gitbox"))renderGitBox(root,s);
+  if(!launching&&pane==="c|"+s.id)renderDiff();
+}
+function renderGitBox(root,s){
+  const g=gitOf(s.id),st=g.status;
+  if(root._sid!==s.id){
+    root._sid=s.id;
+    root.innerHTML=`<div class="gtop"><div data-r="br"></div><label class="field">${icon("search")}<input class="g-filter" placeholder="Filter changes…" aria-label="Filter changed files" autocomplete="off" spellcheck="false" /></label></div>
+      <div class="gch" data-r="head"></div>
+      <div class="glist" data-r="list" role="group" aria-label="Changed files"></div>
+      <div class="gform" data-r="form">
+        <input class="gin g-sum" placeholder="Summary (required)" aria-label="Commit summary" maxlength="200" autocomplete="off" />
+        <textarea class="gin g-desc" placeholder="Description (optional)" aria-label="Commit description"></textarea>
+        <div data-r="acts" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div data-r="res" role="status"></div>
+      </div>`;
+    root.querySelector(".g-sum").value=g.sum||"";root.querySelector(".g-desc").value=g.desc||"";root.querySelector(".g-filter").value=g.filter||"";
+  }
+  const R=(k)=>root.querySelector(`[data-r="${k}"]`),br=R("br"),head=R("head"),list=R("list"),form=R("form");
   if(!g.loaded||!st.isRepo){
-    head.hidden=true;msg.hidden=true;acts.hidden=true;setHtml(res,"");
-    setHtml(body,!g.loaded?(g.err?`<div class="hint bad">Could not load changes: ${esc(g.err)}</div>`:`<div class="hint"><span class="worked">${SPIN}Loading changes</span></div>`)
+    head.hidden=true;form.hidden=true;root.querySelector(".gtop").hidden=true;
+    setHtml(list,!g.loaded?(g.err?`<div class="hint bad">Could not load changes: ${esc(g.err)}</div>`:`<div class="hint"><span class="worked">${SPIN}Loading changes</span></div>`)
       :`<div class="hint">This folder is not a git repository, so there are no changes to show.</div>`);
     return}
-  const o=gitOffers(st),n=st.files.length;
-  head.hidden=false;
-  setHtml(head,`<span>Changes</span>${n?`<span class="count nums" title="${n} changed ${n===1?"file":"files"}">${n}</span>`:""}
-    ${n?`<span class="v mono nums"><span class="add">+${num(st.added)}</span> <span class="del">&minus;${num(st.removed)}</span></span>`:""}`);
-  const ahead=num(st.ahead),behind=num(st.behind);
+  head.hidden=false;form.hidden=false;root.querySelector(".gtop").hidden=false;
+  const o=gitOffers(st),n=st.files.length,ahead=num(st.ahead),behind=num(st.behind);
   const remote=st.hasUpstream===false?"Not pushed yet":ahead&&behind?`${ahead} ahead, ${behind} behind`:ahead?`${ahead} ahead`:behind?`${behind} behind`:"Up to date";
   const prUrl=st.pr&&safeUrl(st.pr.url),prState=st.pr?String(st.pr.state||"").toLowerCase().replace(/^./,c=>c.toUpperCase()):"";
   const prRow=!st.pr?"":prUrl
-    ?`<a class="prow2" href="${esc(prUrl)}" target="_blank" rel="noopener noreferrer" data-k="pr" title="Open the pull request">${icon("ext")}<span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span></a>`
-    :`<div class="prow2"><span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span></div>`;
-  const open=diff&&diff.id===s.id?diff.path:null;
-  setHtml(body,`<div class="panel">
-      <div class="prow2">${icon("branch")}<span class="mono tr" title="${esc(st.branch||"")}">${esc(branchShort(st.branch)||"No branch")}</span>${st.base?`<span class="v k">from ${esc(st.base)}</span>`:""}</div>
-      <div class="prow2"><span class="k">Remote</span><span class="v nums">${remote}</span></div>${prRow}
-    </div>
-    <div class="panel">${n?st.files.map((f,i)=>fileRow(f,i,open,"f:")).join("")
-      :`<div class="prow2"><span class="k">No uncommitted changes.</span></div>`}</div>`);
-  msg.hidden=!o.files;
-  const run=g.running,b=(action,label,cls)=>`<button class="btn secondary xs${cls||""}" data-act="${action}" data-k="act:${label}">${run===action?SPIN:""}${label}</button>`;
-  const btns=(o.files?b("commit","Commit")+b("commit_push","Commit and push"):o.canPush?b("push","Push"):"")+(o.canPr?b(o.prAction,"Create pull request"," full"):"");
-  acts.hidden=!btns;setHtml(acts,btns);syncGitButtons();
+    ?`<a class="prow2" href="${esc(prUrl)}" target="_blank" rel="noopener noreferrer" data-k="pr" title="Open the pull request in the browser">${icon("pr")}<span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span>${icon("ext","i12")}</a>`
+    :`<div class="prow2">${icon("pr")}<span>Pull request #${num(st.pr.number)}</span><span class="v k">${esc(prState)}</span></div>`;
+  setHtml(br,`<div class="gbr">${icon("branch","i16")}<span class="bn mono" title="${esc(st.branch||"")}">${esc(branchShort(st.branch)||"No branch")}</span>${st.base?`<span class="from">from ${esc(st.base)}</span>`:""}<span class="rs nums">${remote}</span></div>${prRow}`);
+  setHtml(head,`<span class="caps">Changes (${n})</span>${n?`<span class="v nums"><span class="add">+${num(st.added)}</span> <span class="del">&minus;${num(st.removed)}</span></span>`:""}`);
+  const open=diff&&diff.id===s.id?diff.path:null,fq=(g.filter||"").trim().toLowerCase();
+  const rows=st.files.map((f,i)=>!fq||String(f.path).toLowerCase().includes(fq)?fileRow(f,i,open,"f:"):"").join("");
+  setHtml(list,rows||`<div class="gempty">${n?`No changed file matches “${esc(g.filter.trim())}”.`:"No changes detected"}</div>`);
+  const run=g.running,br2=esc(branchShort(st.branch)||"this branch");
+  const pushLabel=st.hasUpstream===false?"Publish branch":ahead?`Push ${ahead} ${ahead===1?"commit":"commits"}`:behind?`${behind} behind the remote`:"Up to date";
+  setHtml(R("acts"),`<button type="button" class="btn primary" data-act="commit" data-k="act:commit">${run==="commit"?SPIN:icon("commit")}<span style="overflow:hidden;text-overflow:ellipsis">Commit to ${br2}</span></button>
+    <button type="button" class="btn push" data-act="push" data-k="act:push"${o.canPush?"":' data-off="1"'}>${run==="push"?SPIN:icon("up")}${pushLabel}</button>
+    ${o.files||o.canPr?`<div class="two">${o.files?`<button type="button" class="btn secondary xs" data-act="commit_push" data-k="act:cp">${run==="commit_push"?SPIN:""}Commit and push</button>`:""}${o.canPr?`<button type="button" class="btn secondary xs" data-act="${o.prAction}" data-k="act:pr">${run===o.prAction&&run!=="commit_push"?SPIN:""}Create pull request</button>`:""}</div>`:""}`);
+  syncGitButtons();
   const r=g.result;let rh="";
   if(r&&r.error)rh=`<div class="steps"><div class="step bad">${icon("alert")}<span class="t">${esc(r.error)}</span></div></div>`;
   else if(r){
@@ -1443,33 +2037,44 @@ function renderGit(){
       ${skipped.map(x=>`<div class="step skip"><span class="slot" style="width:14px"></span><span class="t"><b>${STEP[x]}</b>: not run</span></div>`).join("")}
       ${link?`<div class="step">${icon("ext")}<a class="t" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a></div>`:""}</div>`;
   }
-  setHtml(res,rh);
+  setHtml(R("res"),rh);
 }
 function syncGitButtons(){
-  const s=cur();if(!s)return;const g=gitOf(s.id),st=g.status;if(!st||!st.isRepo)return;
-  const o=gitOffers(st),hasMsg=!!$("#g-msg").value.trim();
-  for(const b of $("#g-acts").querySelectorAll("button")){
-    const needsMsg=o.files&&PLAN[b.dataset.act].includes("commit");
-    b.disabled=!!g.running||(needsMsg&&!hasMsg);
-    b.title=g.running?"Wait for the running action to finish":needsMsg&&!hasMsg?"Write a commit message first":"";
+  const s=launching?null:cur();if(!s)return;const g=gitOf(s.id),st=g.status;if(!st||!st.isRepo)return;
+  const o=gitOffers(st),hasMsg=!!(g.sum||"").trim();
+  for(const b of document.querySelectorAll(".gitbox [data-act]")){
+    const commits=(PLAN[b.dataset.act]||[]).includes("commit"),needsMsg=o.files&&commits,off=b.dataset.off==="1"||(b.dataset.act==="commit"&&!o.files);
+    b.disabled=!!g.running||off||(needsMsg&&!hasMsg);
+    b.title=g.running?"Wait for the running action to finish":b.dataset.act==="commit"&&!o.files?"There is nothing to commit":needsMsg&&!hasMsg?"Write a summary first":off?"Nothing to push":"";
   }
 }
 async function gitAct(action){
   const id=current,g=gitOf(id);if(!id||g.running)return;
-  const message=$("#g-msg").value.trim();
+  const sum=(g.sum||"").trim(),desc=(g.desc||"").trim(),message=sum?sum+(desc?"\n\n"+desc:""):"";
   g.running=action;g.result=null;renderGit();
   try{const r=await api("/api/git/action",{id,action,message:message||undefined});
     g.result={...r,action};
-    if(id===current&&Array.isArray(r.steps)&&r.steps.some(x=>x.step==="commit"&&x.ok))$("#g-msg").value="";
+    if(Array.isArray(r.steps)&&r.steps.some(x=>x.step==="commit"&&x.ok)){g.sum="";g.desc="";
+      if(id===current)for(const n of document.querySelectorAll(".gitbox .g-sum,.gitbox .g-desc"))n.value=""}
   }catch(e){g.result={error:e.message}}
   g.running="";
   await refreshGit(id);
   if(id===current)renderGit();
+  const h=hists.get(id);if(h){if(h.commits)loadHist(id);loadPr(id)}
 }
-$("#ctx").addEventListener("click",e=>{
+document.addEventListener("click",e=>{
+  const box=e.target.closest&&e.target.closest(".gitbox");if(!box)return;
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.act)gitAct(b.dataset.act);
   else if(b.dataset.fi!==undefined){const st=gitOf(current).status,f=st&&st.files[Number(b.dataset.fi)];if(f)openDiff(f.path)}
+});
+document.addEventListener("input",e=>{
+  const t=e.target,box=t.closest&&t.closest(".gitbox");if(!box||!current)return;
+  const g=gitOf(current),k=t.classList.contains("g-sum")?"sum":t.classList.contains("g-desc")?"desc":t.classList.contains("g-filter")?"filter":"";
+  if(!k)return;g[k]=t.value;
+  // the other copy of the box (panel or tab) follows
+  for(const n of document.querySelectorAll(".gitbox .g-"+k))if(n!==t)n.value=t.value;
+  if(k==="filter")renderGit();else syncGitButtons();
 });
 async function refreshGit(id){
   id=id||current;if(!id)return;const g=gitOf(id);
@@ -1484,13 +2089,18 @@ async function refreshGit(id){
   if(s&&st&&st.isRepo&&!(s.git&&s.git.worktree)&&!isEnded(s)){
     const p=projStat.get(repoName(s));
     if(!p||p.added!==num(st.added)||p.removed!==num(st.removed)){projStat.set(repoName(s),{added:num(st.added),removed:num(st.removed)});renderThreads()}}
-  if(id===current&&!launching){renderGit();renderTabs();syncComposer()}
+  if(id===current&&!launching){renderGit();renderTabs();renderCtx();renderSbar();syncComposer()}
 }
+/* the Changes segment of the side panel, with the keyboard in it */
 function openChanges(){
   const s=cur();if(!s||launching)return;
-  if(!panelOpen()){if(narrow())drawer=true;else{panelPref=true;store.set("panel",true)}applyPanel();renderTabs()}
-  const t=$("#ctx .frow")||(!$("#g-msg").hidden&&$("#g-msg"))||$("#g-acts button:not(:disabled)")||$("#x-close")||$("#g-changes");
-  if(t){t.focus();t.scrollIntoView({block:"nearest"})}
+  showPanel("changes");
+  const t=$("#ctx .frow")||$("#ctx .g-sum")||$("#x-close");
+  if(t&&t.offsetParent){t.focus();t.scrollIntoView({block:"nearest"})}
+}
+function openDetails(sel){
+  const s=cur();if(!s||launching)return;
+  showPanel("details");const k=$(sel);if(k){k.scrollIntoView({block:"nearest"});k.focus()}
 }
 /* at narrow widths the panel is a drawer over the thread: it closes when the user moves on */
 function closeDrawer(refocus){
@@ -1498,25 +2108,30 @@ function closeDrawer(refocus){
   drawer=false;applyPanel();renderTabs();if(refocus){const c=$("#c-chg");if(c)c.focus()}return true;
 }
 
-/* ---------- file diff panel ---------- */
+/* ---------- file diff: the right side of the Changes tab ---------- */
 let diff=null;
 async function openDiff(path){
   const id=current;if(!id)return;
   diff={id,path,data:null,err:""};
-  closeDrawer();$("#diffp").hidden=false;renderDiff();renderGit();
+  openPane("c|"+id);renderGit();
   const c=$("#d-close");if(c)c.focus();
   try{const d=await api(`/api/git/diff?id=${enc(id)}&path=${enc(path)}`);
     if(diff&&diff.id===id&&diff.path===path){diff.data=d;renderDiff()}}
   catch(e){if(diff&&diff.id===id&&diff.path===path){diff.err=e.message;renderDiff()}}
 }
 function renderDiff(){
-  if(!diff)return;
+  const head=$("#d-head"),body=$("#d-body");if(!head||!body||launching||!pane)return;
+  const sid=paneInfo(pane).sid;
+  if(!diff||diff.id!==sid){
+    head.hidden=true;
+    setHtml(body,`<div class="dsel"><span class="ring2">${icon("branch","i16")}</span><b>Select a file to see changes</b><span>Click a changed file in the list to see its diff here.</span></div>`);
+    return}
+  head.hidden=false;
   const st=gitOf(diff.id).status,f=st&&st.files.find(x=>x.path===diff.path),[L,W,c]=f?stOf(f):["","",""];
-  $("#diffp").setAttribute("aria-label","Diff of "+diff.path);
-  setHtml($("#d-head"),`${f?`<span class="fst ${c}" title="${esc(W)}" aria-hidden="true">${L}</span><span class="sr">${esc(W)}</span>`:""}
+  setHtml(head,`${f?`<span class="fst ${c}" title="${esc(W)}" aria-hidden="true">${L}</span><span class="sr">${esc(W)}</span>`:""}
     <span class="dp mono" title="${esc(diff.path)}">&lrm;${esc(diff.path)}</span>
     ${f?`<span class="mono nums"><span class="add">+${num(f.added)}</span> <span class="del">&minus;${num(f.removed)}</span></span>`:""}
-    <span class="sp"></span><button class="iconbtn" id="d-close" data-k="close" aria-label="Close diff" title="Close (Esc)">${icon("x")}</button>`);
+    <span class="sp"></span><button class="iconbtn" data-openfile="${esc(diff.path)}" data-k="openfile" aria-label="Open the file" title="Open the file in a tab">${icon("file")}</button><button class="iconbtn" id="d-close" data-k="close" aria-label="Close diff" title="Close the diff (Esc)">${icon("x")}</button>`);
   let h;
   if(diff.err)h=`<div class="nerr">${icon("alert")}<span>Could not load the diff: ${esc(diff.err)}</span></div>`;
   else if(!diff.data)h=`<div class="worked">${SPIN}Loading diff</div>`;
@@ -1528,23 +2143,460 @@ function renderDiff(){
         `<div class="dlines">${u.html}</div>`+
         (u.more?`<div class="dnote" style="border-top:1px solid var(--border);border-bottom:0">${u.more.toLocaleString()} more lines are not shown.</div>`:"")}
   }
-  setHtml($("#d-body"),h);
+  setHtml(body,h);
 }
 function closeDiff(refocus){
-  if(!diff)return false;const path=diff.path;diff=null;$("#diffp").hidden=true;
-  if(ctxFor)renderGit();
-  if(refocus){let row=null;for(const n of document.querySelectorAll("#chg .frow,#ctx .frow"))if(!(row&&row.offsetParent)&&(n.dataset.k==="f:"+path||n.dataset.k==="cf:"+path))row=n;
-    if(row&&row.offsetParent)row.focus();else{const c=$("#c-chg");if(c&&c.offsetParent)c.focus();else ta.focus()}}
+  if(!diff)return false;const path=diff.path;diff=null;
+  renderGit();
+  if(refocus)for(const n of document.querySelectorAll(".chgpane .frow"))if(n.dataset.k==="f:"+path)n.focus();
   return true;
 }
-$("#d-head").addEventListener("click",e=>{if(e.target.closest("#d-close"))closeDiff(true)});
+
+/* ---------- panes: what a non-thread tab shows ---------- */
+function buildPane(){
+  const tb=$("#threadbody"),i=paneInfo(pane);
+  if(i.kind==="f")buildFile(tb,pane);
+  else if(i.kind==="h")buildHist(tb,i.sid);
+  else if(i.kind==="c"){
+    tb.innerHTML=`<div class="chgpane"><div class="gcol"><div class="gitbox"></div></div><div class="dcol"><div class="diffh" id="d-head" hidden></div><div class="diffb" id="d-body" tabindex="0" aria-label="Diff"></div></div></div>`;
+    renderGit();renderDiff();
+  }else buildSettings(tb);
+}
+/* ---- file tab: read-only ---- */
+function fileOf(key){let f=fileCache.get(key);if(!f){f={data:null,err:"",loading:false,mode:"preview"};fileCache.set(key,f)}return f}
+async function loadFile(key,force){
+  const i=paneInfo(key),f=fileOf(key);if(f.loading||(f.data&&!force))return;
+  f.loading=true;f.err="";if(pane===key&&!launching&&!f.data)buildPane();
+  try{const d=await api(`/api/fs/file?id=${enc(i.sid)}&path=${enc(i.path)}`);
+    if(!d||!["text","image","binary"].includes(d.kind))throw new Error("The file came back in an unexpected shape.");f.data=d}
+  catch(e){f.err=e.message;if(force)f.data=null}
+  f.loading=false;if(pane===key&&!launching)buildPane();
+}
+const isMdPath=(p)=>/\.(md|markdown|mdx)$/i.test(p);
+function buildFile(tb,key){
+  const i=paneInfo(key),f=fileOf(key),d=f.data,cut=i.path.lastIndexOf("/")+1;
+  const isMd=!!d&&d.kind==="text"&&isMdPath(i.path),prev=isMd&&f.mode!=="source";
+  const head=`<div class="phead">${fileIcon(i.path)}<span class="pp" title="${esc(i.path)}">${esc(i.path.slice(0,cut))}<b>${esc(i.path.slice(cut))}</b></span>${d&&d.size!=null?`<span class="nums" style="white-space:nowrap">${fmtSize(d.size)}</span>`:""}<span style="white-space:nowrap">Read-only</span><span class="sp"></span>
+    ${isMd?`<span class="seg" role="group" aria-label="View"><button type="button" data-fmode="preview" data-k="fm:p" aria-pressed="${prev}">${icon("eye")}Preview</button><button type="button" data-fmode="source" data-k="fm:s" aria-pressed="${!prev}">${icon("code")}Source</button></span>`:""}
+    <button class="iconbtn" data-freload="1" data-k="freload" aria-label="Reload the file" title="Reload the file">${f.loading?SPIN:icon("refresh")}</button></div>`;
+  let body;
+  if(f.err&&!d)body=`<div class="pmsg bad" role="alert">${icon("alert")}<span>Could not open the file: ${esc(f.err)}</span></div>`;
+  else if(!d)body=`<div class="pmsg">${SPIN}Loading file</div>`;
+  else if(d.kind==="binary")body=`<div class="pmsg">${icon("file")}<span>This file is binary or too large to show here (${fmtSize(d.size)}).</span></div>`;
+  else if(d.kind==="image"){
+    const ok=/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(d.dataUrl||""));
+    body=ok?`<div class="imgview"><img src="${esc(d.dataUrl)}" alt="${esc(i.path)}" /></div>`:`<div class="pmsg bad">${icon("alert")}<span>The image came back in a form that cannot be shown.</span></div>`}
+  else{
+    const text=String(d.text??""),note=d.truncated?`<div class="pnote">This file is large. Only the first part is shown.</div>`:"";
+    if(prev)body=`${note}<div class="pbody"><div class="pscroll doc" id="f-doc" tabindex="0" aria-label="Preview of ${esc(i.path)}"><div class="md">${md(text)}</div></div>
+      <nav class="toc" aria-label="Contents"><div class="toc-h">${icon("toc","i16")}Contents</div><div class="toc-l" id="f-toc"></div></nav></div>`;
+    else{const lines=splitLines(text);
+      body=`${note}<div class="pbody"><div class="pscroll" tabindex="0" aria-label="Contents of ${esc(i.path)}">${lines.length?`<div class="code">${lines.map((l,n)=>`<span class="cl"><span class="ln">${n+1}</span>${n<8000?hl(l):esc(l)}</span>`).join("")}</div>`:`<div class="pmsg">This file is empty.</div>`}</div></div>`}
+  }
+  tb.innerHTML=head+body;
+  if(prev){
+    // contents: one entry per heading; a click scrolls to it
+    const doc=$("#f-doc"),hs=[...doc.querySelectorAll(".md h1,.md h2,.md h3,.md h4")],min=Math.min(4,...hs.map(h=>Number(h.tagName[1])));
+    $("#f-toc").innerHTML=hs.length?hs.map((h,n)=>`<button type="button" class="toc-i" data-toc="${n}" style="padding-left:${10+(Number(h.tagName[1])-min)*14}px" title="${esc(h.textContent)}">${esc(h.textContent)}</button>`).join(""):`<div class="xnote">No headings in this file.</div>`;
+    doc.addEventListener("scroll",()=>syncToc(doc,hs),{passive:true});syncToc(doc,hs);
+  }
+}
+function syncToc(doc,hs){
+  let on=0;const top=doc.scrollTop+doc.getBoundingClientRect().top+32;
+  hs.forEach((h,n)=>{if(h.getBoundingClientRect().top+doc.scrollTop<=top)on=n});
+  document.querySelectorAll("#f-toc .toc-i").forEach((b,n)=>{const is=n===on;if(b.classList.contains("on")!==is){b.classList.toggle("on",is);if(is){b.setAttribute("aria-current","true");b.scrollIntoView({block:"nearest"})}else b.removeAttribute("aria-current")}});
+}
+
+/* ---- Git History tab: pull request strip, then the commits ---- */
+function histOf(id){let h=hists.get(id);if(!h){h={commits:null,err:"",loading:false,q:"",pr:undefined,prErr:"",checksOpen:false,armed:0,merging:false,res:null,seq:0,timer:0};hists.set(id,h)}return h}
+async function loadHist(id){
+  const h=histOf(id),seq=++h.seq;h.loading=true;paintHist(id);
+  try{const r=await api(`/api/git/log?id=${enc(id)}&limit=120`+(h.q.trim()?`&q=${enc(h.q.trim())}`:""));
+    if(seq!==h.seq)return;
+    if(!r||!Array.isArray(r.commits))throw new Error("The history came back in an unexpected shape.");
+    h.commits=r.commits;h.err=""}
+  catch(e){if(seq!==h.seq)return;h.err=e.message}
+  h.loading=false;paintHist(id);
+}
+async function loadPr(id){
+  const h=histOf(id);
+  try{const r=await api(`/api/git/pr?id=${enc(id)}`);h.pr=r&&r.pr&&typeof r.pr==="object"?r.pr:null;h.prWhy=!h.pr&&r&&typeof r.reason==="string"?r.reason:""}
+  catch(e){h.pr=null;h.prWhy=e.message}
+  paintHist(id);
+}
+function buildHist(tb,id){
+  const h=histOf(id);
+  tb.innerHTML=`<div class="phead">${icon("history","i16")}<span class="pt">Git History</span><span class="pp" id="h-sub" style="font-family:var(--fsans)"></span><span class="sp"></span>
+    <label class="field" style="width:240px;flex:0 1 240px">${icon("search")}<input id="h-q" placeholder="Filter commits…" aria-label="Filter commits by subject, author or hash" autocomplete="off" spellcheck="false" value="${esc(h.q)}" /></label>
+    <button class="iconbtn" id="h-refresh" data-k="h-refresh" aria-label="Reload the history" title="Reload the history"></button></div>
+    <div id="h-pr"></div><div class="pscroll" id="h-list" tabindex="0" aria-label="Commits"></div>`;
+  paintHist(id);
+}
+const CK={pass:["check","passed"],fail:["x","failed"],pending:["dot","pending"],skipped:["dash","skipped"]};
+function paintHist(id){
+  if(launching||pane!=="h|"+id)return;
+  const list=$("#h-list");if(!list)return;
+  const h=histOf(id),s=sessions.find(x=>x.id===id),g=gitOf(id).status;
+  $("#h-sub").textContent=(s?repoName(s):"")+(g&&g.branch?" · "+branchShort(g.branch):"");
+  setHtml($("#h-refresh"),h.loading?SPIN:icon("refresh"));
+  // pull request
+  let ph="";const pr=h.pr;
+  if(pr){
+    const url=safeUrl(pr.url),state=String(pr.state||"").toLowerCase(),open=state==="open",checks=Array.isArray(pr.checks)?pr.checks:[];
+    const cnt={pass:0,fail:0,pending:0,skipped:0};for(const c of checks)if(cnt[c.status]!==undefined)cnt[c.status]++;
+    const word=pr.draft&&open?"Draft":state?state[0].toUpperCase()+state.slice(1):"Unknown";
+    const lampc=state==="merged"?"primary":open&&!pr.draft?"success":state==="closed"?"destructive":"mfg";
+    const sum=["fail","pending","pass","skipped"].filter(k=>cnt[k]).map(k=>`<span class="ck ${k}">${icon(CK[k][0],"i12")}<span class="nums">${cnt[k]} ${CK[k][1]}</span></span>`).join("");
+    const armed=Date.now()<h.armed;
+    ph=`<div class="prs" role="group" aria-label="Pull request">
+      <div class="prs-r">${icon("pr","i16")}<span class="pn nums">#${num(pr.number)}</span>
+        ${url?`<a class="ptl" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-k="pr-link" title="${esc(pr.title)} (opens in the browser)">${esc(pr.title)}</a>`:`<span class="ptl" title="${esc(pr.title)}">${esc(pr.title)}</span>`}
+        <span class="pst">${lamp(lampc)}${esc(word)}</span><span class="mono" style="color:var(--mfg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(pr.base)} ← ${esc(pr.head)}</span></div>
+      <div class="prs-r">${checks.length?`<button type="button" class="cks" data-checks="1" data-k="checks" aria-expanded="${h.checksOpen}" title="${h.checksOpen?"Hide":"Show"} the checks"><span class="chv">${icon("chev","i12")}</span><span>Checks</span>${sum}</button>`:`<span style="color:var(--mfg)">No checks reported.</span>`}
+        <span style="flex:1"></span>${open?`<button type="button" class="btn secondary xs${armed?" danger":""}" data-merge="1" data-k="merge"${h.merging||pr.draft?" disabled":""} title="${pr.draft?"A draft cannot be merged":"Squash and merge. The branch is kept."}">${h.merging?SPIN:icon("branch")}${h.merging?"Merging":armed?"Press again to merge":"Merge"}</button>`:""}</div>
+      ${h.checksOpen?`<div class="ckl">${checks.map(c=>{const k=CK[c.status]?c.status:"pending",u=safeUrl(c.url),inner=`<span class="ck ${k}">${icon(CK[k][0],"i12")}</span><span class="cn">${esc(c.name)}</span><span class="cw ck ${k}">${CK[k][1]}</span>`;
+        return u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Open this check in the browser">${inner}</a>`:`<div>${inner}</div>`}).join("")}</div>`:""}
+      ${h.res?`<div class="res${h.res.ok?"":" bad"}" role="status">${icon(h.res.ok?"check":"alert","i12")} ${esc(h.res.message)}</div>`:""}</div>`;
+  }else if(h.res)ph=`<div class="prs"><div class="res${h.res.ok?"":" bad"}" role="status">${esc(h.res.message)}</div></div>`;
+  else if(h.prWhy)ph=`<div class="pnote" style="display:flex;gap:8px;align-items:center">${icon("pr")}<span>${esc(h.prWhy)}</span></div>`;
+  setHtml($("#h-pr"),ph);
+  // commits
+  let lh;
+  if(h.err&&!h.commits)lh=`<div class="pmsg bad" role="alert">${icon("alert")}<span>Could not load the history: ${esc(h.err)}</span></div>`;
+  else if(!h.commits)lh=`<div class="pmsg">${SPIN}Loading history</div>`;
+  else if(!h.commits.length)lh=`<div class="pmsg">${h.q.trim()?`No commit matches “${esc(h.q.trim())}”.`:"No commits yet."}</div>`;
+  else lh=(h.err?`<div class="pnote" style="color:var(--destructive)">${esc(h.err)}</div>`:"")+h.commits.map(c=>{
+    const refs=Array.isArray(c.refs)?c.refs.map(String):[],hi=refs.indexOf("HEAD");
+    const chips=refs.filter(r=>r!=="HEAD").map(r=>{const tag=/^tag:\s*/.test(r),name=r.replace(/^tag:\s*/,""),cur=hi>-1&&refs[hi+1]===r;
+      return `<span class="ref${cur?" head":""}" title="${cur?"Current branch: ":tag?"Tag: ":""}${esc(name)}">${icon(tag?"tag":"branch","i12")}${esc(name)}</span>`}).join("");
+    return `<div class="hrow" title="${esc(c.sha)} · ${esc(new Date(num(c.ts)).toLocaleString())}"><span class="hg" aria-hidden="true"></span><div class="hmain">${chips}<span class="hsub">${esc(c.subject)}</span><span class="hsha">${esc(c.short)}</span><span class="hau">${esc(c.author)}</span><span class="hage nums">${ageStr(num(c.ts))}</span></div></div>`}).join("");
+  setHtml(list,lh);
+}
+async function mergePr(id){
+  const h=histOf(id);if(h.merging)return;
+  if(Date.now()>=h.armed){h.armed=Date.now()+3000;paintHist(id);setTimeout(()=>{if(Date.now()>=h.armed)paintHist(id)},3100);return}
+  h.armed=0;h.merging=true;h.res=null;paintHist(id);
+  try{const r=await api("/api/git/pr/merge",{id});h.res={ok:!!(r&&r.ok),message:String(r&&r.message||"")||"The server gave no message."}}
+  catch(e){h.res={ok:false,message:e.message}}
+  h.merging=false;paintHist(id);loadPr(id);loadHist(id);const g=gits.get(id);if(g)refreshGit(id);
+}
+
+/* ---- Settings tab ---- */
+function normSettings(r){
+  const n=r&&r.notify&&typeof r.notify==="object"?r.notify:{};
+  return {defaultAgent:typeof r.defaultAgent==="string"?r.defaultAgent:"",textSize:["small","normal","large"].includes(r.textSize)?r.textSize:"normal",theme:r.theme==="light"?"light":"dark",
+    notify:{needsYou:n.needsYou!==false,done:n.done!==false},
+    mcpServers:(Array.isArray(r.mcpServers)?r.mcpServers:[]).filter(m=>m&&typeof m==="object").map(m=>({id:String(m.id||""),name:String(m.name||""),enabled:m.enabled!==false,command:String(m.command||""),
+      args:Array.isArray(m.args)?m.args.map(String):[],env:m.env&&typeof m.env==="object"?Object.fromEntries(Object.entries(m.env).map(([k,v])=>[k,String(v)])):{}}))};
+}
+function applySettings(){if(!settings)return;applyLook(settings.theme,settings.textSize);store.set("theme",settings.theme);store.set("textSize",settings.textSize)}
+let settingsBusy=false;
+async function loadSettings(){
+  if(settingsBusy)return;settingsBusy=true;
+  try{const r=await api("/api/settings");if(!r||typeof r!=="object")throw new Error("The settings came back in an unexpected shape.");
+    settings=normSettings(r);settingsErr="";applySettings()}
+  catch(e){settingsErr=e.message}
+  settingsBusy=false;
+  paintSettings();renderSbar();syncLauncher();renderTabs();
+}
+/* save one change; the line under its section says what happened, in the server's words when it refused */
+async function saveSettings(patch,key){
+  setStat[key]={busy:true};paintSettings();
+  let ok=false;
+  try{const r=await api("/api/settings",patch);if(!r||typeof r!=="object")throw new Error("The settings came back in an unexpected shape.");
+    settings=normSettings(r);applySettings();setStat[key]={ok:"Saved"};ok=true;
+    setTimeout(()=>{if(setStat[key]&&setStat[key].ok){delete setStat[key];paintSettings()}},2000)}
+  catch(e){setStat[key]={err:e.message}}
+  paintSettings();renderSbar();syncLauncher();
+  return ok;
+}
+function buildSettings(tb){tb.innerHTML=`<div class="pscroll" tabindex="-1"><div class="setw" id="set-body"></div></div>`;paintSettings()}
+const sstat=(k)=>{const x=setStat[k];return `<div class="sstat${x&&x.ok?" ok":x&&x.err?" bad":""}" role="status">${!x?"":x.busy?SPIN+"Saving":x.ok?icon("check","i12")+esc(x.ok):icon("alert","i12")+"<span>Not saved: "+esc(x.err)+"</span>"}</div>`};
+const KEYS=[["Open the palette: threads, files, actions, message search",isMac?"⌘ K":"Ctrl K"],["Send the message","Enter"],["New line in the message","Shift Enter"],["Agent commands","/ at the start of a message"],["Name a file","@ in a message"],
+  ["Show or hide the terminal","Ctrl `"],["Close a menu, the palette, a diff or the side drawer","Esc"],["Rename a thread","Double-click its tab"],["Close a tab","Middle-click it"],["Move in menus, the palette and the file tree","↑ ↓"],["Earlier commands in the terminal","↑ ↓ in its input"]];
+function paintSettings(){
+  const el=$("#set-body");if(!el||launching||pane!=="set")return;
+  if(!settings){setHtml(el,`<h1>Settings</h1>${settingsErr?`<div class="pmsg bad" style="padding:0" role="alert">${icon("alert")}<span>Could not load the settings: ${esc(settingsErr)}</span><button type="button" class="btn secondary xs" data-set="reload" data-k="set-reload">Try again</button></div>`:`<div class="pmsg" style="padding:0">${SPIN}Loading settings</div>`}`);return}
+  const st=settings,segs=(key,opts,cur)=>`<span class="seg" role="group">${opts.map(([v,l])=>`<button type="button" data-set="${key}" data-v="${v}" data-k="set:${key}:${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</span>`;
+  const da=agents&&agents.find(a=>a.id===st.defaultAgent),pa=pickedAgent();
+  const sw=(key,on,label)=>`<button type="button" class="sw" role="switch" aria-checked="${on}" data-set="${key}" data-k="set:${key}" aria-label="${esc(label)}"></button>`;
+  const mcp=st.mcpServers.map(m=>{
+    if(mcpEdit&&mcpEdit.id===m.id)return mcpForm();
+    const armed=mcpDel.id===m.id&&Date.now()<mcpDel.until;
+    return `<div class="mcp"><div class="mcp-h">${sw("mcp-on:"+m.id,m.enabled,(m.enabled?"Disable ":"Enable ")+m.name)}<span class="mn" title="${esc(m.name)}">${esc(m.name)}</span><span class="mc" title="${esc([m.command,...m.args].join(" "))}">${esc([m.command,...m.args].join(" "))}</span>
+      <button type="button" class="btn ghost xs" data-set="mcp-edit" data-v="${esc(m.id)}" data-k="mcp-edit:${esc(m.id)}">Edit</button><button type="button" class="btn ghost xs danger" data-set="mcp-del" data-v="${esc(m.id)}" data-k="mcp-del:${esc(m.id)}">${armed?"Press again to remove":"Remove"}</button></div></div>`}).join("");
+  setHtml(el,`<h1>Settings</h1>
+    <section class="sets" aria-label="General"><h2>General</h2><div class="scard">
+      <div class="srow"><span class="sl">Default agent<small>Preselected on the start screen.</small></span><button type="button" class="btn secondary xs" data-set="agent" data-k="set:agent" aria-haspopup="menu" aria-expanded="false">${da?agIcon(da.id)+esc(da.name||da.id):pa?agIcon(pa.id)+esc(pa.name||pa.id)+" (not set)":"Choose"}${icon("down","i12")}</button></div>
+      <div class="srow"><span class="sl">Text size<small>The reading text of messages and file previews.</small></span>${segs("textSize",[["small","Small"],["normal","Normal"],["large","Large"]],st.textSize)}</div>
+      <div class="srow"><span class="sl">Theme</span>${segs("theme",[["dark","Dark"],["light","Light"]],st.theme)}</div></div>${sstat("general")}</section>
+    <section class="sets" aria-label="Notifications"><h2>Notifications</h2><div class="scard">
+      <div class="srow"><span class="sl">A thread needs you<small>When an agent waits for a permission and this window is not in front.</small></span>${sw("needsYou",st.notify.needsYou,"Notify when a thread needs you")}</div>
+      <div class="srow"><span class="sl">A thread finished<small>When a turn that ran for ten seconds or more ends and this window is not in front.</small></span>${sw("done",st.notify.done,"Notify when a thread finishes")}</div></div>${sstat("notify")}</section>
+    <section class="sets" aria-label="MCP servers"><h2>MCP servers</h2>
+      <div class="hint" style="padding:0">Enabled servers are given to an agent when a thread starts or is woken. A change applies to threads started after it.</div>
+      <div class="scard">${mcp||(mcpEdit&&!mcpEdit.id?"":`<div class="mcp" style="color:var(--mfg);font-size:12px">No MCP servers yet.</div>`)}${mcpEdit&&!mcpEdit.id?mcpForm():""}</div>
+      <div style="display:flex;align-items:center;gap:12px">${mcpEdit?"":`<button type="button" class="btn secondary xs" data-set="mcp-add" data-k="mcp-add"${st.mcpServers.length>=30?' disabled title="At most 30 servers"':""}>${icon("plus")}Add server</button>`}${sstat("mcp")}</div></section>
+    <section class="sets" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="scard"><div class="keys">${KEYS.map(([a,b])=>`<div>${esc(a)}</div><div><kbd>${esc(b)}</kbd></div>`).join("")}</div></div></section>
+    <section class="sets" aria-label="About"><h2>About</h2><div class="scard">
+      <div class="srow"><span class="sl">maestro<small>Run several coding agents side by side. This page talks only to the maestro server on this machine.</small></span><span class="state">${lamp(online?"success":"destructive")}${online?"Daemon connected":"Daemon unreachable"}</span></div>
+      <div class="srow"><span class="sl" style="font-size:12px;color:var(--mfg)">The layout follows Troupe and t3code, both MIT licensed.</span></div></div></section>`);
+}
+function mcpForm(){
+  const m=mcpEdit;
+  return `<div class="mcp"><div class="mform">
+    <label for="m-name">Name</label><input class="gin" id="m-name" data-m="name" data-k="m-name" value="${esc(m.name)}" maxlength="60" placeholder="filesystem" autocomplete="off" spellcheck="false" />
+    <label for="m-cmd">Command</label><input class="gin" id="m-cmd" data-m="command" data-k="m-cmd" value="${esc(m.command)}" placeholder="npx" autocomplete="off" spellcheck="false" />
+    <label for="m-args">Arguments</label><textarea class="gin" id="m-args" data-m="args" data-k="m-args" placeholder="One argument per line" spellcheck="false" style="height:${Math.max(2,Math.min(6,m.args.split("\n").length))*20+14}px">${esc(m.args)}</textarea>
+    <label>Environment</label><div class="envs">${m.env.map((e,i)=>`<div class="env"><input class="gin" data-m="ek" data-i="${i}" data-k="m-ek${i}" value="${esc(e[0])}" placeholder="NAME" aria-label="Variable name" autocomplete="off" spellcheck="false" /><input class="gin" data-m="ev" data-i="${i}" data-k="m-ev${i}" value="${esc(e[1])}" placeholder="value" aria-label="Value of ${esc(e[0]||"the variable")}" autocomplete="off" spellcheck="false" /><button type="button" class="iconbtn" data-set="env-del" data-v="${i}" data-k="m-ed${i}" aria-label="Remove this variable" title="Remove this variable">${icon("x")}</button></div>`).join("")}
+      <div><button type="button" class="btn ghost xs" data-set="env-add" data-k="m-ea">${icon("plus")}Add variable</button></div></div>
+    <div class="mwarn">${icon("alert")}<span>Values are stored as plain text in maestro's settings file on this machine. Do not put a secret here that you would not keep in a file.</span></div>
+    <div class="mact"><button type="button" class="btn primary xs" data-set="mcp-save" data-k="m-save">Save server</button><button type="button" class="btn ghost xs" data-set="mcp-cancel" data-k="m-cancel">Cancel</button>${m.err?`<span class="sstat bad" role="alert">${icon("alert","i12")}<span>${esc(m.err)}</span></span>`:""}</div>
+  </div></div>`;
+}
+function mcpToEdit(m){return {id:m?m.id:"",enabled:m?m.enabled:true,name:m?m.name:"",command:m?m.command:"",args:m?m.args.join("\n"):"",env:m?Object.entries(m.env):[],err:""}}
+async function setClick(b){
+  const k=b.dataset.set,v=b.dataset.v;
+  if(k==="reload"){loadSettings();return}
+  if(!settings)return;
+  if(k==="textSize"||k==="theme"){if(settings[k]!==v)saveSettings({[k]:v},"general")}
+  else if(k==="agent"){if(!agents){loadAgents();return}
+    openMenu(b,"Default agent",[{name:"No default",description:"The first agent that can start",current:!settings.defaultAgent,ih:icon("dash")},...agents.map(a=>({name:a.name||a.id,description:a.available?"":(a.reason||"Not available"),current:a.id===settings.defaultAgent,ih:agIcon(a.id)}))],i=>saveSettings({defaultAgent:i?agents[i-1].id:null},"general"))}
+  else if(k==="needsYou"||k==="done")saveSettings({notify:{...settings.notify,[k]:!settings.notify[k]}},"notify");
+  else if(k.startsWith("mcp-on:")){const id=k.slice(7);saveSettings({mcpServers:settings.mcpServers.map(m=>m.id===id?{...m,enabled:!m.enabled}:m)},"mcp")}
+  else if(k==="mcp-add"){mcpEdit=mcpToEdit(null);paintSettings();const n=$("#m-name");if(n)n.focus()}
+  else if(k==="mcp-edit"){mcpEdit=mcpToEdit(settings.mcpServers.find(m=>m.id===v));paintSettings();const n=$("#m-name");if(n)n.focus()}
+  else if(k==="mcp-cancel"){mcpEdit=null;paintSettings()}
+  else if(k==="env-add"){mcpEdit.env.push(["",""]);paintSettings();const n=$(`[data-m="ek"][data-i="${mcpEdit.env.length-1}"]`);if(n)n.focus()}
+  else if(k==="env-del"){mcpEdit.env.splice(Number(v),1);paintSettings()}
+  else if(k==="mcp-del"){
+    if(mcpDel.id===v&&Date.now()<mcpDel.until){mcpDel={id:"",until:0};saveSettings({mcpServers:settings.mcpServers.filter(m=>m.id!==v)},"mcp")}
+    else{mcpDel={id:v,until:Date.now()+3000};paintSettings();setTimeout(()=>{if(Date.now()>=mcpDel.until)paintSettings()},3100)}}
+  else if(k==="mcp-save"){
+    const m=mcpEdit,name=m.name.trim(),command=m.command.trim();
+    // the contract's own limits, said before the server has to
+    const err=!name?"Give the server a name.":name.length>60?"The name can have at most 60 characters.":settings.mcpServers.some(x=>x.name===name&&x.id!==m.id)?`Another server is already named “${name}”.`:!command?"Enter the command that starts the server.":m.env.some(e=>!e[0].trim()&&e[1])?"A variable has a value but no name.":"";
+    if(err){m.err=err;paintSettings();return}
+    const one={name,enabled:m.enabled,command,args:m.args.split("\n").map(x=>x.trim()).filter(Boolean),env:Object.fromEntries(m.env.filter(e=>e[0].trim()).map(e=>[e[0].trim(),e[1]]))};
+    if(m.id)one.id=m.id;
+    const list=m.id?settings.mcpServers.map(x=>x.id===m.id?one:x):[...settings.mcpServers,one];
+    m.err="";
+    if(await saveSettings({mcpServers:list},"mcp")){mcpEdit=null;paintSettings()}
+    else if(mcpEdit===m){m.err=(setStat.mcp&&setStat.mcp.err)||"Not saved.";delete setStat.mcp;paintSettings()}
+  }
+}
+
+/* ---------- terminal drawer: a shell in the thread's folder, under the thread ---------- */
+function termOf(id){let t=terms.get(id);if(!t){t={meta:null,err:"",starting:false,cols:0,rows:0,hist:[],hi:0};terms.set(id,t)}return t}
+function termSess(){const s=launching||pane==="set"?null:cur();return s&&termOpen.has(s.id)?s:null}
+function syncTerm(){
+  const s=termSess(),el=$("#termd");
+  if(el.hidden===!!s){el.hidden=!s}
+  if(!s){termFor=null;return}
+  el.style.setProperty("--th",Math.min(termH,Math.max(120,innerHeight-220))+"px");
+  const t=termOf(s.id),ended=t.meta&&t.meta.status==="exited";
+  if(termFor!==s.id){termFor=s.id;const sc=$("#tscreen");sc._h=null;sc.innerHTML="";$("#t-in").value="";ensureTerm(s.id);requestAnimationFrame(sizeTerm)}
+  setHtml($("#t-head"),`${icon("term")}<span>Terminal</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.cwd)}">· ${esc(shortCwd(s.cwd))}</span>
+    ${t.starting?`<span class="worked">${SPIN}Starting the shell</span>`:t.err?`<span style="color:var(--destructive);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" role="alert" title="${esc(t.err)}">${esc(t.err)}</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Try again</button>`:ended?`<span>The shell has ended.</span><button type="button" class="btn ghost xs" id="t-retry" data-k="t-retry">Start a new one</button>`:""}
+    <span class="sp"></span><button class="iconbtn" id="t-close" data-k="t-close" aria-label="Hide the terminal" title="Hide the terminal (the shell keeps running)">${icon("x")}</button>`);
+  $("#t-in").disabled=!t.meta||!!ended;
+}
+async function ensureTerm(id,force){
+  const t=termOf(id);if(t.starting||(t.meta&&t.meta.status!=="exited"&&!force))return;
+  t.starting=true;t.err="";if(termFor===id)syncTerm();
+  try{const m=await api("/api/terminal",{id});if(!m||!m.id)throw new Error("The terminal did not start.");t.meta=m;t.cols=0;t.rows=0}
+  catch(e){t.err=e.message}
+  t.starting=false;
+  if(termFor===id){syncTerm();sizeTerm();refreshTerm()}
+}
+async function refreshTerm(){
+  const s=termSess();if(!s)return;const t=termOf(s.id),id=s.id;if(!t.meta)return;
+  try{const {screen}=await api("/api/screen?id="+enc(t.meta.id));
+    if(termFor!==id)return;
+    const el=$("#tscreen"),atB=el.scrollTop+el.clientHeight>=el.scrollHeight-30,html=ansiToHtml(screen||"");
+    if(el._h!==html){el._h=html;el.innerHTML=html;if(atB)el.scrollTop=el.scrollHeight}
+    if(t.err){t.err="";syncTerm()}
+  }catch(e){if(termFor===id&&t.err!==e.message){t.err=e.message;syncTerm()}}
+}
+/* tell the shell how many columns and rows the drawer shows */
+let sizeTimer=0;
+function sizeTerm(){
+  clearTimeout(sizeTimer);
+  sizeTimer=setTimeout(()=>{
+    const s=termSess();if(!s)return;const t=termOf(s.id),el=$("#tscreen");if(!t.meta||t.meta.status==="exited"||!el.clientWidth)return;
+    const probe=document.createElement("span");probe.textContent="MMMMMMMMMM";probe.style.cssText="position:absolute;visibility:hidden";el.appendChild(probe);
+    const cw=probe.getBoundingClientRect().width/10||7.5;probe.remove();
+    const cols=Math.max(20,Math.min(400,Math.floor((el.clientWidth-28)/cw))),rows=Math.max(5,Math.min(200,Math.floor((el.clientHeight-10)/18)));
+    if(cols===t.cols&&rows===t.rows)return;
+    t.cols=cols;t.rows=rows;
+    api("/api/resize",{id:t.meta.id,cols,rows}).catch(e=>{t.cols=0;t.rows=0;if(termFor===s.id&&!/ended/i.test(e.message)){t.err=e.message;syncTerm()}});
+  },180);
+}
+function toggleTerm(force){
+  const s=launching||pane==="set"?null:cur();if(!s)return;
+  const on=force===undefined?!termOpen.has(s.id):force;
+  if(on)termOpen.add(s.id);else termOpen.delete(s.id);
+  store.set("termOpen",[...termOpen]);
+  syncTerm();renderTabs();renderSbar();
+  if(on){const i=$("#t-in");requestAnimationFrame(()=>{i.focus();sizeTerm()})}
+  else{const b=$("#t-term");if(b)b.focus()}
+}
+async function termSend(data,enter){
+  const s=termSess();if(!s)return;const t=termOf(s.id);if(!t.meta)return;
+  try{await api("/api/send",{id:t.meta.id,data,enter});t.err=""}
+  catch(e){t.err=e.message;if(/ended|No session|not found/i.test(e.message)&&t.meta)t.meta={...t.meta,status:"exited"}}
+  syncTerm();refreshTerm();
+}
+$("#t-in").addEventListener("keydown",e=>{
+  const s=termSess();if(!s)return;const t=termOf(s.id),i=e.target;
+  if(e.key==="Enter"&&!e.isComposing){e.preventDefault();const v=i.value;if(v.trim()){t.hist.push(v);if(t.hist.length>100)t.hist.shift()}t.hi=t.hist.length;i.value="";termSend(v,true);const sc=$("#tscreen");sc.scrollTop=sc.scrollHeight}
+  else if(e.key==="ArrowUp"){if(t.hi>0){e.preventDefault();i.value=t.hist[--t.hi]}}
+  else if(e.key==="ArrowDown"){if(t.hi<t.hist.length){e.preventDefault();i.value=t.hist[++t.hi]||""}}
+  else if(e.key==="c"&&e.ctrlKey&&!i.value){e.preventDefault();termSend("\x03",false)}
+});
+$("#termd").addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b&&b.id==="t-close")toggleTerm(false);
+  else if(b&&b.id==="t-retry"){const s=termSess();if(s)ensureTerm(s.id,true)}
+  else if(e.target.closest("#tscreen")&&!String(getSelection())){$("#t-in").focus()}
+});
+(()=>{ // drag the top edge; arrows when it has the focus
+  const d=$("#t-drag");let y0=0,h0=0;
+  const set=(h)=>{termH=Math.max(120,Math.min(innerHeight-220,h));$("#termd").style.setProperty("--th",termH+"px")};
+  const move=(e)=>set(h0+(y0-e.clientY));
+  const up=()=>{d.classList.remove("on");document.removeEventListener("mousemove",move);document.removeEventListener("mouseup",up);document.body.style.userSelect="";store.set("termH",termH);sizeTerm()};
+  d.addEventListener("mousedown",e=>{e.preventDefault();y0=e.clientY;h0=$("#termd").offsetHeight;d.classList.add("on");document.body.style.userSelect="none";document.addEventListener("mousemove",move);document.addEventListener("mouseup",up)});
+  d.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();set($("#termd").offsetHeight+(e.key==="ArrowUp"?24:-24));store.set("termH",termH);sizeTerm()}});
+})();
+
+/* ---------- status bar: where the open thread works; terminal, notifications, settings ---------- */
+let pathCopied=0;
+function renderSbar(){
+  const s=launching?launchSess():cur(),g=s?gitOf(s.id).status:null,br=g&&g.isRepo?(g.branch?branchShort(g.branch):"No branch"):"";
+  const folder=s?s.cwd:launching?launchCwd:"",name=s?repoName(s):folder?baseName(folder):"";
+  const t=!launching&&pane!=="set"&&!!s,term=t&&termOpen.has(s.id);
+  const anyNote=!!settings&&(settings.notify.needsYou||settings.notify.done);
+  const noteTip=!settings?"Notifications (settings not loaded yet)":anyNote?"Notifications are on. Press to turn them off.":"Notifications are off. Press to turn them on.";
+  setHtml($("#sbar"),`${name?`<span class="sb" title="Project: ${esc(name)}">${icon("server")}<span>${esc(name)}</span></span>`:""}
+    ${br&&!launching?`<button type="button" class="sb" id="sb-branch" data-k="sb-branch" title="Branch ${esc(g.branch||"")}${g.base?" (from "+esc(g.base)+")":""}. Opens the changes">${icon("branch")}<span>${esc(br)}</span>${icon("down","i12")}</button>`:br?`<span class="sb">${icon("branch")}<span>${esc(br)}</span></span>`:""}
+    ${folder?`<button type="button" class="sb" id="sb-path" data-k="sb-path" title="${esc(folder)} (press to copy the path)">${icon(Date.now()<pathCopied?"check":"folder")}<span>${Date.now()<pathCopied?"Copied":esc(shortCwd(folder))}</span></button>`:""}
+    <span class="sp"></span>
+    ${t?`<button type="button" class="sb ico" id="sb-term" data-k="sb-term" aria-pressed="${term}" aria-label="${term?"Hide":"Show"} the terminal" title="${term?"Hide":"Show"} the terminal (Ctrl \`)">${icon("term")}</button>`:""}
+    <button type="button" class="sb ico${anyNote?"":" off"}" id="sb-bell" data-k="sb-bell" aria-pressed="${anyNote}" aria-label="${esc(noteTip)}" title="${esc(noteTip)}"${settings?"":" disabled"}>${icon(anyNote||!settings?"bell":"belloff")}</button>
+    <button type="button" class="sb ico" id="sb-set" data-k="sb-set" aria-label="Settings" title="Settings">${icon("gear")}</button>`);
+}
+$("#sbar").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="sb-branch")openChanges();
+  else if(b.id==="sb-path"){const s=launching?launchSess():cur(),p=s?s.cwd:launchCwd;copyText(p).then(ok=>{if(!ok)return;pathCopied=Date.now()+1300;renderSbar();setTimeout(renderSbar,1400)})}
+  else if(b.id==="sb-term")toggleTerm();
+  else if(b.id==="sb-bell"){if(!settings)return;const on=settings.notify.needsYou||settings.notify.done;saveSettings({notify:{needsYou:!on,done:!on}},"notify")}
+  else if(b.id==="sb-set")openPane("set");
+});
+
+/* ---------- presence: the daemon notifies only when no page shows the thread ---------- */
+const pageId=Math.random().toString(36).slice(2)+Date.now().toString(36);
+function presence(){
+  const visible=document.visibilityState==="visible"&&document.hasFocus(),id=!launching&&!pane&&current?current:"";
+  api("/api/presence",id?{visible,id,page:pageId}:{visible,page:pageId}).catch(()=>{});
+}
+document.addEventListener("visibilitychange",presence);
+window.addEventListener("focus",presence);window.addEventListener("blur",presence);
+setInterval(presence,10000);
+
+/* ---------- checkpoints: one per turn, taken before the prompt went out ---------- */
+async function loadCps(id){
+  const s=sessions.find(x=>x.id===id);if(!s||!isAcp(s))return;
+  try{const r=await api("/api/checkpoints?id="+enc(id));
+    cps.set(id,r&&Array.isArray(r.checkpoints)?r.checkpoints.filter(c=>c&&c.id!=null):[]);
+    if(id===current&&!launching&&painted===id+":acp")layoutAcp(thr(id))}
+  catch{}
+}
+/* the checkpoint taken before the n-th user message (n from 0): `turn` counts user messages from 1.
+   Snapshots a restore took of its own ("Before restoring checkpoint N") belong to no message. */
+function cpFor(id,n){
+  const list=cps.get(id);if(!list)return null;
+  return list.find(c=>num(c.turn)===n+1&&!/^Before restoring checkpoint/i.test(String(c.label||"")))||null;
+}
+
+/* ---------- attachments: images go with the prompt; other files become @mentions ---------- */
+const IMG_MIME=["image/png","image/jpeg","image/gif","image/webp"],IMG_MAX=6,IMG_BYTES=5*1024*1024,IMG_TOTAL=20*1024*1024;
+let attTarget="", attNotes={};
+function attList(k){let a=atts.get(k);if(!a){a=[];atts.set(k,a)}return a}
+const attKey=()=>launching?"launch":current||"";
+/* why images cannot be attached here, or "" */
+function imageBlock(k){
+  if(k==="launch")return "Images can be attached once the thread has started";
+  const s=sessions.find(x=>x.id===k);if(!s)return "No thread is open.";
+  if(!isAcp(s))return "A terminal session takes text only.";
+  const st=thr(k).state;
+  if(st&&st.prompt&&st.prompt.image)return "";
+  // false while the agent starts: it has not said yet what it accepts
+  return !st?"The thread is still loading":s.status==="starting"?`${s.agent} is still starting`:isAsleep(s)?`${s.agent} is not running. Send a message to start it, then attach images`:`${s.agent} does not accept images`;
+}
+function renderAtts(k){
+  const el=k==="launch"?$("#l-atts"):$("#atts"),note=k==="launch"?$("#l-attnote"):$("#attnote");if(!el)return;
+  if(k!=="launch"&&k!==current)return;
+  const list=attList(k);
+  setHtml(el,list.map((a,i)=>`<span class="att" title="${esc(a.name)} (${fmtSize(a.size)})"><img src="${a.url}" alt="${esc(a.name)}" /><button type="button" data-att="${i}" data-k="att:${i}" aria-label="Remove ${esc(a.name)}" title="Remove">${icon("x","i12")}</button></span>`).join(""));
+  const msg=attNotes[k]||"";note.hidden=!msg;setHtml(note,msg?`${icon("alert","i12")}<span>${esc(msg)}</span>`:"");
+}
+const readDataUrl=(f)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result));r.onerror=()=>rej(new Error("unreadable"));r.readAsDataURL(f)});
+async function addFiles(files,k){
+  if(!files||!files.length||!k)return;
+  const list=attList(k),notes=[],block=imageBlock(k);let over=0;
+  for(const f of files){
+    if(IMG_MIME.includes(f.type)){
+      if(block){if(!notes.includes(block+"."))notes.push(block.replace(/\.$/,"")+".");continue}
+      if(list.length>=IMG_MAX){over++;continue}
+      if(f.size>IMG_BYTES){notes.push(`${f.name||"An image"} is ${fmtSize(f.size)}. An image can be 5 MB at most.`);continue}
+      if(list.reduce((n,a)=>n+a.size,0)+f.size>IMG_TOTAL){notes.push(`${f.name||"An image"} was not added: the images of one message can be 20 MB together at most.`);continue}
+      try{const url=await readDataUrl(f),cut=url.indexOf(",");
+        if(!/^data:image\/(png|jpeg|gif|webp);base64$/.test(url.slice(0,cut)))throw new Error("type");
+        list.push({mime:f.type,data:url.slice(cut+1),url,name:f.name||"pasted image",size:f.size})}
+      catch{notes.push(`${f.name||"An image"} could not be read.`)}
+    }else if(/^image\//.test(f.type))notes.push(`${f.name} is ${f.type.replace("image/","").toUpperCase()}. Images must be PNG, JPEG, GIF or WebP.`);
+    else if(k==="launch"){if(!notes.length)notes.push("Files can be named with @ once the thread exists.")}
+    else{
+      // the browser gives a dropped file's name, not where it lives: look for that name in the thread's folder
+      try{const r=await api(`/api/files?id=${enc(k)}&q=${enc(f.name)}`),hit=(r&&Array.isArray(r.files)?r.files:[]).map(String).filter(p=>baseName(p)===f.name);
+        if(hit.length===1){
+          if(k===current&&!launching){const v=ta.value;ta.value=v+(v&&!/\s$/.test(v)?" ":"")+"@"+hit[0]+" ";autoGrow()}
+          let set=mentions.get(k);if(!set){set=new Set();mentions.set(k,set)}set.add(hit[0]);
+        }else notes.push(hit.length?`${f.name}: ${hit.length} files in this thread's folder have that name. Type @ to pick the one you mean.`:`${f.name} was not added: it is not inside this thread's folder, and only files there can be named.`);
+      }catch(e){notes.push(`${f.name} was not added: ${e.message}`)}
+    }
+  }
+  if(over)notes.push(`A message can carry ${IMG_MAX} images at most. ${over} ${over===1?"was":"were"} not added.`);
+  attNotes[k]=notes.join(" ");
+  renderAtts(k);if(k!=="launch"&&k===current)syncComposer();
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-att]");if(!b)return;
+  const k=b.closest("#l-atts")?"launch":current;attList(k).splice(Number(b.dataset.att),1);attNotes[k]="";renderAtts(k);if(k!=="launch")syncComposer();(k==="launch"?$("#l-msg"):ta).focus()});
+$("#att-file").addEventListener("change",e=>{const f=[...e.target.files];e.target.value="";addFiles(f,attTarget)});
+/* drop onto a composer box, paste into its textarea */
+function wireDrop(box,area,key){
+  let depth=0;
+  box.addEventListener("dragenter",e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();depth++;box.classList.add("drop")}});
+  box.addEventListener("dragover",e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy"}});
+  box.addEventListener("dragleave",()=>{if(--depth<=0){depth=0;box.classList.remove("drop")}});
+  box.addEventListener("drop",e=>{depth=0;box.classList.remove("drop");const f=e.dataTransfer?[...e.dataTransfer.files]:[];if(f.length){e.preventDefault();addFiles(f,key())}});
+  area.addEventListener("paste",e=>{const f=e.clipboardData?[...e.clipboardData.files]:[];if(f.length){e.preventDefault();addFiles(f,key())}});
+}
 
 /* ---------- paint the center column: tabs, thread, composer ---------- */
 function paintThread(){
-  const s=launching?null:cur(),tb=$("#threadbody");
+  const s=launching?null:cur(),tb=$("#threadbody"),p=!launching&&pane?pane:null;
   applyPanel();
-  $("#composer").hidden=!s;
-  renderTabs();renderCtx();
+  $("#composer").hidden=!s||!!p;
+  renderTabs();renderCtx();renderSbar();syncTerm();
+  tb.classList.toggle("pane",!!p);
+  if(p){
+    // a file, the history, the changes or the settings: built once, then patched by its own painter
+    tb.classList.remove("start");
+    if(painted!=="pane:"+p){painted="pane:"+p;buildPane()}
+    $("#tobottom").hidden=true;
+    return}
   if(!s){
     if(!launching&&!listLoaded){
       // first load: say what is happening instead of a blank column
@@ -1616,9 +2668,10 @@ function layoutAcp(t){
   const {turns,plan}=turnsOf(t),top=[];
   liveClock=null;t.liveBare=false;
   if(plan)top.push(el(plan));
+  let un=0;
   turns.forEach((tu,ti)=>{
     const live=active&&ti===turns.length-1,kids=[];
-    if(tu.user)kids.push(el(tu.user));
+    if(tu.user){kids.push(el(tu.user));kids.push(userActs(t,tu,un++,active))}
     const items=tu.items,after=[],ans=[];let end=items.length;
     while(end>0&&items[end-1].kind==="notice"){after.unshift(items[end-1]);end--}
     while(end>0&&items[end-1].kind==="message"&&items[end-1].role==="agent"){ans.unshift(items[end-1]);end--}
@@ -1628,6 +2681,7 @@ function layoutAcp(t){
     if(work.some(it=>!(it.kind==="message"&&!String(it.text||"").trim())))kids.push(workEl(t,tu,work,live,el));
     else if(live)t.liveBare=true;
     for(const it of ans)kids.push(el(it));
+    if(!live&&tu.user&&ans.some(it=>String(it.text||"").trim()))kids.push(ansActs(t,tu));
     for(const it of out)kids.push(el(it));
     for(const it of after)kids.push(el(it));
     const tel=box("turn:"+tu.key,"turn");
@@ -1637,6 +2691,63 @@ function layoutAcp(t){
   place(col,top);
   if(atB)tb.scrollTop=tb.scrollHeight;
   syncBottom();
+}
+/* replace a box's markup, keeping the keyboard on the same control */
+function setBox(el,h){
+  if(el._h===h)return;const a=document.activeElement,k=a&&el.contains(a)?a.dataset.k:null;
+  el._h=h;el.innerHTML=h;
+  if(k)for(const n of el.querySelectorAll("[data-k]"))if(n.dataset.k===k){n.focus();break}
+}
+/* the final answer of a turn: its trailing agent messages */
+function answerText(tu){
+  const items=tu.items;let end=items.length;const out=[];
+  while(end>0&&items[end-1].kind==="notice")end--;
+  while(end>0&&items[end-1].kind==="message"&&items[end-1].role==="agent"){out.unshift(String(items[end-1].text||""));end--}
+  return out.filter(x=>x.trim()).join("\n\n");
+}
+const RESTORE_TIP="Restore files to before this message";
+/* under a user message: edit, copy and, when a checkpoint exists for the turn, restore */
+function userActs(t,tu,n,active){
+  const el=box("ua:"+tu.key,"macts u"),k=esc(tu.key),id=current,cp=cpFor(id,n),rs=t.restore&&t.restore.key===tu.key?t.restore:null;
+  const copied=t.copied==="u:"+tu.key;
+  let h=`<div class="mrow"><button type="button" class="iconbtn" data-mact="edit" data-turn="${k}" data-k="e:${k}" aria-label="Edit: put this message back into the composer" title="Edit (puts the text back into the composer)">${icon("pencil")}</button>
+    <button type="button" class="iconbtn${copied?" ok":""}" data-mact="copyu" data-turn="${k}" data-k="c:${k}" aria-label="${copied?"Copied":"Copy the message"}" title="${copied?"Copied":"Copy the message"}">${icon(copied?"check":"copy")}</button>`;
+  if(cp)h+=`<button type="button" class="iconbtn" data-mact="restore" data-turn="${k}" data-cp="${esc(cp.id)}" data-k="r:${k}" aria-label="${RESTORE_TIP}" aria-expanded="${!!(rs&&rs.confirm)}" title="${active?"Stop the agent before restoring files":RESTORE_TIP}"${active||(rs&&rs.busy)?" disabled":""}>${rs&&rs.busy?SPIN:icon("undo")}</button>`;
+  h+="</div>";
+  if(rs&&rs.confirm){const nf=num(cp&&cp.files);
+    h+=`<div class="rconf" role="group" aria-label="${RESTORE_TIP}"><b>${RESTORE_TIP}?</b>Files changed since then are rewritten to how they were, and files created since then are removed${nf?` (${nf} ${nf===1?"file differs":"files differ"} now)`:""}. This covers the whole repository this folder belongs to, not only the folder. Files that git ignores are not touched. Commits, branches and the index stay as they are. The current state is saved first, so this can be undone.
+      <div class="bs"><button type="button" class="btn ghost xs" data-mact="restore-no" data-turn="${k}" data-k="rn:${k}">Cancel</button><button type="button" class="btn secondary xs" data-mact="restore-go" data-turn="${k}" data-cp="${esc(rs.cp)}" data-k="rg:${k}">Restore files</button></div></div>`}
+  if(rs&&rs.msg)h+=`<div class="rres${rs.ok?"":" bad"}" role="status">${esc(rs.msg)}</div>`;
+  setBox(el,h);return el;
+}
+/* under an answer: copy its markdown, or send the message above again */
+function ansActs(t,tu){
+  const el=box("aa:"+tu.key,"macts a"),k=esc(tu.key),copied=t.copied==="a:"+tu.key;
+  setBox(el,`<button type="button" class="iconbtn${copied?" ok":""}" data-mact="copya" data-turn="${k}" data-k="c:${k}" aria-label="${copied?"Copied":"Copy the answer as markdown"}" title="${copied?"Copied":"Copy the answer (markdown)"}">${icon(copied?"check":"copy")}</button>
+    <button type="button" class="iconbtn" data-mact="retry" data-turn="${k}" data-k="t:${k}" aria-label="Retry: send the message above again" title="Retry (sends the message above again)"${t.sending?" disabled":""}>${icon("retry")}</button>`);
+  return el;
+}
+async function msgAct(d){
+  const id=current,t=thr(id),tu=turnsOf(t).turns.find(x=>x.key===d.turn);if(!tu||!tu.user)return;
+  const again=()=>{if(id===current&&!launching&&painted===id+":acp")layoutAcp(t)};
+  if(d.mact==="copyu"||d.mact==="copya"){
+    const key=(d.mact==="copyu"?"u:":"a:")+tu.key;
+    if(await copyText(d.mact==="copyu"?String(tu.user.text||""):answerText(tu))){t.copied=key;again();setTimeout(()=>{if(t.copied===key){t.copied="";again()}},1400)}
+  }else if(d.mact==="edit"){ta.value=String(tu.user.text||"");autoGrow();ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}
+  else if(d.mact==="retry"){
+    if(t.sending)return;t.sending=true;t.sendErr="";again();
+    try{await api("/api/prompt",{id,text:String(tu.user.text||"")});if(id===current){const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight}}
+    catch(e){t.sendErr=e.message}
+    t.sending=false;if(id===current)syncComposer();again();pollThread();refreshList();
+  }else if(d.mact==="restore"){t.restore=t.restore&&t.restore.key===tu.key&&t.restore.confirm?null:{key:tu.key,confirm:true,cp:d.cp};again()}
+  else if(d.mact==="restore-no"){t.restore=null;again();const b=document.querySelector(`[data-k="r:${CSS.escape(tu.key)}"]`);if(b)b.focus()}
+  else if(d.mact==="restore-go"){
+    t.restore={key:tu.key,busy:true};again();
+    try{const r=await api("/api/checkpoints/restore",{id,checkpointId:d.cp});t.restore={key:tu.key,ok:!!(r&&r.ok),msg:String(r&&r.message||"")||"The server gave no message."}}
+    catch(e){t.restore={key:tu.key,ok:false,msg:e.message}}
+    again();refreshGit(id);loadCps(id);refreshTree(id);
+    for(const k of fileCache.keys())if(paneInfo(k).sid===id)fileCache.get(k).data=null;
+  }
 }
 /* the work of one turn: "Worked for 12s +3 −2", open to thoughts, tool runs and interim text */
 function workEl(t,tu,work,live,el){
@@ -1711,7 +2822,8 @@ function renderItem(el,it,t){
   if(it.kind==="plan")return renderPlan(el,it,t);
   if(el._rev===it.rev)return;el._rev=it.rev;
   if(it.kind==="message"){
-    if(it.role==="user"){el.className="msg user";el.innerHTML=`<div class="bubble">${bubbleHtml(it.text)}</div>`}
+    if(it.role==="user"){const n=num(it.images);el.className="msg user";
+      el.innerHTML=`${n?`<div class="imgs">${icon("image")}<span class="nums">${n} ${n===1?"image":"images"} attached</span></div>`:""}<div class="bubble">${bubbleHtml(it.text)}</div>`}
     else{el.className="md";el.hidden=!String(it.text||"").trim();el.innerHTML=md(it.text)}
   }else if(it.kind==="notice"){
     if(it.level==="error"){el.className="nerr";el.innerHTML=`${icon("alert")}<span>${esc(it.text)}</span>`}
@@ -1746,6 +2858,13 @@ function renderThought(el,it,t){
   body.hidden=!open;
   if(open&&body._rev!==it.rev){body._rev=it.rev;body.textContent=it.text}
 }
+const VERB={read:"Read",edit:"Edited",delete:"Deleted",move:"Moved",search:"Searched",execute:"Ran",fetch:"Fetched",think:"Thought",switch_mode:"Switched to"};
+/* the row's words from toolKind, title and detail: the detail (path, command, pattern, URL) is the argument when there is one */
+function toolPhrase(it){
+  const v=VERB[it.toolKind],d=String(it.detail||"").trim(),t=String(it.title||"").trim();
+  if(!v)return {verb:"",arg:t||d||"Tool",sub:t&&d&&d!==t?d:"",plain:true};
+  return {verb:v,arg:d||t,sub:"",plain:!d};
+}
 const FOLD=12; // diff rows shown before "Show all"
 function renderTool(el,it,t){
   const cont=Array.isArray(it.content)?it.content:[],has=cont.length>0,diffs=hasDiff(it);
@@ -1773,7 +2892,9 @@ function renderTool(el,it,t){
     return}
   const open=has&&t.open.has(it.id);
   if(el.className!=="tool-w"){el.className="tool-w"}
-  const inner=`${icon(KIND[it.toolKind]||"tool")}<span class="verb">${esc(it.title)}</span><span class="det" title="${esc(it.detail)}">${esc(it.detail)}</span><span class="mark">${mark}</span><span class="chv">${has?icon("chev","i12"):""}</span>`;
+  // a muted verb and a strong argument: "Ran bun test", "Read src/x.ts", "Edited file +3 −2"
+  const ph=toolPhrase(it),ds=it.toolKind==="edit"&&it.diffStat?`<span class="tstat stat nums">${stat(it.diffStat.added,it.diffStat.removed)}</span>`:"";
+  const inner=`${icon(KIND[it.toolKind]||"tool")}${ph.verb?`<span class="verb">${ph.verb}</span>`:""}<span class="det${ph.plain?" plain":""}" title="${esc(it.title)}${it.detail?" · "+esc(it.detail):""}">${esc(ph.arg)}</span>${ph.sub?`<span class="sub">${esc(ph.sub)}</span>`:""}${ds}<span class="mark">${mark}</span><span class="chv">${has?icon("chev","i12"):""}</span>`;
   let head=el.firstElementChild;const tag=has?"BUTTON":"DIV";
   if(!head||head.tagName!==tag||!head.classList.contains("tool")){
     const nh=document.createElement(tag);nh.className="tool";
@@ -1820,8 +2941,11 @@ async function answer(itemId,oi){
   paint();
 }
 $("#threadbody").addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b||!current||launching)return;
+  const b=e.target.closest("button");if(!b)return;
+  if(!launching&&pane){paneClick(b);return}
+  if(!current||launching)return;
   const t=thr(current),d=b.dataset;
+  if(d.mact){msgAct(d);return}
   const flip=(id,fn)=>{t.open.has(id)?t.open.delete(id):t.open.add(id);const el=acpEls.get(id),it=t.items.get(id);if(el&&it)fn(el,it,t)};
   const was=b.getAttribute("aria-expanded")==="true";
   if(d.tool)flip(d.tool,renderTool);
@@ -1832,6 +2956,26 @@ $("#threadbody").addEventListener("click",e=>{
   else if(d.plan){t.planOpen=!was;layoutAcp(t)}
   else if(d.full){t.full.has(d.full)?t.full.delete(d.full):t.full.add(d.full);const el=acpEls.get(d.tid),it=t.items.get(d.tid);if(el&&it)renderTool(el,it,t)}
   syncBottom();
+});
+/* clicks inside a file, history, changes or settings tab */
+function paneClick(b){
+  const d=b.dataset,i=paneInfo(pane);
+  if(d.set!==undefined)setClick(b);
+  else if(d.fmode){fileOf(pane).mode=d.fmode;buildPane();const n=document.querySelector(`[data-fmode="${d.fmode}"]`);if(n)n.focus()}
+  else if(d.freload)loadFile(pane,true);
+  else if(d.toc!==undefined){const h=document.querySelectorAll("#f-doc .md h1,#f-doc .md h2,#f-doc .md h3,#f-doc .md h4")[Number(d.toc)];
+    if(h){const doc=$("#f-doc");doc.scrollTo({top:h.getBoundingClientRect().top-doc.getBoundingClientRect().top+doc.scrollTop-16,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}
+  else if(b.id==="h-refresh"){loadHist(i.sid);loadPr(i.sid)}
+  else if(d.checks){const h=histOf(i.sid);h.checksOpen=!h.checksOpen;paintHist(i.sid)}
+  else if(d.merge)mergePr(i.sid);
+  else if(b.id==="d-close")closeDiff(true);
+  else if(d.openfile!==undefined)openFile(i.sid,d.openfile);
+}
+$("#threadbody").addEventListener("input",e=>{
+  if(launching||!pane)return;const t=e.target;
+  if(t.id==="h-q"){const id=paneInfo(pane).sid,h=histOf(id);h.q=t.value;clearTimeout(h.timer);h.timer=setTimeout(()=>loadHist(id),220)}
+  else if(t.dataset.m&&mcpEdit){const m=t.dataset.m;
+    if(m==="ek"||m==="ev"){const e2=mcpEdit.env[Number(t.dataset.i)];if(e2)e2[m==="ek"?0:1]=t.value}else mcpEdit[m]=t.value}
 });
 const openPerm=(t)=>{for(const id of t.order){const it=t.items.get(id);if(it.kind==="permission"&&!it.resolved)return it}return null};
 /* the line under the thread: what is happening now, in words */
@@ -1869,6 +3013,9 @@ async function pollThread(){
       t.rev=num(r.rev);t.state=r.state;t.loaded=true;t.err="";
       for(const k in t.cfg){const o=(t.state.configOptions||[]).find(x=>x.id===k);if(o)o.currentValue=t.cfg[k]}
       const now=!!t.state.activeTurn;
+      // checkpoints are taken when a turn starts; ask again when one starts or ends
+      if(first||was!==now||r.items.some(it=>it&&it.kind==="message"&&it.role==="user"))loadCps(id);
+      if(was&&!now)refreshTree(id);
       if(id===current&&!launching&&painted===id+":acp"){
         // a layout pass patches what changed (each element checks its own rev) and follows the turn's state
         if(fresh||was!==now||first)layoutAcp(t);
@@ -1954,6 +3101,12 @@ function syncComposer(){
   const acp=isAcp(s),t=acp?thr(s.id):null,st=t&&t.state,ended=isEnded(s);
   const text=ta.value.trim(),active=!!(acp&&st&&st.activeTurn&&s.status!=="exited"),btn=$("#send");
   const queue=acp&&st&&Array.isArray(st.queued)?st.queued:[],nq=queue.length;
+  // the paperclip: disabled, with the reason, when the agent takes no images
+  const clip=$("#attach"),why=ended?"This session has ended":imageBlock(s.id),na=attList(s.id).length;
+  clip.hidden=!acp;clip.disabled=!!why;
+  const ctip=why?why.replace(/\.$/,""):`Attach images (PNG, JPEG, GIF or WebP; up to ${IMG_MAX}, 5 MB each, 20 MB together)`;
+  clip.title=ctip;clip.setAttribute("aria-label",why?"Attach images: "+ctip:"Attach images");
+  renderAtts(s.id);
   ta.disabled=ended;
   ta.placeholder=ended?"This session has ended":acp?"Ask anything… (/ for commands, @ for files)":"Type into the terminal";
   // while a turn runs: Stop when the box is empty, Send (it queues) as soon as there is text
@@ -1970,20 +3123,24 @@ function syncComposer(){
     else if(text&&waking)reason="Goes out once the agent is ready.";
     else if(text&&isAsleep(s))reason="Sending starts the agent again.";
     else if(text&&nq)reason="Goes out after the queued messages.";
+    if(!reason&&na&&!text)reason="Write a message to go with the "+(na===1?"image":"images")+".";
+    if(na&&why)reason=why.replace(/\.$/,"")+". Remove the "+(na===1?"image":"images")+" to send.";
     const blocked=ended||(acp&&(!t.loaded||t.sending));
     label=queues?"Queue message":"Send message";
-    btn.disabled=!text||blocked;
+    btn.disabled=!text||blocked||(na>0&&!!why);
     btn.title=ended?"This session has ended":!text?"Write a message to send":queues?"Queue message":"Send";
   }
   btn.setAttribute("aria-label",label);
-  setHtml($("#queue"),queue.map(x=>`<div class="qrow"><span class="ql">Queued</span><span class="qt" title="${esc(x.text)}">${esc(x.text)}</span>
+  setHtml($("#queue"),queue.map(x=>`<div class="qrow"><span class="ql">Queued</span><span class="qt" title="${esc(x.text)}">${esc(x.text)}</span>${num(x.images)?`<span class="ql nums" style="display:inline-flex;gap:5px;align-items:center">${icon("image")}${num(x.images)} ${num(x.images)===1?"image":"images"}</span>`:""}
     <button type="button" class="iconbtn" data-unq="${esc(x.id)}" data-k="unq:${esc(x.id)}" aria-label="Remove from the queue: ${esc(String(x.text).slice(0,80))}" title="Remove from the queue">${icon("x","i12")}</button></div>`).join(""));
   const cr=$("#creason");cr.textContent=reason;cr.title=reason;
   // pills: the mode on the left; the model (with the agent's glyph) and the rest on the right
   let left="",right="",model=false;
   const pill=(o,lead,cls)=>{
     const c=(o.options||[]).find(x=>x.value===o.currentValue),label=c?c.name:o.currentValue;
-    return `<button type="button" class="pill${cls||""}" data-cfg="${esc(o.id)}" data-k="cfg:${esc(o.id)}" aria-haspopup="menu" aria-expanded="false" title="${esc(o.name)}: ${esc(label)}"${ended?" disabled":""}>${lead}<span>${esc(label)}</span>${icon("down","i12")}</button>`};
+    // "Off" alone says nothing: settings other than the model, the mode and the effort carry their name
+    const named=optRank(o)===2&&o.category!=="thought_level"?`<span class="pn">${esc(o.name)}</span>`:"";
+    return `<button type="button" class="pill${cls||""}" data-cfg="${esc(o.id)}" data-k="cfg:${esc(o.id)}" aria-haspopup="menu" aria-expanded="false" title="${esc(o.name)}: ${esc(label)}"${ended?" disabled":""}>${lead}${named}<span>${esc(label)}</span>${icon("down","i12")}</button>`};
   if(acp)for(const o of sortedOptions(st)){
     const r=optRank(o);
     if(r===1){
@@ -2174,14 +3331,17 @@ async function send(){
   if(isAcp(s)){
     const t=thr(id);t.sending=true;t.sendErr="";
     // the box empties at once so typing can go on; a refused message is put back
-    const files=mentionList(id,v);
-    closeAc();ta.value="";autoGrow();
+    const files=mentionList(id,v),imgs=attList(id).slice(),body={id,text:v};
+    if(files.length)body.files=files;
+    if(imgs.length)body.images=imgs.map(x=>({mime:x.mime,data:x.data}));
+    closeAc();ta.value="";atts.set(id,[]);attNotes[id]="";autoGrow();
     // no bubble is drawn here: a sent message arrives as a thread item, a queued one in state.queued
-    try{await api("/api/prompt",files.length?{id,text:v,files}:{id,text:v});
+    try{await api("/api/prompt",body);
       mentions.delete(id);
       if(id===current){const tb=$("#threadbody");tb.scrollTop=tb.scrollHeight}
     }catch(e){t.sendErr=e.message;
-      if(id===current){ta.value=ta.value?v+"\n"+ta.value:v;autoGrow()}else drafts[id]=drafts[id]?v+"\n"+drafts[id]:v}
+      attList(id).unshift(...imgs);
+      if(id===current&&!launching&&!pane){ta.value=ta.value?v+"\n"+ta.value:v;autoGrow()}else drafts[id]=drafts[id]?v+"\n"+drafts[id]:v}
     t.sending=false;if(id===current)syncComposer();
     pollThread();refreshList();
     return}
@@ -2203,22 +3363,24 @@ async function stopTurn(){
 }
 
 function select(id){
-  if(current&&!launching)drafts[current]=ta.value;
-  closeDiff(false);closeDrawer();closeMenu(false);closeAc();
+  if(current&&!launching&&!pane)drafts[current]=ta.value;
+  closeDrawer();closeMenu(false);closeAc();
   if(rename&&rename.id!==id)rename=null;
-  launching=false;current=id;resetPty();painted=null;
+  launching=false;pane=null;current=id;resetPty();painted=null;
   if(!tabs.includes(id))tabs.push(id);
   if(unread.delete(id))store.set("unread",[...unread]);
   saveTabs();
   ta.value=drafts[id]||"";
   renderThreads();paintThread();autoGrow();
   pollThread();refreshGit();refreshChat();refreshScreen();
+  if(!cps.has(id))loadCps(id);
+  presence();
 }
 
 /* ---------- command palette ---------- */
 let pal=null;
 function palItems(){
-  const s=launching?null:cur(),out=[];
+  const s=launching?null:pane==="set"?null:cur(),out=[];
   for(const x of sessions){
     const br=x.git&&x.git.branch?branchShort(x.git.branch):"";
     out.push({g:"Threads",ih:agIcon(x.agent),label:titleOf(x),sub:repoName(x)+(br?" · "+br:""),right:stateWord(x),
@@ -2231,19 +3393,23 @@ function palItems(){
     if(t&&t.state&&t.state.activeTurn&&s.status!=="exited")act("Stop the agent","stop",stopTurn,"cancel interrupt");
     if(!isAcp(s)&&chat.available)viewMode(s)==="chat"?act("Switch to terminal","term",()=>setView("term"),"view screen"):act("Switch to chat","list",()=>setView("chat"),"view messages");
     act("Rename thread","pencil",()=>startRename(s.id),"name title");
-    act("Open changes","panel",openChanges,"git diff commit files details");
-    act("Close this tab","x",()=>closeTab(s.id),"tab hide");
+    act("Changes","filediff",()=>openPane("c|"+s.id),"open git diff commit push pull request files");
+    act("Git History","history",()=>openPane("h|"+s.id),"open log commits pull request merge checks");
+    act(termOpen.has(s.id)?"Hide terminal":"Terminal","term",()=>toggleTerm(),"open shell console drawer toggle");
+    act("Explorer","folder",()=>{showPanel("explorer");const q=$("#x-q");if(q)q.focus()},"open files tree side panel");
+    act("Close this tab","x",()=>closeTab(pane||s.id),"tab hide");
     if(!isAcp(s))act("Copy attach command","copy",copyAttach,"terminal clipboard");
     // no instant kill here: the palette runs on one Enter, so it opens the panel where kill takes two presses
-    if(s.status!=="exited")act("Kill session…","power",()=>{openChanges();const k=$("#x-kill");if(k){k.scrollIntoView({block:"nearest"});k.focus()}},"end quit close stop agent");
-    act("Delete thread…","trash",()=>{openChanges();const k=$("#x-del");if(k){k.scrollIntoView({block:"nearest"});k.focus()}},"remove forget");
+    if(s.status!=="exited")act("Kill session…","power",()=>openDetails("#x-kill"),"end quit close stop agent");
+    act("Delete thread…","trash",()=>openDetails("#x-del"),"remove forget");
   }
+  act("Settings","gear",()=>openPane("set"),"preferences theme light dark text size notifications mcp servers shortcuts default agent");
   act(mini?"Expand sidebar":"Collapse sidebar","side",()=>setMini(!mini),"rail toggle projects");
   return out;
 }
 function openPalette(){
   if(pal)return;closeMenu(false);
-  pal={back:document.activeElement,items:[],sel:0,msgs:[],mq:"",mseq:0,mt:0};
+  pal={back:document.activeElement,items:[],sel:0,msgs:[],mq:"",mseq:0,mt:0,files:[],fid:""};
   $("#pal").hidden=false;const q=$("#pal-q");q.value="";renderPal();q.focus();
 }
 function closePalette(refocus){
@@ -2255,15 +3421,20 @@ function renderPal(){
   pal.items=palItems().filter(it=>{const h=it.hay.toLowerCase();return q.every(w=>h.includes(w))});
   // message search: from two characters on, asked a moment after the last keystroke; an older answer is dropped
   const raw=$("#pal-q").value.trim();
-  if(raw.length<2){clearTimeout(pal.mt);pal.mseq++;pal.mq="";pal.msgs=[]}
+  const fs=launching||pane==="set"?null:sessions.find(x=>x.id===current)||null;
+  if(raw.length<2){clearTimeout(pal.mt);pal.mseq++;pal.mq="";pal.msgs=[];pal.files=[]}
   else if(raw!==pal.mq){
     pal.mq=raw;clearTimeout(pal.mt);const seq=++pal.mseq,p=pal;
     pal.mt=setTimeout(async()=>{
-      try{const r=await api("/api/search?q="+enc(raw));
-        if(pal!==p||p.mseq!==seq)return;
-        p.msgs=r&&Array.isArray(r.matches)?r.matches:[];renderPal()}catch{}
+      // files of the open thread's folder by name, and messages of every thread
+      const [f,m]=await Promise.all([fs?api(`/api/files?id=${enc(fs.id)}&q=${enc(raw)}`).catch(()=>null):null,api("/api/search?q="+enc(raw)).catch(()=>null)]);
+      if(pal!==p||p.mseq!==seq)return;
+      p.files=f&&Array.isArray(f.files)?f.files.slice(0,8).map(String):[];p.fid=fs?fs.id:"";
+      p.msgs=m&&Array.isArray(m.matches)?m.matches:[];renderPal();
     },160);
   }
+  for(const path of pal.files){const cut=path.lastIndexOf("/")+1,fid=pal.fid;
+    if(sessions.some(y=>y.id===fid))pal.items.push({g:"Files",ih:fileIcon(path),label:path.slice(cut),sub:path.slice(0,cut),right:"",run:()=>openFile(fid,path)})}
   for(const m of pal.msgs){
     const x=m&&sessions.find(y=>y.id===m.id);if(!x)continue;
     pal.items.push({g:"Messages",msg:true,ih:agIcon(x.agent),label:titleOf(x),subHtml:(m.role==="user"?"You: ":"Agent: ")+markHtml(nearHit(m.snippet,raw),raw),right:"",run:()=>openAt(m.id,m.itemId)});
@@ -2307,7 +3478,8 @@ document.addEventListener("focusin",e=>{if(pal&&!$("#pal").contains(e.target))$(
 
 document.addEventListener("keydown",e=>{
   if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==="k"){e.preventDefault();pal?closePalette():openPalette();return}
-  if(e.key==="Escape"&&!pal&&!menu&&!e.defaultPrevented){if(closeDiff(true)||closeDrawer(true))e.preventDefault()}
+  if(e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==="`"||e.code==="Backquote")){e.preventDefault();toggleTerm();return}
+  if(e.key==="Escape"&&!pal&&!menu&&!e.defaultPrevented){if(closeDrawer(true)||(!launching&&pane&&paneInfo(pane).kind==="c"&&closeDiff(true)))e.preventDefault()}
 });
 $("#n-new").onclick=()=>{const s=cur();openLauncher(s?((s.git&&s.git.repo)||s.cwd):"")};
 $("#n-search").onclick=openPalette;
@@ -2316,7 +3488,9 @@ $("#n-search").title="Search threads and actions ("+(isMac?"⌘K":"Ctrl K")+")";
 /* ---------- polling ---------- */
 async function refreshList(){
   try{const list=await api("/api/list");if(!Array.isArray(list))throw new Error("bad list");
-    sessions=removed.size?list.filter(x=>x&&!removed.has(x.id)):list;online=true;
+    // a thread's helper terminal is listed too (attachedTo): it is not a thread of its own
+    for(const x of list)if(x&&x.attachedTo){const t=terms.get(x.attachedTo);if(t&&t.meta&&t.meta.id===x.id)t.meta=x}
+    sessions=list.filter(x=>x&&!x.attachedTo&&!removed.has(x.id));online=true;
     // new activity: a thread that stopped working while it was not the one on screen
     let dirty=false;const ids=new Set();
     for(const s of sessions){
@@ -2326,15 +3500,19 @@ async function refreshList(){
     }
     for(const id of [...unread])if(!ids.has(id)){unread.delete(id);dirty=true}
     if(dirty)store.set("unread",[...unread]);
-    if(tabs.some(id=>!ids.has(id))){tabs=tabs.filter(id=>ids.has(id));saveTabs()}
-    if(current&&!ids.has(current)){current=null;resetPty();closeDiff(false);saveTabs()}
+    const alive=(k)=>k==="set"||ids.has(tabSid(k));
+    if(pane&&!alive(pane)){pane=null;painted=null}
+    if(tabs.some(k=>!alive(k))){tabs=tabs.filter(alive);saveTabs()}
+    if(current&&!ids.has(current)){current=null;if(pane&&pane!=="set")pane=null;resetPty();painted=null;saveTabs()}
     if(!booted){
       booted=true;
       // back to the thread that was open; on a first visit, the first running one. Otherwise the start screen.
       const want=store.get("active",null),first=sessions.find(x=>!isEnded(x));
-      const open=typeof want==="string"&&ids.has(want)?want:firstVisit&&first?first.id:null;
-      if(open&&!current&&!launching){current=open;if(!tabs.includes(open))tabs.push(open);saveTabs();resetPty();ta.value=drafts[open]||"";listLoaded=true;pollThread();refreshGit();refreshChat()}
-      listLoaded=true;refreshProjectStats();
+      const open=typeof want==="string"&&!isPaneKey(want)&&ids.has(want)?want:firstVisit&&first?first.id:null;
+      listLoaded=true;
+      if(typeof want==="string"&&isPaneKey(want)&&alive(want)&&tabs.includes(want)&&!current&&!launching)openPane(want);
+      else if(open&&!current&&!launching){current=open;if(!tabs.includes(open))tabs.push(open);saveTabs();resetPty();ta.value=drafts[open]||"";pollThread();refreshGit();refreshChat();loadCps(open);presence()}
+      refreshProjectStats();
     }
     renderThreads();paintThread();
     if(!current&&!launching&&!agents)loadAgents();
@@ -2360,9 +3538,14 @@ $("#p-add").innerHTML=icon("plus","i16");$("#p-add").onclick=()=>openLauncher(""
 $("#n-new").innerHTML=icon("newchat")+'<span class="lbl">New thread</span>';
 $("#n-search").innerHTML=icon("searchl")+'<span class="lbl">Search</span>';
 $("#tobottom").innerHTML=icon("adown","i16");
-window.addEventListener("resize",()=>{applyPanel();renderTabs()});
-setMini(mini);
-renderFoot();renderThreads();paintThread();loadAgents();
+$("#f-set").innerHTML=icon("gear");$("#f-set").onclick=()=>openPane("set");
+$("#attach").innerHTML=icon("clip","i16");$("#attach").onclick=()=>{attTarget=current||"";$("#att-file").click()};
+$("#csearch").insertAdjacentHTML("afterbegin",icon("search"));
+wireDrop($("#cbox"),ta,()=>launching||pane?"":current||"");
+window.addEventListener("resize",()=>{applyPanel();renderTabs();syncTerm();sizeTerm()});
+setMini(mini);renderSide();
+renderFoot();renderThreads();paintThread();loadAgents();loadSettings();presence();
+loop(refreshTerm,600,10000);
 loop(refreshList,1500,8000);
 loop(pollThread,700,5000);
 loop(()=>refreshGit(),4000,30000);

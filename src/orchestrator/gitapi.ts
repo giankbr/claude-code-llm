@@ -321,7 +321,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 const PR_CACHE_MS = 60_000;
 const prCache = new Map<string, { at: number; pr: GitPr | null }>();
 
-function forgetPr(root: string): void {
+/** Drop the cached pull-request lookup of a repository (after anything that may have changed it). */
+export function forgetPr(root: string): void {
   for (const key of prCache.keys()) if (key.startsWith(root + "\0")) prCache.delete(key);
 }
 

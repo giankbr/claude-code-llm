@@ -46,6 +46,11 @@ export type SpawnOptions = {
   transport?: Transport;
   /** First message. For ACP it is sent as soon as the session is ready. */
   prompt?: string;
+  /**
+   * A session id. A PTY session with it is a helper terminal of that thread: it
+   * starts in the thread's working folder, sends no exit notice and ends with the thread.
+   */
+  attachedTo?: string;
 };
 
 export type SessionMeta = {
@@ -72,6 +77,8 @@ export type SessionMeta = {
   error?: string;
   /** acp: the agent is not running but can be started again (dormant after a restart, killed, crashed). */
   resumable?: boolean;
+  /** pty: this is the helper terminal of that thread; clients list it under the thread, not as a thread. */
+  attachedTo?: string;
 };
 
 export type ToolContent =
@@ -94,7 +101,14 @@ export type PermissionOption = {
 };
 
 export type ThreadItemBody =
-  | { kind: "message"; role: "user" | "agent" | "thought"; text: string; streaming: boolean }
+  | {
+      kind: "message";
+      role: "user" | "agent" | "thought";
+      text: string;
+      streaming: boolean;
+      /** user: how many images were attached. The image data is not kept. */
+      images?: number;
+    }
   | {
       kind: "tool";
       title: string;
@@ -131,7 +145,33 @@ export type ConfigOption = {
 };
 
 /** A message waiting for the running turn to end. */
-export type QueuedMessage = { id: string; text: string };
+export type QueuedMessage = { id: string; text: string; /** How many images wait with it (memory only). */ images?: number };
+
+/** An image attached to a prompt: base64 without a data-URL prefix. */
+export type PromptImage = { mime: string; data: string };
+
+/** A stdio MCP server the user configured. `env` values are stored as written, in plain text. */
+export type McpServer = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+};
+
+/** `<state dir>/settings.json` (see settings.ts). */
+export type Settings = {
+  /** Preselected in the launcher. */
+  defaultAgent?: string;
+  textSize: "small" | "normal" | "large";
+  theme: "dark" | "light";
+  notify: { needsYou: boolean; done: boolean };
+  mcpServers: McpServer[];
+};
+
+/** A page reports whether it is in front and which thread it shows; valid for 20 seconds. */
+export type PresenceReport = { visible: boolean; sessionId?: string; /** Tells pages apart when several are open. */ page?: string };
 
 /** A slash command the agent offers; sent as a prompt whose text starts with `/name`. */
 export type AgentCommand = { name: string; description?: string; hint?: string };
@@ -146,6 +186,8 @@ export type ThreadState = {
   queued: QueuedMessage[];
   /** From the agent's available_commands_update, at most 300. */
   commands: AgentCommand[];
+  /** What the agent accepts in a prompt (from its `promptCapabilities`; false until known). */
+  prompt: { image: boolean };
 };
 
 export type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
@@ -176,7 +218,14 @@ export type Request =
    * Starts a turn, or queues the message while one runs (→ PromptResult). Resolves when
    * accepted, not when the turn ends. `files`: paths relative to the working folder.
    */
-  | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[] }
+  | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[] }
+  /** → SessionMeta of the thread's helper terminal: the running one, else a new shell. */
+  | { id: string; type: "terminal"; sessionId: string }
+  /** → Settings */
+  | { id: string; type: "getSettings" }
+  /** Merge a partial `Settings`, validate, save. → the new Settings */
+  | { id: string; type: "setSettings"; settings: unknown }
+  | ({ id: string; type: "presence" } & PresenceReport)
   /** Remove one queued message. */
   | { id: string; type: "unqueue"; sessionId: string; queueId: string }
   /** Wake a resumable session without sending anything. */

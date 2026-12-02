@@ -40,8 +40,16 @@ class Daemon {
       follows.delete(sessionId);
     };
 
+    // A request with images is one line of many megabytes arriving in small
+    // chunks: collect the chunks and only join them once the line is complete.
+    const parts: string[] = [];
     sock.on("data", (chunk: string) => {
-      buf += chunk;
+      if (!chunk.includes("\n")) {
+        parts.push(chunk);
+        return;
+      }
+      buf = parts.length > 0 ? buf + parts.join("") + chunk : buf + chunk;
+      parts.length = 0;
       const { items, rest } = drainLines<Request>(buf);
       buf = rest;
       for (const req of items) {
@@ -130,7 +138,20 @@ class Daemon {
         return ok(this.manager.acp(req.sessionId).snapshot(req.since));
 
       case "prompt":
-        return ok(await this.manager.prompt(req.sessionId, req.text, req.files));
+        return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images));
+
+      case "terminal":
+        return ok(this.manager.terminal(String(req.sessionId)).meta());
+
+      case "getSettings":
+        return ok(this.manager.settings());
+
+      case "setSettings":
+        return ok(await this.manager.setSettings(req.settings));
+
+      case "presence":
+        this.manager.presence({ visible: req.visible === true, sessionId: req.sessionId, page: req.page });
+        return ok();
 
       case "unqueue":
         this.manager.acp(req.sessionId).unqueue(String(req.queueId));

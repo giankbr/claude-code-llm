@@ -10,6 +10,8 @@ export const PID_PATH = path.join(STATE_DIR, "daemon.pid");
 export const COUNTER_PATH = path.join(STATE_DIR, "counter.json");
 /** One file per structured session plus an index (see core/store.ts). */
 export const THREADS_DIR = path.join(STATE_DIR, "threads");
+/** The user's settings, MCP servers included (see settings.ts). */
+export const SETTINGS_PATH = path.join(STATE_DIR, "settings.json");
 export const LOG_PATH = path.join(STATE_DIR, "daemon.log");
 
 /** Absolute path to the daemon entrypoint, resolved relative to this file. */

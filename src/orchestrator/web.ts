@@ -6,8 +6,10 @@ import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import { createWorktree, repoRoot } from "./git.ts";
 import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
-import type { AgentInfo, PromptResult, SearchMatch, SessionMeta, SpawnOptions, ThreadResponse } from "./protocol.ts";
+import { checkPromptImages, ImageInputError } from "./core/images.ts";
+import type { AgentInfo, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { readChat } from "./transcript.ts";
+import { handleWorkspaceRoute } from "./workspace.ts";
 
 // Named app.html (not index.html) because the repo .gitignore ignores index.html.
 const PAGE = new URL("./web/app.html", import.meta.url).pathname;
@@ -24,27 +26,50 @@ class HttpError extends Error {
 }
 
 const MAX_BODY = 2 * 1024 * 1024;
+/** `/api/prompt` only: a message can carry images (see CONTRACT.md, "Attachments"). */
+const MAX_PROMPT_BODY = 40 * 1024 * 1024;
+/**
+ * The other routes' 2 MB cap used to bound the text of a message as well. With
+ * the larger cap it needs its own limit: an agent ends when one ACP message
+ * passes 32 MiB, and the images may take most of that.
+ */
+const PROMPT_TEXT_MAX = 1_000_000;
 
-function readBody(req: http.IncomingMessage): Promise<string> {
+/** How much of an oversized upload is read (and dropped) before the connection is cut. */
+const DRAIN_MAX = 256 * 1024 * 1024;
+
+function readBody(req: http.IncomingMessage, max: number): Promise<string> {
   return new Promise((resolve, reject) => {
-    let b = "";
-    req.on("data", (c) => {
-      b += c;
-      if (b.length > MAX_BODY) {
-        reject(new HttpError(413, "The request is too large"));
-        req.destroy();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let refused = false;
+    const onData = (c: Buffer) => {
+      size += c.length;
+      if (size <= max) {
+        chunks.push(c);
+        return;
       }
-    });
-    req.on("end", () => resolve(b));
+      // Keep nothing more, but let the rest arrive: a sender that is cut off
+      // mid-upload sees a broken connection instead of the answer.
+      if (!refused) {
+        refused = true;
+        chunks.length = 0;
+        reject(new HttpError(413, "The request is too large"));
+      }
+      if (size > max + DRAIN_MAX) req.destroy();
+    };
+    req.on("data", onData);
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
 }
 
-async function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(req: http.IncomingMessage, max = MAX_BODY): Promise<Record<string, unknown>> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse((await readBody(req)) || "{}");
-  } catch {
+    parsed = JSON.parse((await readBody(req, max)) || "{}");
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(400, "The request body is not valid JSON");
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -57,6 +82,14 @@ function json(res: http.ServerResponse, status: number, data: unknown): void {
   const body = JSON.stringify(data);
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(body);
+}
+
+/** A whole number from `min` to `max`, or a 400 naming the field. */
+function int(v: unknown, what: string, min: number, max: number): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) {
+    throw new HttpError(400, `${what} must be a whole number from ${min} to ${max}`);
+  }
+  return v;
 }
 
 function str(v: unknown, what: string): string {
@@ -96,6 +129,7 @@ function isLocalRequest(req: http.IncomingMessage): boolean {
 function daemonStatus(message: string): number {
   if (/^No session /.test(message)) return 404;
   if (message === "The queue is full") return 409;
+  if (message.startsWith("Could not save the settings")) return 500;
   return 400;
 }
 
@@ -154,6 +188,19 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       const meta = await findMeta(query.get("id"));
       return json(res, 200, meta && meta.transport !== "acp" ? readChat(meta) : { available: false, items: [] });
     }
+    if (
+      (get || post) &&
+      (pathname.startsWith("/api/fs/") ||
+        pathname.startsWith("/api/git/log") ||
+        pathname.startsWith("/api/git/pr") ||
+        pathname.startsWith("/api/checkpoints"))
+    ) {
+      const body = post ? await readJson(req) : undefined;
+      const meta = await findMeta(post ? body!.id : query.get("id"));
+      const result = await handleWorkspaceRoute(req.method!, pathname, query, body, meta);
+      if (result) return json(res, result.status, result.data);
+      return json(res, 404, { error: "Not found" });
+    }
     if (pathname.startsWith("/api/git/") && (get || post)) {
       const body = post ? await readJson(req) : undefined;
       const meta = await findMeta(post ? body!.id : query.get("id"));
@@ -164,9 +211,41 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (post && pathname === "/api/spawn") {
       return json(res, 200, await spawn(await readJson(req)));
     }
-    if (post && pathname === "/api/prompt") {
+    if (post && pathname === "/api/terminal") {
       const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "terminal", sessionId: str(body.id, "id") }));
+    }
+    if (post && pathname === "/api/resize") {
+      const body = await readJson(req);
+      await daemon({
+        type: "resize",
+        sessionId: str(body.id, "id"),
+        cols: int(body.cols, "cols", 20, 400),
+        rows: int(body.rows, "rows", 5, 200),
+      });
+      return json(res, 200, { ok: true });
+    }
+    if (get && pathname === "/api/settings") {
+      return json(res, 200, await daemon<Settings>({ type: "getSettings" }));
+    }
+    if (post && pathname === "/api/settings") {
+      return json(res, 200, await daemon<Settings>({ type: "setSettings", settings: await readJson(req) }));
+    }
+    if (post && pathname === "/api/presence") {
+      const body = await readJson(req);
+      if (typeof body.visible !== "boolean") throw new HttpError(400, "visible must be true or false");
+      await daemon({
+        type: "presence",
+        visible: body.visible,
+        sessionId: typeof body.id === "string" && body.id ? body.id : undefined,
+        page: typeof body.page === "string" && body.page ? body.page : undefined,
+      });
+      return json(res, 200, { ok: true });
+    }
+    if (post && pathname === "/api/prompt") {
+      const body = await readJson(req, MAX_PROMPT_BODY);
       if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError(400, "The message is empty");
+      if (body.text.length > PROMPT_TEXT_MAX) throw new HttpError(400, "The message is too long (at most 1,000,000 characters).");
       let files: string[] | undefined;
       if (body.files !== undefined && body.files !== null) {
         if (!Array.isArray(body.files) || !body.files.every((f) => typeof f === "string" && f)) {
@@ -177,7 +256,15 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         }
         files = body.files as string[];
       }
-      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files });
+      let images: PromptImage[] | undefined;
+      try {
+        const checked = checkPromptImages(body.images);
+        if (checked.length > 0) images = checked;
+      } catch (err) {
+        if (err instanceof ImageInputError) throw new HttpError(400, err.message);
+        throw err;
+      }
+      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files, images });
       return json(res, 200, { ok: true, queued: !!result?.queued });
     }
     if (post && pathname === "/api/unqueue") {
@@ -280,6 +367,8 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         throw new HttpError(400, `Folder not found: ${opts.cwd}`);
       }
     }
+    // Started from the Dock, the server runs in `/`; a thread with no folder then belongs in the home folder.
+    if (!opts.cwd && process.cwd() === path.parse(process.cwd()).root) opts.cwd = os.homedir();
     if (body.worktree === true) {
       const from = opts.cwd || process.cwd();
       const repo = repoRoot(from);

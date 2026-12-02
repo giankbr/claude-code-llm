@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { AgentSession } from "./session.ts";
-import { AcpSession } from "./acp-session.ts";
+import { AcpSession, type TurnEnd } from "./acp-session.ts";
 import { listAgents, resolveAcpLaunch } from "./catalog.ts";
+import { checkPromptImages } from "./images.ts";
 import { searchThreads } from "./search.ts";
 import { ThreadStore, type LoadedSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { resolvePromptFiles } from "../files.ts";
-import type { AgentInfo, PromptResult, SearchMatch, SessionMeta, SpawnOptions } from "../protocol.ts";
-import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
+import type { AgentInfo, PresenceReport, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions } from "../protocol.ts";
+import { BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+import { SettingsStore } from "../settings.ts";
+import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
 export const NAME_MAX = 120;
 
@@ -31,14 +35,35 @@ const PRESETS: Record<string, { command: string; args: string[] }> = {
 
 const CLAUDE_SESSION_FLAGS = new Set(["--session-id", "--resume", "-r", "--continue", "-c"]);
 
+/** The parts of the manager a test replaces. */
+export type ManagerOptions = {
+  /** Shows a system notification. Default: by environment, see `senderFromEnv`. */
+  notify?: Sender;
+};
+
+/** `MAESTRO_NOTIFY_MIN_TURN_MS`: how long a turn must run to notify when it ends (tests shorten it). */
+function minTurnMs(): number | undefined {
+  const raw = process.env.MAESTRO_NOTIFY_MIN_TURN_MS;
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
 export class SessionManager {
   private readonly sessions = new Map<string, Session>();
   private counter = 0;
   /** Structured sessions on disk. PTY sessions are not kept. */
   private readonly store: ThreadStore;
+  private readonly settingsStore: SettingsStore;
+  private readonly notifier: Notifier;
 
-  constructor() {
+  constructor(options: ManagerOptions = {}) {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
+    this.settingsStore = new SettingsStore(SETTINGS_PATH);
+    this.notifier = new Notifier({
+      send: options.notify ?? senderFromEnv(),
+      notify: () => this.settingsStore.get().notify,
+      minTurnMs: minTurnMs(),
+    });
     this.counter = this.loadCounter();
     this.store = new ThreadStore(THREADS_DIR, (id) => {
       const session = this.sessions.get(id);
@@ -79,6 +104,8 @@ export class SessionManager {
       git: meta.git,
       env: this.sessionEnv(meta.id),
       relaunch: meta.custom ? undefined : () => resolveAcpLaunch(agent),
+      mcpServers: this.mcpServers,
+      checkpoint: takeCheckpoint,
       restored: {
         thread: Thread.restore(stored.thread),
         createdAt: meta.createdAt,
@@ -99,9 +126,19 @@ export class SessionManager {
       session.on("turn", () => void this.store.flush(id));
       session.on("exit", () => void this.store.flush(id));
       this.store.schedule(id);
+      // Tell the user when the thread needs them, or finished, while they were not looking.
+      session.on("needs", (toolTitle: string) => {
+        if (this.sessions.get(id) !== session) return;
+        this.notifier.event({ kind: "needsYou", sessionId: id, name: this.displayName(session), toolTitle });
+      });
+      session.on("turn", (end?: TurnEnd) => {
+        if (!end || end.outcome === "cancelled" || !end.idle || this.sessions.get(id) !== session) return;
+        this.notifier.event({ kind: "done", sessionId: id, name: this.displayName(session), turnMs: end.ms });
+      });
     }
-    // When a child exits, notify its parent (T3 "lineage" awareness).
-    if (session.parentId) {
+    // When a child exits, notify its parent (T3 "lineage" awareness). A helper
+    // terminal has no one to tell: its exit never becomes a message in a thread.
+    if (session.parentId && !(session instanceof AgentSession && session.attachedTo)) {
       session.on("exit", (code: number) => {
         if (this.sessions.get(session.id) !== session) return; // removed
         const label = session.name ? `${session.id} ${session.name}` : session.id;
@@ -109,6 +146,15 @@ export class SessionManager {
       });
     }
   }
+
+  /** What the user sees as the thread's name. */
+  private displayName(session: AcpSession): string {
+    const meta = session.meta();
+    return meta.title || meta.name || meta.agent;
+  }
+
+  /** The user's MCP servers, as they are right now. */
+  private readonly mcpServers = () => this.settingsStore.get().mcpServers;
 
   private loadCounter(): number {
     try {
@@ -171,9 +217,51 @@ export class SessionManager {
   }
 
   async spawn(options: SpawnOptions): Promise<Session> {
+    if (options.attachedTo) return this.spawnAttached(options);
     const session = options.transport === "acp" ? await this.spawnAcp(options) : this.spawnPty(options);
     this.adopt(session);
     return session;
+  }
+
+  /** The thread `id` a helper terminal can belong to, or an error naming why not. */
+  private threadFor(id: string): Session {
+    const thread = this.need(id);
+    if (thread instanceof AgentSession && thread.attachedTo) throw new Error("That is a terminal, not a thread");
+    return thread;
+  }
+
+  /** A helper terminal of a thread: a PTY session in the thread's working folder, with no parent to report to. */
+  private spawnAttached(options: SpawnOptions): AgentSession {
+    if (options.transport === "acp") throw new Error("Only a terminal can be attached to a thread");
+    const thread = this.threadFor(options.attachedTo!);
+    const session = this.spawnPty({
+      ...options,
+      cwd: thread.git?.worktree ?? thread.cwd,
+      parentId: undefined,
+      git: undefined,
+      prompt: undefined,
+    });
+    this.adopt(session);
+    return session;
+  }
+
+  /** The helper terminal of a thread: the running one when there is one, else a new shell. */
+  terminal(threadId: string): AgentSession {
+    this.threadFor(threadId);
+    let running: AgentSession | undefined;
+    for (const s of [...this.sessions.values()]) {
+      if (!(s instanceof AgentSession) || s.attachedTo !== threadId) continue;
+      if (s.status !== "exited") running ??= s;
+      else this.discard(s); // an ended one is replaced, not piled up
+    }
+    return running ?? this.spawnAttached({ agent: "bash", attachedTo: threadId, name: "Terminal" });
+  }
+
+  /** Forget a PTY session and end it if it still runs. */
+  private discard(session: AgentSession): void {
+    this.sessions.delete(session.id);
+    session.kill("SIGTERM");
+    session.dispose();
   }
 
   private spawnPty(options: SpawnOptions): AgentSession {
@@ -188,6 +276,7 @@ export class SessionManager {
       name: options.name,
       parentId: options.parentId,
       git: options.git,
+      attachedTo: options.attachedTo,
       cols: options.cols || 120,
       rows: options.rows || 32,
       env: { ...this.sessionEnv(id, options.env), TERM: "xterm-256color" },
@@ -229,6 +318,8 @@ export class SessionManager {
       git: options.git,
       prompt: options.prompt,
       env: this.sessionEnv(id, options.env),
+      mcpServers: this.mcpServers,
+      checkpoint: takeCheckpoint,
     });
   }
 
@@ -280,12 +371,27 @@ export class SessionManager {
   }
 
   /** Send a message to a structured session; `files` are checked against its working folder first. */
-  async prompt(id: string, text: unknown, files?: unknown): Promise<PromptResult> {
+  async prompt(id: string, text: unknown, files?: unknown, images?: unknown): Promise<PromptResult> {
     const session = this.acp(id);
     if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
+    const pictures = checkPromptImages(images);
     const checked = await resolvePromptFiles(session.workDir, files);
     if (this.sessions.get(id) !== session) throw new Error(`No session ${id}`);
-    return session.prompt(text, checked);
+    return session.prompt(text, checked, pictures);
+  }
+
+  settings(): Settings {
+    return this.settingsStore.get();
+  }
+
+  /** Merge a partial `Settings`, validate and save; the new settings apply to sessions started or woken from now on. */
+  setSettings(patch: unknown): Promise<Settings> {
+    return this.settingsStore.set(patch);
+  }
+
+  /** A page reports whether it is in front and which thread it shows. */
+  presence(report: PresenceReport): void {
+    this.notifier.presence(report);
   }
 
   /** Set a session's name (1–120 chars after trimming). */
@@ -302,7 +408,20 @@ export class SessionManager {
     const session = this.need(id);
     this.sessions.delete(id);
     session.kill("SIGTERM");
-    if (session instanceof AcpSession) await this.store.remove(id);
+    // Its helper terminals go with it.
+    for (const s of [...this.sessions.values()]) {
+      if (s instanceof AgentSession && s.attachedTo === id) this.discard(s);
+    }
+    this.notifier.forget(id);
+    if (session instanceof AcpSession) {
+      await this.store.remove(id);
+      await Promise.race([
+        dropCheckpoints(session.workDir, id).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 5000).unref()),
+      ]);
+    } else {
+      session.dispose();
+    }
   }
 
   /** Case-insensitive search over the user and agent messages of every structured thread. */

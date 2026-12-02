@@ -119,6 +119,13 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    // An app opened from the Dock runs in `/`. The server (and the daemon it may
+    // start) should live in the home folder, where a thread with no folder belongs.
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        if PathBuf::from(&home).is_dir() {
+            cmd.current_dir(home);
+        }
+    }
     // Its own process group, so stopping it also stops the node process the
     // launcher script starts (see stop_server).
     #[cfg(unix)]

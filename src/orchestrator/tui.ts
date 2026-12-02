@@ -34,10 +34,12 @@ function forest(list: SessionMeta[]): Item[] {
   const kids = new Map<string, SessionMeta[]>();
   const roots: SessionMeta[] = [];
   for (const s of list) {
-    if (s.parentId && byId.has(s.parentId)) {
-      const arr = kids.get(s.parentId) ?? [];
+    // A helper terminal is listed under its thread, like a child.
+    const above = s.attachedTo ?? s.parentId;
+    if (above && byId.has(above)) {
+      const arr = kids.get(above) ?? [];
       arr.push(s);
-      kids.set(s.parentId, arr);
+      kids.set(above, arr);
     } else roots.push(s);
   }
   const out: Item[] = [];

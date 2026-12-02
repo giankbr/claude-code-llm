@@ -265,3 +265,119 @@ type SearchMatch = { id: string;           // session id
 ## Sign-in check
 
 The catalog entry for `claude` is `available: false` with reason "Not signed in. Run `claude auth login` in a terminal." when the `claude` CLI reports that it is signed out. The check must be quick and cached (about a minute); if the CLI is missing, slow, or does not understand the check, the agent stays available and a real launch decides.
+
+---
+
+# Round 3: workspace, terminal, attachments, settings, checkpoints
+
+Everything above still holds unless a line here changes it. All paths in
+requests are relative to the session's working folder (`meta.git.worktree`
+when present, else `meta.cwd`), must stay inside it (symlinks included), and
+are refused with a 400 and a readable message otherwise.
+
+## Workspace routes (files, history, pull request, checkpoints)
+
+These live in one module that exports
+
+```ts
+export async function handleWorkspaceRoute(method: string, pathname: string, query: URLSearchParams,
+  body: unknown, meta: SessionMeta | undefined): Promise<{ status: number; data: unknown } | null>
+```
+
+It returns `null` for a path it does not own, 404 "Thread not found." when
+`meta` is undefined, 405 for a wrong method. `web.ts` calls it for paths
+starting with `/api/fs/`, `/api/git/log`, `/api/git/pr`, `/api/checkpoints`.
+
+| Method + path | Body / query | Response |
+|---|---|---|
+| GET `/api/fs/tree` | `id`, `path?` (folder, default the root) | `{ entries: TreeEntry[], truncated: boolean }` |
+| GET `/api/fs/file` | `id`, `path` | `FileContent` |
+| GET `/api/git/log` | `id`, `limit?` (default 60, max 300), `q?` | `{ commits: Commit[] }` |
+| GET `/api/git/pr` | `id` | `PrDetails \| { pr: null, reason?: string }` |
+| POST `/api/git/pr/merge` | `{ id, method?: "merge" \| "squash" \| "rebase" }` | `{ ok: boolean, message: string }` |
+| GET `/api/checkpoints` | `id` | `{ checkpoints: Checkpoint[] }` |
+| POST `/api/checkpoints/restore` | `{ id, checkpointId }` | `{ ok: boolean, message: string, restored: number, removed: number }` |
+
+```ts
+type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
+// one folder level; folders first, then files, each sorted by name ignoring case;
+// `.git` is never listed; `ignored` marks git-ignored entries (node_modules, build output) so the GUI can dim them;
+// at most 2,000 entries per folder, `truncated` says when cut.
+
+type FileContent =
+  | { kind: "text"; path: string; text: string; size: number; truncated: boolean }   // text capped at 400,000 chars
+  | { kind: "image"; path: string; mime: string; dataUrl: string; size: number }      // png/jpeg/gif/webp up to 5 MB (not svg)
+  | { kind: "binary"; path: string; size: number }                                   // anything else, or too large
+  ;
+
+type Commit = { sha: string; short: string; subject: string; author: string; ts: number;   // ms
+  refs: string[] };                                                                        // e.g. ["HEAD", "main", "origin/main", "tag: v1"]
+// newest first, the current branch's history; `q` filters subject/author/sha, case-insensitive.
+
+type PrDetails = { pr: { number: number; url: string; title: string; state: string; draft: boolean;
+    base: string; head: string; mergeable?: string;
+    checks: { name: string; status: "pass" | "fail" | "pending" | "skipped"; url?: string }[] } };
+// from the `gh` CLI; `{ pr: null, reason }` when there is none, the repo has no remote, or gh is missing/not signed in.
+
+type Checkpoint = { id: string; turn: number; ts: number; label: string;   // label: start of the user message of that turn
+  files: number };                                                          // files that differ between this checkpoint and now
+```
+
+- `merge` uses `gh pr merge` with the given method (default `"squash"`), never with `--admin`, and never deletes the branch. Its `message` is for the user.
+- **Checkpoints** exist only in a git repository. One is taken at the start of every turn of an ACP session, before the prompt is sent: a snapshot of the whole working tree (tracked and untracked-not-ignored files) stored as a git commit object under `refs/maestro/checkpoints/<session id>/<n>`. Taking one must not touch the user's index, stash, branches or working tree, and must not take longer than a few seconds on a normal repository; if it fails or times out the turn still starts.
+- The module exports `takeCheckpoint(cwd: string, sessionId: string, turn: number, label: string): Promise<void>` (never throws) for the session code to call, and `dropCheckpoints(cwd, sessionId)` used when a thread is removed.
+- **Restore** puts the working tree back to the snapshot: files are rewritten to their content at the checkpoint, and files created since (not ignored) are removed. It leaves the index/branch/commits alone, never touches ignored files, and refuses while a turn is running ("Stop the agent before restoring."). Before it changes anything it takes a new checkpoint of the current state (so a restore can itself be undone); `restored` / `removed` count the files it wrote and deleted. At most 50 checkpoints per session are kept (oldest dropped).
+
+## Terminal for a thread
+
+- `SpawnOptions` gains `attachedTo?: string` (a session id). A PTY session with it is a helper terminal of that thread: it starts in that thread's working folder, does not appear as a thread of its own (`SessionMeta.attachedTo` is set and clients list it under its thread), sends no exit notice to anyone, and is ended when its thread is removed.
+- POST `/api/terminal` `{ id }` → `SessionMeta` of the thread's terminal: the running one when it exists, else a new shell. GET `/api/screen`, POST `/api/send` and POST `/api/kill` work on it as on any PTY session. POST `/api/resize` `{ id, cols, rows }` resizes a PTY session (cols 20–400, rows 5–200).
+
+## Attachments
+
+- `ThreadState` gains `prompt: { image: boolean }` — what the agent accepts (from its `promptCapabilities`; false until known).
+- `prompt` (request and POST `/api/prompt`) gains `images?: { mime: string; data: string }[]` (base64, no data-URL prefix): at most 6, each at most 5 MB decoded, mime one of `image/png`, `image/jpeg`, `image/gif`, `image/webp`. They are sent as ACP `image` blocks after the text. When the agent does not accept images the request fails with "<agent> does not accept images." and nothing is sent.
+- The user message item gains `images?: number` (how many were attached) so the thread can show that there were some; the image data is not stored in the thread or on disk. A queued message keeps its images in memory only (lost on restart, with the text kept).
+- The request body cap of the web server is raised to fit this (40 MB).
+
+## Settings and MCP servers
+
+One file `<state dir>/settings.json`, written atomically, readable only by the user.
+
+```ts
+type Settings = {
+  defaultAgent?: string;                 // preselected in the launcher
+  textSize: "small" | "normal" | "large";            // default "normal"
+  theme: "dark" | "light";                           // default "dark"
+  notify: { needsYou: boolean; done: boolean };      // defaults true / true
+  mcpServers: McpServer[];
+};
+type McpServer = { id: string; name: string; enabled: boolean;
+  command: string; args: string[]; env: Record<string, string> };   // stdio servers only
+```
+
+- GET `/api/settings` → `Settings`. POST `/api/settings` with a partial `Settings` merges, validates (unknown keys ignored, bad values rejected with a 400 naming the field) and returns the new `Settings`. `mcpServers` is replaced as a whole when present (at most 30; `name` 1–60 chars, unique; `command` non-empty; `id` generated when absent).
+- Enabled MCP servers are passed to the agent in `mcpServers` when a session starts or is woken (stdio shape of ACP: `{ name, command, args, env: [{name, value}] }`; a relative `command` is resolved through PATH to an absolute path first, and a server whose command cannot be found is skipped with an info notice in the thread). A change applies to sessions started or woken after it.
+- `env` values are stored as written, in plain text. The GUI must say so next to the field.
+
+## Notifications
+
+The daemon tells the user when a thread needs them or finished while they were not looking.
+
+- POST `/api/presence` `{ visible: boolean, id?: string }` — a page reports whether it is in front and which thread it shows; a report is valid for 20 seconds.
+- When an ACP session starts waiting for a permission, or a turn that ran for 10 seconds or more ends, and no page has reported `visible: true` for that thread within its validity, the daemon shows one system notification (macOS: `osascript`'s `display notification`; other systems: `notify-send` when present; never a shell string, text passed as arguments and truncated to 200 chars). Title: the thread's name. Text: "Needs you: <tool title>" or "Finished".
+- Controlled by `settings.notify`; never more than one notification per thread per 5 seconds; a failure to notify is ignored.
+
+## Round 3: what the implementation adds to the lines above
+
+- Daemon requests: `{ type: "terminal"; sessionId }` → `SessionMeta`; `{ type: "getSettings" }` → `Settings`; `{ type: "setSettings"; settings }` → `Settings`; `{ type: "presence"; visible; sessionId?; page? }`. The daemon owns `settings.json`; the web server only passes these on. `prompt` gains `images`.
+- `POST /api/presence` also takes an optional `page` (any string a page picks once, at most 80 chars). Reports are kept per page, so a second window in the background does not undo the report of the one in front. Without it all reports count as one page.
+- `ThreadState.queued[]` entries gain `images?: number` while images wait with the message.
+- `ThreadState.prompt.image` is remembered for a dormant thread (the last value the agent gave), so images can be attached to the message that wakes it. If the woken agent no longer takes images, the message goes out without them and an info notice says so.
+- An image whose first bytes are not the stated type is refused like a wrong type.
+- The images of one message may be at most 20 MB together (decoded), on top of 5 MB each: "The images are too large together (at most 20 MB in one message)." The ACP SDK refuses a single message above 32 MiB and the agent process ends when it gets one, so six images of the full 5 MB cannot be delivered.
+- The 40 MB body cap applies to `POST /api/prompt` only; every other route keeps 2 MB (413 "The request is too large" above either). On that route the text is limited to 1,000,000 characters ("The message is too long (at most 1,000,000 characters).").
+- `settings.defaultAgent` is cleared with `null` or `""`. An MCP server's `enabled` defaults to true, `args` to `[]`, `env` to `{}`.
+- A "Finished" notification is shown when a turn of 10 seconds or more ends for any reason except the user's stop, and only when no queued message starts right after it.
+- The range check of `/api/resize` is done by the web server; the daemon's `resize` request (used by `maestro attach`) takes any size.
+- Environment, for tests: `MAESTRO_NOTIFY_LOG=<file>` appends each notification to the file as a JSON line instead of showing it; `MAESTRO_NOTIFY=off` (or `NODE_ENV=test`) shows none; `MAESTRO_NOTIFY_MIN_TURN_MS` replaces the 10 seconds.

@@ -13,6 +13,7 @@ import type {
 import type {
   AgentCommand,
   ConfigOption,
+  PromptImage,
   QueuedMessage,
   ThreadItem,
   ThreadItemBody,
@@ -38,8 +39,11 @@ const LCS_CELL_LIMIT = 4_000_000;
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 type Role = Item<"message">["role"];
 
-/** A queued message with the files picked for it (paths relative to the working folder). */
-export type QueueEntry = QueuedMessage & { files?: string[] };
+/**
+ * A queued message with the files picked for it (paths relative to the working
+ * folder) and its images. The images live in memory only: `serialise` leaves them out.
+ */
+export type QueueEntry = { id: string; text: string; files?: string[]; images?: PromptImage[] };
 
 /** Everything needed to rebuild a `Thread`: plain JSON (see `serialise` / `restore`). */
 export type ThreadData = {
@@ -53,6 +57,8 @@ export type ThreadData = {
   modes?: SessionModeState;
   queue: QueueEntry[];
   commands: AgentCommand[];
+  /** The agent accepted images when it last ran. */
+  promptImage?: boolean;
   /** ACP toolCallId → item id, for the pairs where they differ. */
   toolIds: [string, string][];
 };
@@ -192,7 +198,9 @@ function readItem(raw: unknown): { item: ThreadItem; settled: boolean } | null {
     case "message": {
       if (typeof raw.text !== "string") return null;
       const role = oneOf(raw.role, ["user", "agent", "thought"] as const, "agent");
-      return { item: { ...base, kind: "message", role, text: raw.text, streaming: false }, settled: raw.streaming === true };
+      const item: Item<"message"> = { ...base, kind: "message", role, text: raw.text, streaming: false };
+      if (typeof raw.images === "number" && Number.isInteger(raw.images) && raw.images > 0) item.images = raw.images;
+      return { item, settled: raw.streaming === true };
     }
     case "tool": {
       const status = oneOf(raw.status, ["pending", "in_progress", "completed", "failed"] as const, "failed");
@@ -297,6 +305,8 @@ export class Thread {
   readonly queue: QueueEntry[] = [];
   /** Slash commands the agent offers. */
   commands: AgentCommand[] = [];
+  /** The agent accepts images in a prompt (false until it said so). */
+  promptImage = false;
   /** Called after every change, so the owner can save the thread. Not part of the state. */
   onChange?: () => void;
 
@@ -328,8 +338,9 @@ export class Thread {
     const state: ThreadState = {
       activeTurn: this.activeTurn,
       configOptions: this.configOptions(),
-      queued: this.queue.map((q) => ({ id: q.id, text: q.text })),
+      queued: this.queue.map((q) => ({ id: q.id, text: q.text, ...(q.images?.length ? { images: q.images.length } : {}) })),
       commands: this.commands,
+      prompt: { image: this.promptImage },
     };
     if (this.usage) state.usage = this.usage;
     if (this.error) state.error = this.error;
@@ -389,7 +400,8 @@ export class Thread {
       seq: this.seq,
       items: this.items,
       configOptions: this.agentOptions,
-      queue: this.queue,
+      // Image data stays in memory: after a restart the text is sent without them.
+      queue: this.queue.map((q) => ({ id: q.id, text: q.text, ...(q.files ? { files: q.files } : {}) })),
       commands: this.commands,
       toolIds: [...this.toolIds].filter(([callId, itemId]) => callId !== itemId),
     };
@@ -397,6 +409,7 @@ export class Thread {
     if (this.usage) data.usage = this.usage;
     if (this.error) data.error = this.error;
     if (this.modes) data.modes = this.modes;
+    if (this.promptImage) data.promptImage = true;
     return data;
   }
 
@@ -437,6 +450,7 @@ export class Thread {
     if (isObj(data.usage)) t.usage = { used: num(data.usage.used), size: num(data.usage.size) };
     t.agentOptions = readConfigOptions(data.configOptions);
     t.modes = readModes(data.modes);
+    t.promptImage = data.promptImage === true;
     for (const q of Array.isArray(data.queue) ? data.queue : []) {
       if (t.queue.length >= QUEUE_MAX) break;
       if (!isObj(q) || typeof q.id !== "string" || typeof q.text !== "string" || !q.text.trim()) continue;
@@ -634,6 +648,20 @@ export class Thread {
     this.changed();
   }
 
+  /** What the agent said it accepts in a prompt. */
+  setPromptImage(accepted: boolean): void {
+    if (this.promptImage === accepted) return;
+    this.promptImage = accepted;
+    this.bump();
+  }
+
+  /** How many messages the user has sent so far; the next turn is this plus one. */
+  userTurns(): number {
+    let n = 0;
+    for (const item of this.items) if (item.kind === "message" && item.role === "user") n++;
+    return n;
+  }
+
   setModes(modes: SessionModeState | null | undefined): void {
     this.modes = modes ?? undefined;
     this.changed();
@@ -669,10 +697,11 @@ export class Thread {
   // ---- queue ---------------------------------------------------------------
 
   /** Add a message to send when the running turn ends. Returns its queue id. */
-  enqueue(text: string, files?: string[]): string {
+  enqueue(text: string, files?: string[], images?: PromptImage[]): string {
     if (this.queue.length >= QUEUE_MAX) throw new Error("The queue is full");
     const entry: QueueEntry = { id: `q${++this.seq}`, text };
     if (files && files.length > 0) entry.files = [...files];
+    if (images && images.length > 0) entry.images = [...images];
     this.queue.push(entry);
     this.bump();
     return entry.id;
@@ -704,8 +733,8 @@ export class Thread {
   // ---- turns ---------------------------------------------------------------
 
   /** A prompt was sent: add it as the user's message and mark the turn as running. */
-  startTurn(text: string): void {
-    this.append({ kind: "message", role: "user", text, streaming: false });
+  startTurn(text: string, images = 0): void {
+    this.append({ kind: "message", role: "user", text, streaming: false, ...(images > 0 ? { images } : {}) });
     this.plan = undefined;
     this.activeTurn = true;
     this.changed();

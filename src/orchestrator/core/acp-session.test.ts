@@ -581,6 +581,7 @@ describe("daemon with a fake agent", () => {
       env: {
         ...process.env,
         MAESTRO_DIR: dir,
+        MAESTRO_NOTIFY: "off", // no system notification from a test
         MAESTRO_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
       },
     });
