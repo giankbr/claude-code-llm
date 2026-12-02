@@ -58,7 +58,7 @@ export class AgentSession extends EventEmitter {
   readonly command: string;
   readonly args: string[];
   readonly cwd: string;
-  readonly name?: string;
+  name?: string;
   readonly parentId?: string;
   readonly git?: GitInfo;
   readonly createdAt = Date.now();

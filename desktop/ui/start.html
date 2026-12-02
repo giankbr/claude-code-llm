@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Maestro</title>
+<link rel="stylesheet" href="start.css" />
+</head>
+<body>
+<div class="drag" data-tauri-drag-region></div>
+<main>
+  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7l8 7 8-7v11" /></svg>
+  <div id="starting" role="status">
+    <svg class="spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /></svg>
+    <span>Starting maestro</span>
+  </div>
+  <div id="failed" role="alert" hidden>
+    <h1>Maestro could not start</h1>
+    <pre id="why"></pre>
+    <p>Fix the problem above, then quit and open the app again.</p>
+  </div>
+</main>
+<script src="start.js"></script>
+</body>
+</html>

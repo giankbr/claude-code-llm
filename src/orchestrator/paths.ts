@@ -8,6 +8,8 @@ export const STATE_DIR =
 export const SOCKET_PATH = path.join(STATE_DIR, "daemon.sock");
 export const PID_PATH = path.join(STATE_DIR, "daemon.pid");
 export const COUNTER_PATH = path.join(STATE_DIR, "counter.json");
+/** One file per structured session plus an index (see core/store.ts). */
+export const THREADS_DIR = path.join(STATE_DIR, "threads");
 export const LOG_PATH = path.join(STATE_DIR, "daemon.log");
 
 /** Absolute path to the daemon entrypoint, resolved relative to this file. */

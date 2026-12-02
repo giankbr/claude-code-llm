@@ -4,8 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { ensureDaemon, OrchestratorClient } from "./client.ts";
 import { createWorktree, repoRoot } from "./git.ts";
+import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
-import type { AgentInfo, SessionMeta, SpawnOptions, ThreadResponse } from "./protocol.ts";
+import type { AgentInfo, PromptResult, SearchMatch, SessionMeta, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { readChat } from "./transcript.ts";
 
 // Named app.html (not index.html) because the repo .gitignore ignores index.html.
@@ -94,7 +95,7 @@ function isLocalRequest(req: http.IncomingMessage): boolean {
 /** Status for an error that came back from the daemon (its messages are written for the user). */
 function daemonStatus(message: string): number {
   if (/^No session /.test(message)) return 404;
-  if (message === "A turn is already running") return 409;
+  if (message === "The queue is full") return 409;
   return 400;
 }
 
@@ -166,8 +167,56 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (post && pathname === "/api/prompt") {
       const body = await readJson(req);
       if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError(400, "The message is empty");
-      await daemon({ type: "prompt", sessionId: str(body.id, "id"), text: body.text });
+      let files: string[] | undefined;
+      if (body.files !== undefined && body.files !== null) {
+        if (!Array.isArray(body.files) || !body.files.every((f) => typeof f === "string" && f)) {
+          throw new HttpError(400, "The files must be a list of paths.");
+        }
+        if (body.files.length > PROMPT_FILES_MAX) {
+          throw new HttpError(400, `At most ${PROMPT_FILES_MAX} files can be added to one message.`);
+        }
+        files = body.files as string[];
+      }
+      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files });
+      return json(res, 200, { ok: true, queued: !!result?.queued });
+    }
+    if (post && pathname === "/api/unqueue") {
+      const body = await readJson(req);
+      await daemon({ type: "unqueue", sessionId: str(body.id, "id"), queueId: str(body.queueId, "queueId") });
       return json(res, 200, { ok: true });
+    }
+    if (post && pathname === "/api/resume") {
+      const body = await readJson(req);
+      await daemon({ type: "resume", sessionId: str(body.id, "id") });
+      return json(res, 200, { ok: true });
+    }
+    if (post && pathname === "/api/remove") {
+      const body = await readJson(req);
+      await daemon({ type: "remove", sessionId: str(body.id, "id") });
+      return json(res, 200, { ok: true });
+    }
+    if (post && pathname === "/api/rename") {
+      const body = await readJson(req);
+      if (typeof body.name !== "string") throw new HttpError(400, "Missing name");
+      await daemon({ type: "rename", sessionId: str(body.id, "id"), name: body.name });
+      return json(res, 200, { ok: true });
+    }
+    if (get && pathname === "/api/files") {
+      const id = str(query.get("id"), "id");
+      const meta = await findMeta(id);
+      if (!meta) throw new HttpError(404, `No session ${id}`);
+      try {
+        return json(res, 200, { files: await findFiles(meta.git?.worktree ?? meta.cwd, query.get("q") ?? "") });
+      } catch (err) {
+        if (err instanceof FileInputError) throw new HttpError(400, err.message);
+        throw new HttpError(500, "Could not list the files. Try again.");
+      }
+    }
+    if (get && pathname === "/api/search") {
+      const q = (query.get("q") ?? "").trim();
+      // Out of range is not an error: the page searches as the user types.
+      if (q.length < 2 || q.length > 200) return json(res, 200, { matches: [] });
+      return json(res, 200, { matches: await daemon<SearchMatch[]>({ type: "search", query: q }) });
     }
     if (post && pathname === "/api/cancel") {
       const body = await readJson(req);

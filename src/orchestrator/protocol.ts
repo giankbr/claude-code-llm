@@ -70,6 +70,8 @@ export type SessionMeta = {
   activeTurn?: boolean;
   /** acp: why the session cannot continue (launch failed, not signed in, crashed). */
   error?: string;
+  /** acp: the agent is not running but can be started again (dormant after a restart, killed, crashed). */
+  resumable?: boolean;
 };
 
 export type ToolContent =
@@ -128,15 +130,31 @@ export type ConfigOption = {
   options: { value: string; name: string; description?: string }[];
 };
 
+/** A message waiting for the running turn to end. */
+export type QueuedMessage = { id: string; text: string };
+
+/** A slash command the agent offers; sent as a prompt whose text starts with `/name`. */
+export type AgentCommand = { name: string; description?: string; hint?: string };
+
 export type ThreadState = {
   activeTurn: boolean;
   /** Select options only. */
   configOptions: ConfigOption[];
   usage?: { used: number; size: number };
   error?: string;
+  /** Oldest first. */
+  queued: QueuedMessage[];
+  /** From the agent's available_commands_update, at most 300. */
+  commands: AgentCommand[];
 };
 
 export type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
+
+/** What a `prompt` request resolves with. */
+export type PromptResult = { queued: boolean };
+
+/** One hit of the message search. `id` is the session id. */
+export type SearchMatch = { id: string; itemId: string; role: "user" | "agent"; snippet: string };
 
 export type Request =
   | { id: string; type: "ping" }
@@ -154,8 +172,21 @@ export type Request =
   | { id: string; type: "agents" }
   /** → ThreadResponse (items with rev > since; all when since is 0/absent). */
   | { id: string; type: "thread"; sessionId: string; since?: number }
-  /** Starts a turn; resolves when accepted, not when the turn ends. */
-  | { id: string; type: "prompt"; sessionId: string; text: string }
+  /**
+   * Starts a turn, or queues the message while one runs (→ PromptResult). Resolves when
+   * accepted, not when the turn ends. `files`: paths relative to the working folder.
+   */
+  | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[] }
+  /** Remove one queued message. */
+  | { id: string; type: "unqueue"; sessionId: string; queueId: string }
+  /** Wake a resumable session without sending anything. */
+  | { id: string; type: "resume"; sessionId: string }
+  /** End the session if it runs and delete it for good, including its file. */
+  | { id: string; type: "remove"; sessionId: string }
+  /** Set `name` (1–120 chars after trimming). */
+  | { id: string; type: "rename"; sessionId: string; name: string }
+  /** → SearchMatch[] over the messages of every structured thread. */
+  | { id: string; type: "search"; query: string }
   | { id: string; type: "cancel"; sessionId: string }
   /** requestId = the permission item's id; optionId null = cancel. */
   | { id: string; type: "permission"; sessionId: string; requestId: string; optionId: string | null }

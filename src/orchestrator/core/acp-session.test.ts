@@ -4,8 +4,9 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { drainLines, encodeLine, type AgentInfo, type Incoming, type RequestBody, type SessionMeta, type ThreadItem, type ThreadResponse } from "../protocol.ts";
+import { drainLines, encodeLine, type AgentInfo, type Incoming, type PromptResult, type RequestBody, type SessionMeta, type ThreadItem, type ThreadResponse } from "../protocol.ts";
 import { AcpSession } from "./acp-session.ts";
+import { Thread } from "./thread.ts";
 
 const FAKE = new URL("./testing/fake-agent.ts", import.meta.url).pathname;
 const DAEMON = new URL("./daemon.ts", import.meta.url).pathname;
@@ -60,8 +61,7 @@ describe("AcpSession with a fake agent", () => {
 
     const file = path.join(tmp, "edited.txt");
     s.prompt(`edit ${file}`);
-    expect(() => s.prompt("again")).toThrow("A turn is already running");
-    expect(s.meta()).toMatchObject({ activeTurn: true, agentState: "working" });
+    expect(s.meta()).toMatchObject({ activeTurn: true, agentState: "working", resumable: false });
 
     const perm = await waitFor("permission", () => s.thread.pendingPermissions()[0]);
     expect(s.meta().agentState).toBe("blocked");
@@ -171,14 +171,18 @@ describe("AcpSession with a fake agent", () => {
     expect(s.snapshot().state.error).toBe(meta.error!);
     expect(s.thread.items.find((i) => i.kind === "message" && i.role === "agent")).toMatchObject({ streaming: false });
     expect(codes).toEqual([1]);
-    expect(() => s.prompt("more")).toThrow(meta.error!);
+    // A crashed session can be started again (see "waking up" below).
+    expect(meta.resumable).toBe(true);
   });
 
   test("a command that does not exist ends as an error, not an exception", async () => {
     const s = start({ command: "definitely-not-a-real-acp-agent", args: [] });
     await exited(s);
-    expect(s.meta()).toMatchObject({ status: "exited", exitCode: 1 });
+    expect(s.meta()).toMatchObject({ status: "exited", exitCode: 1, resumable: false });
     expect(s.meta().error).toContain("was not found");
+    // It never ran, so there is nothing to wake.
+    expect(() => s.prompt("hello")).toThrow("was not found");
+    expect(() => s.wake()).toThrow("was not found");
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", level: "error" });
   });
 
@@ -227,6 +231,321 @@ describe("AcpSession with a fake agent", () => {
     expect(legacy.snapshot().state.configOptions).toMatchObject([{ id: "mode", category: "mode", currentValue: "ask" }]);
     await legacy.setConfig("mode", "code");
     expect(legacy.snapshot().state.configOptions[0]!.currentValue).toBe("code");
+  });
+});
+
+describe("queue, slash commands, files", () => {
+  const texts = (s: AcpSession) => s.thread.items.filter((i): i is Item<"message"> => i.kind === "message").map((m) => `${m.role}:${m.text}`);
+
+  test("a prompt during a turn is queued and sent when the turn ends, oldest first", async () => {
+    const s = start();
+    await ready(s);
+    expect(s.prompt("slow")).toEqual({ queued: false });
+    const rev = s.snapshot().rev;
+    expect(s.prompt("two")).toEqual({ queued: true });
+    expect(s.prompt("three")).toEqual({ queued: true });
+    const snap = s.snapshot(rev);
+    expect(snap.rev).toBeGreaterThan(rev);
+    expect(snap.state.queued.map((q) => q.text)).toEqual(["two", "three"]);
+    expect(texts(s)).toEqual(["user:slow"]);
+
+    await waitFor("queue sent", () => !s.thread.activeTurn && s.thread.queue.length === 0 && texts(s).length === 6);
+    expect(texts(s)).toEqual(["user:slow", "agent:slow done", "user:two", "agent:echo: two", "user:three", "agent:echo: three"]);
+    expect(s.snapshot().state.queued).toEqual([]);
+  });
+
+  test("unqueue removes one message; cancel drops the rest and stops the turn", async () => {
+    const s = start();
+    await ready(s);
+    s.prompt("slow");
+    s.prompt("a");
+    s.prompt("b");
+    s.prompt("c");
+    const [a, b] = s.snapshot().state.queued;
+    s.unqueue(b!.id);
+    expect(() => s.unqueue(b!.id)).toThrow("no longer in the queue");
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["a", "c"]);
+    expect(a!.text).toBe("a");
+
+    s.cancel();
+    expect(s.snapshot().state.queued).toEqual([]);
+    await idle(s);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(texts(s)).toEqual(["user:slow"]);
+    expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", text: "Stopped." });
+  });
+
+  test("the queue holds 20 messages", async () => {
+    const s = start();
+    await ready(s);
+    s.prompt("hang");
+    for (let i = 0; i < 20; i++) expect(s.prompt(`m${i}`)).toEqual({ queued: true });
+    expect(() => s.prompt("too many")).toThrow("The queue is full");
+    expect(() => s.prompt("   ")).toThrow("The message is empty");
+    s.cancel();
+    await idle(s);
+  });
+
+  test("a failed turn or a refusal keeps the queue; the next prompt sends it first", async () => {
+    const s = start();
+    await ready(s);
+    s.prompt("slow");
+    s.prompt("fail");
+    s.prompt("after the failure");
+    await waitFor("failed turn", () => !s.thread.activeTurn && s.thread.items.at(-1)?.kind === "notice");
+    expect(s.thread.items.at(-1)).toMatchObject({ level: "error" });
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["after the failure"]);
+
+    expect(s.prompt("newest")).toEqual({ queued: true });
+    await waitFor("both sent", () => !s.thread.activeTurn && s.thread.queue.length === 0 && texts(s).at(-1) === "agent:echo: newest");
+    expect(texts(s).slice(-4)).toEqual(["user:after the failure", "agent:echo: after the failure", "user:newest", "agent:echo: newest"]);
+  });
+
+  test("a prompt while the agent is still starting waits for it", async () => {
+    const s = start();
+    expect(s.status).toBe("starting");
+    expect(s.prompt("early")).toEqual({ queued: true });
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["early"]);
+    await waitFor("answer", () => texts(s).length === 2 && !s.thread.activeTurn);
+    expect(texts(s)).toEqual(["user:early", "agent:echo: early"]);
+  });
+
+  test("the agent's commands are in state.commands", async () => {
+    const s = start();
+    await ready(s);
+    const commands = await waitFor("commands", () => s.snapshot().state.commands.length > 0 && s.snapshot().state.commands);
+    expect(commands).toEqual([
+      { name: "review", description: "Review the changes", hint: "what to look at" },
+      { name: "compact", description: "Summarise the conversation" },
+    ]);
+    // A command is an ordinary prompt.
+    s.prompt("/review src");
+    await idle(s);
+    expect(texts(s)).toEqual(["user:/review src", "agent:echo: /review src"]);
+  });
+
+  test("files go to the agent as resource_link blocks after the text; the message keeps the text as typed", async () => {
+    const s = start();
+    await ready(s);
+    s.prompt("links @a.txt @sub/b c.txt", ["a.txt", "sub/b c.txt"]);
+    await idle(s);
+    const [user, answer] = s.thread.items as [Item<"message">, Item<"message">];
+    expect(user).toMatchObject({ role: "user", text: "links @a.txt @sub/b c.txt" });
+    expect(JSON.parse(answer.text.replace(/^links=/, ""))).toEqual([
+      { name: "a.txt", uri: `file://${tmp}/a.txt` },
+      { name: "sub/b c.txt", uri: `file://${tmp}/sub/b%20c.txt` },
+    ]);
+
+    // Queued messages keep their files.
+    s.prompt("slow");
+    s.prompt("links again", ["a.txt"]);
+    await waitFor("queued links", () => !s.thread.activeTurn && s.thread.queue.length === 0 && texts(s).at(-1)!.startsWith("agent:links="));
+    expect(texts(s).at(-1)).toBe(`agent:links=[{"name":"a.txt","uri":"file://${tmp}/a.txt"}]`);
+  });
+});
+
+describe("waking up", () => {
+  const texts = (s: AcpSession) => s.thread.items.filter((i): i is Item<"message"> => i.kind === "message").map((m) => `${m.role}:${m.text}`);
+  const notices = (s: AcpSession) => s.thread.items.filter((i): i is Item<"notice"> => i.kind === "notice").map((n) => n.text);
+
+  async function ask(s: AcpSession, text: string): Promise<string> {
+    s.prompt(text);
+    await waitFor(`answer to ${text}`, () => !s.thread.activeTurn && s.thread.queue.length === 0 && s.status === "running" && s.thread.items.at(-1)?.kind === "message");
+    return (s.thread.items.at(-1) as Item<"message">).text;
+  }
+
+  test("session/resume: a killed session wakes on the next prompt with the same agent session", async () => {
+    const s = start({}, { FAKE_ACP_RESTORE: "resume" });
+    await ready(s);
+    const acpId = (await ask(s, "whoami")).replace("acp=", "");
+    const firstPid = s.pid;
+    s.kill();
+    await exited(s);
+    expect(s.meta()).toMatchObject({ status: "exited", exitCode: 0, resumable: true, pid: undefined });
+
+    const statuses: string[] = [];
+    s.on("status", (st: string) => statuses.push(st));
+    expect(s.prompt("whoami")).toEqual({ queued: true });
+    expect(s.meta()).toMatchObject({ status: "starting", resumable: false });
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["whoami"]);
+    await waitFor("woken answer", () => s.status === "running" && !s.thread.activeTurn && texts(s).length === 4);
+    expect(texts(s)).toEqual(["user:whoami", `agent:acp=${acpId}`, "user:whoami", `agent:acp=${acpId}`]);
+    expect(statuses).toEqual(["starting", "running"]);
+    expect(notices(s)).toEqual([]);
+    expect(s.pid).toBeGreaterThan(0);
+    expect(s.pid).not.toBe(firstPid);
+    expect(s.meta()).toMatchObject({ status: "running", resumable: false, error: undefined, exitCode: undefined });
+  });
+
+  test("session/load: the replayed history is not added a second time", async () => {
+    const s = start({}, { FAKE_ACP_RESTORE: "load" });
+    await ready(s);
+    const acpId = (await ask(s, "whoami")).replace("acp=", "");
+    s.kill();
+    await exited(s);
+    const before = s.thread.items.length;
+
+    s.resume();
+    await ready(s);
+    expect(s.thread.items).toHaveLength(before);
+    expect(texts(s).join("\n")).not.toContain("replayed");
+    expect(s.thread.get("replayed-call")).toBeUndefined();
+    // Session-wide state from the replay is still taken.
+    expect(s.meta().title).toBe("Loaded title");
+    expect(await ask(s, "whoami")).toBe(`acp=${acpId}`);
+    expect(notices(s)).toEqual([]);
+    // Updates after the load are live again.
+    expect(texts(s)).toEqual(["user:whoami", `agent:acp=${acpId}`, "user:whoami", `agent:acp=${acpId}`]);
+  });
+
+  test("neither offered: a fresh session with a notice that the memory is gone", async () => {
+    const s = start();
+    await ready(s);
+    const acpId = (await ask(s, "whoami")).replace("acp=", "");
+    s.kill();
+    await exited(s);
+
+    const answer = await ask(s, "whoami");
+    expect(answer).toMatch(/^acp=fake-\d+$/);
+    expect(answer).not.toBe(`acp=${acpId}`);
+    expect(notices(s)).toEqual(["fake could not restore its memory of this thread. It continues from here without the earlier messages."]);
+    expect(s.thread.items.map((i) => i.kind)).toEqual(["message", "message", "notice", "message", "message"]);
+    expect(s.thread.items.find((i) => i.kind === "notice")).toMatchObject({ level: "info" });
+  });
+
+  test("a failing resume or load falls back to the next option", async () => {
+    for (const how of ["resume", "load"]) {
+      const s = start({}, { FAKE_ACP_RESTORE: how, FAKE_ACP_RESTORE_FAIL: "1" });
+      await ready(s);
+      await ask(s, "one");
+      s.kill();
+      await exited(s);
+      expect(await ask(s, "two")).toBe("echo: two");
+      expect(notices(s)).toEqual(["fake could not restore its memory of this thread. It continues from here without the earlier messages."]);
+    }
+  });
+
+  test("a crashed session wakes, its error is cleared, and the queue it left is sent", async () => {
+    const s = start({}, { FAKE_ACP_RESTORE: "resume" });
+    await ready(s);
+    s.prompt("crash");
+    s.prompt("left in the queue");
+    await exited(s);
+    expect(s.meta()).toMatchObject({ exitCode: 1, resumable: true });
+    expect(s.meta().error).toContain("stopped unexpectedly");
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["left in the queue"]);
+
+    s.resume();
+    expect(s.meta()).toMatchObject({ status: "starting", error: undefined });
+    await waitFor("queue sent", () => s.status === "running" && !s.thread.activeTurn && texts(s).at(-1) === "agent:echo: left in the queue");
+    expect(s.snapshot().state).toMatchObject({ queued: [], activeTurn: false });
+    expect(s.snapshot().state.error).toBeUndefined();
+    expect(s.thread.items.filter((i) => i.kind === "notice")).toHaveLength(1); // the crash stays in the history
+  });
+
+  test("a wake-up that fails leaves a readable thread, an error notice and a session that can be tried again", async () => {
+    let broken = true;
+    const s = start({
+      relaunch: async () => {
+        if (broken) throw new Error("fake is not installed");
+        return { command: "node", args: [FAKE] };
+      },
+    });
+    await ready(s);
+    await ask(s, "one");
+    s.kill();
+    await exited(s);
+
+    expect(s.prompt("two")).toEqual({ queued: true });
+    expect(s.status).toBe("starting");
+    await exited(s);
+    expect(s.meta()).toMatchObject({ status: "exited", exitCode: 1, resumable: true, error: "Could not start fake: fake is not installed" });
+    expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", level: "error", text: "Could not start fake: fake is not installed" });
+    expect(texts(s)).toEqual(["user:one", "agent:echo: one"]);
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["two"]); // the message is not lost
+
+    // The launch command is gone: same outcome.
+    broken = false;
+    s.command = "x";
+    const gone = start({ relaunch: async () => ({ command: "definitely-not-a-real-acp-agent", args: [] }) });
+    await ready(gone);
+    gone.kill();
+    await exited(gone);
+    gone.resume();
+    await exited(gone);
+    expect(gone.meta()).toMatchObject({ resumable: true });
+    expect(gone.meta().error).toContain("was not found");
+
+    // Once the agent is back, trying again works and the waiting message goes out.
+    s.resume();
+    await waitFor("second try", () => s.status === "running" && !s.thread.activeTurn && texts(s).at(-1) === "agent:echo: two");
+    expect(s.meta()).toMatchObject({ error: undefined, command: "node" });
+  });
+
+  test("an agent that wants a sign-in on wake-up says so and stays resumable", async () => {
+    const env: Record<string, string> = { ...(process.env as Record<string, string>), FAKE_ACP_RESTORE: "resume" };
+    const s = new AcpSession({ id: "auth", agent: "fake", command: "node", args: [FAKE], cwd: tmp, env });
+    open.push(s);
+    await ready(s);
+    s.kill();
+    await exited(s);
+    env.FAKE_ACP_AUTH = "1";
+    s.resume();
+    await exited(s);
+    expect(s.meta().resumable).toBe(true);
+    expect(s.meta().error).toContain("Not signed in to fake");
+    expect(s.meta().error).toContain("send your message again");
+    delete env.FAKE_ACP_AUTH;
+    expect(await ask(s, "back")).toBe("echo: back");
+  });
+
+  test("kill while waking ends it without an error; resume on a running session is harmless", async () => {
+    const s = start({}, { FAKE_ACP_RESTORE: "resume" });
+    await ready(s);
+    s.resume(); // running: nothing to do
+    expect(s.status).toBe("running");
+    s.kill();
+    await exited(s);
+    s.resume();
+    s.kill();
+    await exited(s);
+    expect(s.meta()).toMatchObject({ status: "exited", exitCode: 0, error: undefined, resumable: true });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(s.status).toBe("exited");
+  });
+
+  test("a restored session starts dormant and its record round-trips", async () => {
+    const live = start({ name: "kept" }, { FAKE_ACP_RESTORE: "resume" });
+    await ready(live);
+    const acpId = (await ask(live, "whoami")).replace("acp=", "");
+    const record = JSON.parse(JSON.stringify(live.record()));
+    expect(record).toMatchObject({ version: 1, acpSessionId: acpId, meta: { id: live.id, agent: "fake", name: "kept", cwd: tmp } });
+    live.kill();
+    await exited(live);
+
+    const dormant = new AcpSession({
+      id: record.meta.id,
+      agent: record.meta.agent,
+      command: record.meta.command,
+      args: record.meta.args,
+      cwd: record.meta.cwd,
+      name: record.meta.name,
+      env: { ...process.env, FAKE_ACP_RESTORE: "resume" },
+      restored: { thread: Thread.restore(record.thread), createdAt: record.meta.createdAt, acpSessionId: record.acpSessionId },
+    });
+    open.push(dormant);
+    expect(dormant.meta()).toMatchObject({ status: "exited", exitCode: 0, resumable: true, name: "kept", createdAt: live.createdAt, activeTurn: false, pid: undefined });
+    expect(texts(dormant)).toEqual(["user:whoami", `agent:acp=${acpId}`]);
+    expect(await ask(dormant, "whoami")).toBe(`acp=${acpId}`);
+
+    // Without an agent session id there is nothing to wake.
+    const never = new AcpSession({
+      id: "never", agent: "fake", command: "node", args: [FAKE], cwd: tmp, env: process.env,
+      restored: { thread: Thread.restore({ items: [], error: "Could not start fake: x" }), createdAt: 1 },
+    });
+    expect(never.meta()).toMatchObject({ status: "exited", resumable: false });
+    expect(() => never.prompt("hi")).toThrow("Could not start fake: x");
+    expect(() => never.resume()).toThrow("Could not start fake: x");
   });
 });
 
@@ -303,8 +622,7 @@ describe("daemon with a fake agent", () => {
     expect((await thread()).items.at(-1)).toMatchObject({ kind: "message", text: `session=${id}` });
 
     const file = path.join(dir, "out.txt");
-    await request({ type: "prompt", sessionId: id, text: `edit ${file}` });
-    await expect(request({ type: "prompt", sessionId: id, text: "x" })).rejects.toThrow("A turn is already running");
+    expect(await request<PromptResult>({ type: "prompt", sessionId: id, text: `edit ${file}` })).toEqual({ queued: false });
     const perm = await waitFor("permission", async () =>
       (await thread()).items.find((i): i is Item<"permission"> => i.kind === "permission" && !i.resolved)
     );
@@ -381,4 +699,17 @@ describe("daemon with a fake agent", () => {
     await waitFor("daemon exit", () => daemon!.exitCode !== null);
     expect(daemon.exitCode).toBe(0);
   }, 30000);
+});
+
+describe("rename", () => {
+  test("a name from the user replaces the agent's title in the metadata", () => {
+    const s = new AcpSession({ id: "t900", agent: "fake", command: "no-such-acp-agent-bin", args: [], cwd: process.cwd(), env: process.env });
+    s.thread.apply({ sessionUpdate: "session_info_update", title: "Agent title" } as never);
+    expect(s.meta().title).toBe("Agent title");
+    s.rename("Mine");
+    expect(s.meta()).toMatchObject({ name: "Mine" });
+    expect(s.meta().title).toBeUndefined();
+    expect(s.record().meta.renamed).toBe(true);
+    s.kill();
+  });
 });

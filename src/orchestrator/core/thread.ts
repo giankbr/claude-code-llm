@@ -11,7 +11,9 @@ import type {
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import type {
+  AgentCommand,
   ConfigOption,
+  QueuedMessage,
   ThreadItem,
   ThreadItemBody,
   ThreadResponse,
@@ -22,11 +24,38 @@ import type {
 /** Caps from CONTRACT.md. */
 export const TEXT_CAP = 20_000;
 export const DIFF_CAP = 100_000;
+export const QUEUE_MAX = 20;
+export const COMMANDS_MAX = 300;
+/**
+ * A restored thread continues this far above the stored `rev`. The file can be
+ * up to one debounce window behind what a page already saw before a crash;
+ * without the jump, new changes would reuse revisions the page thinks it has.
+ */
+export const RESTORE_REV_JUMP = 10_000;
 /** Above this many line pairs the diff stat falls back to "all lines changed". */
 const LCS_CELL_LIMIT = 4_000_000;
 
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 type Role = Item<"message">["role"];
+
+/** A queued message with the files picked for it (paths relative to the working folder). */
+export type QueueEntry = QueuedMessage & { files?: string[] };
+
+/** Everything needed to rebuild a `Thread`: plain JSON (see `serialise` / `restore`). */
+export type ThreadData = {
+  rev: number;
+  seq: number;
+  items: ThreadItem[];
+  title?: string;
+  usage?: { used: number; size: number };
+  error?: string;
+  configOptions: ConfigOption[];
+  modes?: SessionModeState;
+  queue: QueueEntry[];
+  commands: AgentCommand[];
+  /** ACP toolCallId → item id, for the pairs where they differ. */
+  toolIds: [string, string][];
+};
 
 const STOP_NOTICES: Record<string, { level: "info" | "error"; text: string }> = {
   cancelled: { level: "info", text: "Stopped." },
@@ -133,6 +162,122 @@ function convertContent(list: ToolCallContent[]): {
   return { content, diffStat: stat };
 }
 
+/** Updates that describe the session as a whole, not an item of the conversation. */
+const STATE_UPDATES = new Set<string>([
+  "current_mode_update",
+  "config_option_update",
+  "session_info_update",
+  "usage_update",
+  "available_commands_update",
+]);
+
+// ---- reading stored data (tolerant: a bad item is dropped, not fatal) --------
+
+type Json = Record<string, unknown>;
+const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+const num = (v: unknown, fallback = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(v as T) ? (v as T) : fallback;
+
+/**
+ * One stored item as a valid `ThreadItem`, or null when it cannot be used.
+ * `settled` is true when the item was still open (a streaming message, a
+ * running tool, an unanswered permission) and was closed here.
+ */
+function readItem(raw: unknown): { item: ThreadItem; settled: boolean } | null {
+  if (!isObj(raw) || typeof raw.id !== "string" || !raw.id) return null;
+  const base = { id: raw.id, rev: Math.max(0, Math.floor(num(raw.rev))), ts: num(raw.ts) };
+  switch (raw.kind) {
+    case "message": {
+      if (typeof raw.text !== "string") return null;
+      const role = oneOf(raw.role, ["user", "agent", "thought"] as const, "agent");
+      return { item: { ...base, kind: "message", role, text: raw.text, streaming: false }, settled: raw.streaming === true };
+    }
+    case "tool": {
+      const status = oneOf(raw.status, ["pending", "in_progress", "completed", "failed"] as const, "failed");
+      const open = status === "pending" || status === "in_progress";
+      const content = (Array.isArray(raw.content) ? raw.content : []).flatMap((c): ToolContent[] => {
+        if (!isObj(c)) return [];
+        if (c.type === "text" && typeof c.text === "string") return [{ type: "text", text: c.text }];
+        if (c.type === "diff" && typeof c.path === "string") {
+          return [{ type: "diff", path: c.path, oldText: str(c.oldText), newText: str(c.newText) }];
+        }
+        return [];
+      });
+      const item: Item<"tool"> = {
+        ...base,
+        kind: "tool",
+        title: str(raw.title, "Tool"),
+        toolKind: str(raw.toolKind, "other"),
+        status: open ? "failed" : status,
+        detail: str(raw.detail),
+        content,
+      };
+      if (isObj(raw.diffStat)) item.diffStat = { added: num(raw.diffStat.added), removed: num(raw.diffStat.removed) };
+      return { item, settled: open };
+    }
+    case "plan": {
+      const entries = (Array.isArray(raw.entries) ? raw.entries : []).flatMap((e) => {
+        if (!isObj(e) || typeof e.content !== "string") return [];
+        const status = oneOf(e.status, ["pending", "in_progress", "completed"] as const, "pending");
+        return [{ content: e.content, status, ...(typeof e.priority === "string" ? { priority: e.priority } : {}) }];
+      });
+      return { item: { ...base, kind: "plan", entries }, settled: false };
+    }
+    case "permission": {
+      const options = (Array.isArray(raw.options) ? raw.options : []).flatMap((o) =>
+        isObj(o) && typeof o.optionId === "string" ? [{ optionId: o.optionId, name: str(o.name, o.optionId), kind: str(o.kind) }] : []
+      );
+      const open = typeof raw.resolved !== "string";
+      const item: Item<"permission"> = {
+        ...base,
+        kind: "permission",
+        title: str(raw.title),
+        options,
+        resolved: open ? "cancelled" : (raw.resolved as string),
+      };
+      if (typeof raw.toolId === "string") item.toolId = raw.toolId;
+      return { item, settled: open };
+    }
+    case "notice":
+      if (typeof raw.text !== "string") return null;
+      return { item: { ...base, kind: "notice", level: raw.level === "error" ? "error" : "info", text: raw.text }, settled: false };
+    default:
+      return null;
+  }
+}
+
+function readConfigOptions(raw: unknown): ConfigOption[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((o): ConfigOption[] => {
+    if (!isObj(o) || typeof o.id !== "string" || typeof o.currentValue !== "string") return [];
+    const options = (Array.isArray(o.options) ? o.options : []).flatMap((x) =>
+      isObj(x) && typeof x.value === "string"
+        ? [{ value: x.value, name: str(x.name, x.value), ...(typeof x.description === "string" ? { description: x.description } : {}) }]
+        : []
+    );
+    return [
+      {
+        id: o.id,
+        name: str(o.name, o.id),
+        ...(typeof o.category === "string" ? { category: o.category } : {}),
+        currentValue: o.currentValue,
+        options,
+      },
+    ];
+  });
+}
+
+function readModes(raw: unknown): SessionModeState | undefined {
+  if (!isObj(raw) || typeof raw.currentModeId !== "string" || !Array.isArray(raw.availableModes)) return undefined;
+  const availableModes = raw.availableModes.flatMap((m) =>
+    isObj(m) && typeof m.id === "string"
+      ? [{ id: m.id, name: str(m.name, m.id), ...(typeof m.description === "string" ? { description: m.description } : {}) }]
+      : []
+  );
+  return { currentModeId: raw.currentModeId, availableModes };
+}
+
 /**
  * The conversation of one ACP session as a list of items (see CONTRACT.md).
  *
@@ -148,6 +293,12 @@ export class Thread {
   /** Agent-provided session title. */
   title?: string;
   usage?: { used: number; size: number };
+  /** Messages waiting for the running turn to end, oldest first. */
+  readonly queue: QueueEntry[] = [];
+  /** Slash commands the agent offers. */
+  commands: AgentCommand[] = [];
+  /** Called after every change, so the owner can save the thread. Not part of the state. */
+  onChange?: () => void;
 
   private readonly byId = new Map<string, ThreadItem>();
   /** ACP toolCallId → item id (they differ only when the id was already taken). */
@@ -174,7 +325,12 @@ export class Thread {
   }
 
   state(): ThreadState {
-    const state: ThreadState = { activeTurn: this.activeTurn, configOptions: this.configOptions() };
+    const state: ThreadState = {
+      activeTurn: this.activeTurn,
+      configOptions: this.configOptions(),
+      queued: this.queue.map((q) => ({ id: q.id, text: q.text })),
+      commands: this.commands,
+    };
     if (this.usage) state.usage = this.usage;
     if (this.error) state.error = this.error;
     return state;
@@ -221,10 +377,97 @@ export class Thread {
     return this.byId.get(id);
   }
 
+  // ---- saving and restoring --------------------------------------------------
+
+  /**
+   * The thread as plain data. It shares the live items: turn it into JSON (or
+   * copy it) before the thread changes again.
+   */
+  serialise(): ThreadData {
+    const data: ThreadData = {
+      rev: this.rev,
+      seq: this.seq,
+      items: this.items,
+      configOptions: this.agentOptions,
+      queue: this.queue,
+      commands: this.commands,
+      toolIds: [...this.toolIds].filter(([callId, itemId]) => callId !== itemId),
+    };
+    if (this.title) data.title = this.title;
+    if (this.usage) data.usage = this.usage;
+    if (this.error) data.error = this.error;
+    if (this.modes) data.modes = this.modes;
+    return data;
+  }
+
+  /**
+   * Rebuild a thread from `serialise()` output that went through JSON.
+   *
+   * The result is at rest: no turn runs, and whatever was still open when it
+   * was saved is settled as on a turn end (messages stop streaming, running
+   * tools fail, unanswered permissions are cancelled). Items that cannot be
+   * read are dropped. Throws only when `data` is not a thread at all.
+   */
+  static restore(data: unknown, now: () => number = Date.now): Thread {
+    if (!isObj(data) || !Array.isArray(data.items)) throw new Error("not a stored thread");
+    const t = new Thread(now);
+    const settled: ThreadItem[] = [];
+    let rev = Math.max(0, Math.floor(num(data.rev)));
+    for (const raw of data.items) {
+      const read = readItem(raw);
+      if (!read || t.byId.has(read.item.id)) continue;
+      t.items.push(read.item);
+      t.byId.set(read.item.id, read.item);
+      rev = Math.max(rev, read.item.rev);
+      if (read.settled) settled.push(read.item);
+      if (read.item.kind === "tool") t.toolIds.set(read.item.id, read.item.id);
+    }
+    for (const pair of Array.isArray(data.toolIds) ? data.toolIds : []) {
+      if (Array.isArray(pair) && typeof pair[0] === "string" && typeof pair[1] === "string" && t.byId.get(pair[1])?.kind === "tool") {
+        t.toolIds.delete(pair[1]);
+        t.toolIds.set(pair[0], pair[1]);
+      }
+    }
+    t.seq = Math.max(Math.floor(num(data.seq)), t.items.length);
+    t.rev = rev + RESTORE_REV_JUMP;
+    for (const item of settled) item.rev = ++t.rev;
+
+    if (typeof data.title === "string" && data.title) t.title = data.title;
+    if (typeof data.error === "string" && data.error) t.error = data.error;
+    if (isObj(data.usage)) t.usage = { used: num(data.usage.used), size: num(data.usage.size) };
+    t.agentOptions = readConfigOptions(data.configOptions);
+    t.modes = readModes(data.modes);
+    for (const q of Array.isArray(data.queue) ? data.queue : []) {
+      if (t.queue.length >= QUEUE_MAX) break;
+      if (!isObj(q) || typeof q.id !== "string" || typeof q.text !== "string" || !q.text.trim()) continue;
+      const entry: QueueEntry = { id: q.id, text: q.text };
+      if (Array.isArray(q.files)) {
+        const files = q.files.filter((f): f is string => typeof f === "string" && !!f);
+        if (files.length > 0) entry.files = files;
+      }
+      t.queue.push(entry);
+    }
+    const commands = (Array.isArray(data.commands) ? data.commands : []).filter(isObj);
+    t.setCommands(commands.map((c) => ({ name: c.name, description: c.description, input: { hint: c.hint } })));
+    return t;
+  }
+
   // ---- internals -----------------------------------------------------------
 
+  /** The next revision. Every change of an item or of the queue/commands takes one. */
+  private bump(): number {
+    this.rev += 1;
+    this.onChange?.();
+    return this.rev;
+  }
+
+  /** A change the page sees through `state` alone (no revision). */
+  private changed(): void {
+    this.onChange?.();
+  }
+
   private touch(item: ThreadItem): void {
-    item.rev = ++this.rev;
+    item.rev = this.bump();
   }
 
   private freeId(wanted: string): string {
@@ -236,9 +479,10 @@ export class Thread {
   /** Append a new item; any message being streamed ends here. */
   private append<B extends ThreadItemBody>(body: B, id?: string): B & { id: string; rev: number; ts: number } {
     this.closeMessage();
-    const item = { id: this.freeId(id ?? `i${++this.seq}`), rev: ++this.rev, ts: this.now(), ...body };
+    const item = { id: this.freeId(id ?? `i${++this.seq}`), rev: this.rev + 1, ts: this.now(), ...body };
     this.items.push(item as ThreadItem);
     this.byId.set(item.id, item as ThreadItem);
+    this.bump();
     return item;
   }
 
@@ -253,8 +497,15 @@ export class Thread {
 
   // ---- ACP session updates -------------------------------------------------
 
-  /** Apply one `session/update`. Unknown variants are ignored. */
-  apply(update: SessionUpdate): void {
+  /**
+   * Apply one `session/update`. Unknown variants are ignored.
+   *
+   * With `replay` the update is history the agent sends again while it loads a
+   * session: the items are already here, so only session-wide state (options,
+   * mode, title, usage, commands) is taken from it.
+   */
+  apply(update: SessionUpdate, replay = false): void {
+    if (replay && !STATE_UPDATES.has(update.sessionUpdate)) return;
     switch (update.sessionUpdate) {
       case "user_message_chunk":
         // The prompt is added when it is sent; an echo during the turn would duplicate it.
@@ -277,9 +528,14 @@ export class Thread {
         return this.setConfigOptions(update.configOptions);
       case "session_info_update":
         if (update.title !== undefined) this.title = update.title || undefined;
+        this.changed();
         return;
       case "usage_update":
         this.usage = { used: update.used, size: update.size };
+        this.changed();
+        return;
+      case "available_commands_update":
+        this.setCommands(update.availableCommands);
         return;
       case "notice": {
         const text = update.description ? `${update.title}: ${update.description}` : update.title;
@@ -375,16 +631,74 @@ export class Thread {
         },
       ];
     });
+    this.changed();
   }
 
   setModes(modes: SessionModeState | null | undefined): void {
     this.modes = modes ?? undefined;
+    this.changed();
   }
 
   setCurrentMode(modeId: string): void {
     if (this.modes) this.modes = { ...this.modes, currentModeId: modeId };
     const option = this.agentOptions.find((o) => o.category === "mode");
     if (option) option.currentValue = modeId;
+    this.changed();
+  }
+
+  /** Replace the slash commands (at most `COMMANDS_MAX`; entries without a name are dropped). */
+  setCommands(list: readonly { name?: unknown; description?: unknown; input?: unknown }[] | null | undefined): void {
+    const out: AgentCommand[] = [];
+    const seen = new Set<string>();
+    for (const c of Array.isArray(list) ? list : []) {
+      if (out.length >= COMMANDS_MAX) break;
+      if (!c || typeof c.name !== "string") continue;
+      const name = c.name.trim().replace(/^\/+/, "");
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      const command: AgentCommand = { name };
+      if (typeof c.description === "string" && c.description.trim()) command.description = c.description.trim();
+      const hint = c.input && typeof c.input === "object" ? (c.input as { hint?: unknown }).hint : undefined;
+      if (typeof hint === "string" && hint.trim()) command.hint = hint.trim();
+      out.push(command);
+    }
+    this.commands = out;
+    this.bump();
+  }
+
+  // ---- queue ---------------------------------------------------------------
+
+  /** Add a message to send when the running turn ends. Returns its queue id. */
+  enqueue(text: string, files?: string[]): string {
+    if (this.queue.length >= QUEUE_MAX) throw new Error("The queue is full");
+    const entry: QueueEntry = { id: `q${++this.seq}`, text };
+    if (files && files.length > 0) entry.files = [...files];
+    this.queue.push(entry);
+    this.bump();
+    return entry.id;
+  }
+
+  /** Remove one queued message. False when it is not (or no longer) queued. */
+  unqueue(id: string): boolean {
+    const at = this.queue.findIndex((q) => q.id === id);
+    if (at === -1) return false;
+    this.queue.splice(at, 1);
+    this.bump();
+    return true;
+  }
+
+  /** Take the oldest queued message out of the queue. */
+  dequeue(): QueueEntry | undefined {
+    const entry = this.queue.shift();
+    if (entry) this.bump();
+    return entry;
+  }
+
+  /** The user stopped: nothing that was waiting is sent. */
+  clearQueue(): void {
+    if (this.queue.length === 0) return;
+    this.queue.length = 0;
+    this.bump();
   }
 
   // ---- turns ---------------------------------------------------------------
@@ -394,6 +708,7 @@ export class Thread {
     this.append({ kind: "message", role: "user", text, streaming: false });
     this.plan = undefined;
     this.activeTurn = true;
+    this.changed();
   }
 
   /** The prompt request returned. */
@@ -402,6 +717,7 @@ export class Thread {
     this.cancelPermissions();
     if (stopReason === "cancelled") this.failRunningTools();
     this.activeTurn = false;
+    this.changed();
     const n = STOP_NOTICES[stopReason];
     if (n) this.notice(n.level, n.text);
     else if (stopReason !== "end_turn") this.notice("info", `The turn ended (${stopReason}).`);
@@ -416,6 +732,13 @@ export class Thread {
     this.notice("error", message);
   }
 
+  /** The agent is being started again: the old reason for stopping no longer applies. */
+  reopen(): void {
+    if (this.error === undefined) return;
+    this.error = undefined;
+    this.bump();
+  }
+
   /** The session is over. With `error` it cannot continue and says why. */
   close(error?: string): void {
     this.closeMessage();
@@ -426,6 +749,7 @@ export class Thread {
       this.error = error;
       this.notice("error", error);
     }
+    this.changed();
   }
 
   notice(level: "info" | "error", text: string): void {

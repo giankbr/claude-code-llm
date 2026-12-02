@@ -3,8 +3,10 @@ import { EventEmitter } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
+import { pathToFileURL } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
-import type { AgentState, GitInfo, SessionMeta, SessionStatus, ThreadResponse } from "../protocol.ts";
+import type { AgentState, GitInfo, PromptResult, SessionMeta, SessionStatus, ThreadResponse } from "../protocol.ts";
+import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 
 export { Thread } from "./thread.ts";
@@ -24,7 +26,44 @@ export type AcpSessionSpec = {
   prompt?: string;
   /** How long `initialize` + `session/new` may take (an `npx` download counts). Default 3 minutes. */
   startTimeoutMs?: number;
+  /** True when `command` was given by the caller instead of the catalog (kept in the session file). */
+  custom?: boolean;
+  /**
+   * The launch command to use when the agent is started again. Asked on every
+   * wake-up, because what the catalog resolves to can change (an update, an
+   * uninstall). Default: the command the session was created with.
+   */
+  relaunch?: () => Promise<{ command: string; args: string[] }>;
+  /** A session read from disk. It starts dormant: no process until `wake()`. */
+  restored?: {
+    thread: Thread;
+    createdAt: number;
+    lastDataAt?: number;
+    exitCode?: number;
+    /** The agent's own session id; without one there is nothing to start again. */
+    acpSessionId?: string;
+    /** The user named this thread; see `renamed`. */
+    renamed?: boolean;
+  };
 };
+
+/** One life of the agent process. A session gets a new one each time it is woken. */
+type Run = {
+  child?: ChildProcess;
+  conn?: acp.ClientConnection;
+  /** The agent's session id once this process has the session open. */
+  sessionId?: string;
+  /** `session/load` is replaying history the thread already has. */
+  replaying: boolean;
+  killed: boolean;
+  failure?: string;
+  stderrTail: string;
+  startTimer?: NodeJS.Timeout;
+  /** The process is gone (or never started); nothing of this run may touch the session any more. */
+  over: boolean;
+};
+
+const newRun = (): Run => ({ replaying: false, killed: false, stderrTail: "", over: false });
 
 const AUTH_REQUIRED = -32000;
 const STDERR_KEEP = 4000;
@@ -50,36 +89,44 @@ function isAuthError(err: unknown): boolean {
  * One agent reached over the Agent Client Protocol: a stdio subprocess, a
  * JSON-RPC connection to it, and the thread built from its updates.
  *
- * Emits `exit` (code) and `status` like the PTY session. Nothing here throws
- * out of an event handler: a launch failure, a crash or a broken pipe ends up
- * as `error` on the session and an error notice in the thread.
+ * The session outlives its agent process. When the process is gone (killed,
+ * crashed, or the daemon restarted) and the agent once gave the session an id,
+ * the session is `resumable`: `wake()` starts a new process and restores the
+ * conversation in it.
+ *
+ * Emits `exit` (code) and `status` like the PTY session, `turn` when a turn
+ * ends and `change` whenever something worth saving changed. Nothing here
+ * throws out of an event handler: a launch failure, a crash or a broken pipe
+ * ends up as `error` on the session and an error notice in the thread.
  */
 export class AcpSession extends EventEmitter {
   readonly transport = "acp" as const;
   readonly id: string;
   readonly agent: string;
-  readonly command: string;
-  readonly args: string[];
+  command: string;
+  args: string[];
   readonly cwd: string;
-  readonly name?: string;
+  name?: string;
   readonly parentId?: string;
   readonly git?: GitInfo;
-  readonly createdAt = Date.now();
-  readonly thread = new Thread();
+  readonly createdAt: number;
+  readonly thread: Thread;
 
   status: SessionStatus = "starting";
   exitCode?: number;
   lastDataAt?: number;
 
-  private child?: ChildProcess;
-  private conn?: acp.ClientConnection;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly custom: boolean;
+  /** True once the user renamed the thread: the agent's title is then no longer shown. */
+  private renamed = false;
+  private readonly startTimeoutMs: number;
+  private readonly relaunch?: () => Promise<{ command: string; args: string[] }>;
+  private run: Run = newRun();
+  /** The agent's id for this conversation; kept across processes so it can be restored. */
   private acpSessionId?: string;
   /** Permission item id → the agent's waiting request. */
   private readonly waiting = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
-  private killed = false;
-  private failure?: string;
-  private stderrTail = "";
-  private startTimer?: NodeJS.Timeout;
 
   constructor(spec: AcpSessionSpec) {
     super();
@@ -91,56 +138,91 @@ export class AcpSession extends EventEmitter {
     this.name = spec.name;
     this.parentId = spec.parentId;
     this.git = spec.git;
+    this.env = spec.env;
+    this.custom = !!spec.custom;
+    this.startTimeoutMs = spec.startTimeoutMs ?? 180_000;
+    this.relaunch = spec.relaunch;
 
+    const restored = spec.restored;
+    this.thread = restored?.thread ?? new Thread();
+    this.createdAt = restored?.createdAt ?? Date.now();
+    this.thread.onChange = () => this.emit("change");
+
+    if (restored) {
+      this.status = "exited";
+      this.exitCode = restored.exitCode ?? 0;
+      this.lastDataAt = restored.lastDataAt;
+      this.acpSessionId = restored.acpSessionId;
+      this.renamed = !!restored.renamed;
+      this.run.over = true;
+      return;
+    }
+    // The first message waits in the queue until the session is ready.
+    if (spec.prompt && spec.prompt.trim()) this.thread.enqueue(spec.prompt);
+    this.launch(this.run, false);
+  }
+
+  /** The agent is not running but can be started again. */
+  get resumable(): boolean {
+    return this.status === "exited" && this.acpSessionId !== undefined;
+  }
+
+  /** The folder file paths in a prompt are relative to. */
+  get workDir(): string {
+    return this.git?.worktree ?? this.cwd;
+  }
+
+  // ---- starting the agent ------------------------------------------------------
+
+  private launch(run: Run, restore: boolean): void {
     let child: ChildProcess;
     try {
       // Its own process group: adapters start the real agent CLI as a child, and
       // stopping only the adapter would leave that CLI running (see signalGroup).
-      child = spawn(spec.command, spec.args, {
+      child = spawn(this.command, this.args, {
         cwd: this.cwd,
-        env: spec.env,
+        env: this.env,
         stdio: ["pipe", "pipe", "pipe"],
         detached: process.platform !== "win32",
       });
     } catch (err) {
       // Let the caller get the session back before it reports the failure.
-      queueMicrotask(() => this.finish(`Could not start ${this.agent}: ${errorText(err)}`));
+      queueMicrotask(() => this.finish(run, `Could not start ${this.agent}: ${errorText(err)}`));
       return;
     }
-    this.child = child;
+    run.child = child;
+    const command = this.command;
     child.on("error", (err: NodeJS.ErrnoException) => {
-      const why = err.code === "ENOENT" ? `${spec.command} was not found` : errorText(err);
-      this.finish(`Could not start ${this.agent}: ${why}`);
+      const why = err.code === "ENOENT" ? `${command} was not found` : errorText(err);
+      this.finish(run, `Could not start ${this.agent}: ${why}`);
     });
-    child.on("exit", (code, signal) => this.finish(this.exitReason(code, signal)));
+    child.on("exit", (code, signal) => this.finish(run, this.exitReason(run, code, signal)));
     // A dying agent closes its pipes; without listeners EPIPE would be an uncaught exception.
     child.stdin?.on("error", () => {});
     child.stdout?.on("error", () => {});
     child.stderr?.on("error", () => {});
     child.stderr?.setEncoding("utf8");
     child.stderr?.on("data", (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-STDERR_KEEP);
+      run.stderrTail = (run.stderrTail + chunk).slice(-STDERR_KEEP);
     });
 
-    this.startTimer = setTimeout(
-      () => this.fail(`${this.agent} did not answer while starting`),
-      spec.startTimeoutMs ?? 180_000
-    );
-    this.startTimer.unref();
+    run.startTimer = setTimeout(() => this.fail(run, `${this.agent} did not answer while starting`), this.startTimeoutMs);
+    run.startTimer.unref();
 
-    this.start(child, spec.prompt).catch((err) => {
+    this.start(run, child, restore).catch((err) => {
       // A dead connection means the process is going away: its exit says more than "connection closed".
-      if (this.conn?.signal.aborted && !isAuthError(err)) return;
+      if (run.conn?.signal.aborted && !isAuthError(err)) return;
       const text = errorText(err);
       this.fail(
+        run,
         isAuthError(err)
-          ? `Not signed in to ${this.agent}: ${text}. Sign in from a terminal, then start a new session.`
+          ? `Not signed in to ${this.agent}: ${text}. Sign in from a terminal, then ${restore ? "send your message again" : "start a new session"}.`
           : `Could not start ${this.agent}: ${text}`
       );
     });
   }
 
-  private async start(child: ChildProcess, firstPrompt?: string): Promise<void> {
+  private async start(run: Run, child: ChildProcess, restore: boolean): Promise<void> {
     const stream = acp.ndJsonStream(
       Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>,
       Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>
@@ -148,16 +230,17 @@ export class AcpSession extends EventEmitter {
     const app = acp
       .client({ name: "maestro" })
       .onNotification(acp.methods.client.session.update, ({ params }) => {
-        if (this.acpSessionId && params.sessionId !== this.acpSessionId) return;
-        this.lastDataAt = Date.now();
+        if (run.over) return;
+        if (run.sessionId && params.sessionId !== run.sessionId) return;
+        if (!run.replaying) this.lastDataAt = Date.now();
         try {
-          this.thread.apply(params.update);
+          this.thread.apply(params.update, run.replaying);
         } catch {
           // one odd update must not break the session
         }
       })
       .onRequest(acp.methods.client.session.requestPermission, ({ params, signal }) =>
-        this.askPermission(params, signal)
+        this.askPermission(run, params, signal)
       )
       .onRequest(acp.methods.client.fs.readTextFile, async ({ params }) => {
         if (!path.isAbsolute(params.path)) throw acp.RequestError.invalidParams(undefined, "path must be absolute");
@@ -176,11 +259,11 @@ export class AcpSession extends EventEmitter {
       });
 
     const conn = app.connect(stream);
-    this.conn = conn;
+    run.conn = conn;
     // The agent closed its side. Normally its exit follows at once; if it lingers, end it.
     const lost = () => {
       setTimeout(() => {
-        if (this.status !== "exited") this.stop("SIGTERM");
+        if (!run.over) this.stop(run, "SIGTERM");
       }, 500).unref();
     };
     conn.closed.then(lost, lost);
@@ -194,23 +277,102 @@ export class AcpSession extends EventEmitter {
     if (init.protocolVersion !== acp.PROTOCOL_VERSION) {
       throw new Error(`it speaks ACP version ${init.protocolVersion}, maestro needs ${acp.PROTOCOL_VERSION}`);
     }
-    const session = await agent.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers: [] });
-    clearTimeout(this.startTimer);
-    if (this.status !== "starting") return; // killed or failed meanwhile
 
-    this.acpSessionId = session.sessionId;
-    this.thread.setConfigOptions(session.configOptions);
-    this.thread.setModes(session.modes);
+    const opened =
+      (restore && this.acpSessionId ? await this.restoreSession(run, agent, init, this.acpSessionId) : undefined) ??
+      (await this.newSession(run, agent, restore));
+    clearTimeout(run.startTimer);
+    if (run.over || this.status !== "starting") return; // killed or failed meanwhile
+
+    this.acpSessionId = run.sessionId;
+    this.thread.setConfigOptions(opened.configOptions);
+    this.thread.setModes(opened.modes);
     this.status = "running";
     this.emit("status", this.status);
+    this.emit("change");
+    this.drain();
+  }
 
-    if (firstPrompt && firstPrompt.trim()) {
+  /**
+   * Open the agent's existing session in a new process: `session/resume` when
+   * the agent offers it, else `session/load`. Undefined when neither worked,
+   * so the caller starts a fresh session instead.
+   */
+  private async restoreSession(
+    run: Run,
+    agent: acp.ClientConnection["agent"],
+    init: acp.InitializeResponse,
+    sessionId: string
+  ): Promise<SessionSetup | undefined> {
+    const caps = init.agentCapabilities;
+    // A failed restore is not fatal unless the agent itself is gone or wants a sign-in.
+    const giveUp = (err: unknown) => {
+      if (run.over || run.conn?.signal.aborted || isAuthError(err)) throw err;
+    };
+    run.sessionId = sessionId;
+    if (caps?.sessionCapabilities?.resume) {
       try {
-        this.prompt(firstPrompt);
+        return await agent.request(acp.methods.agent.session.resume, { sessionId, cwd: this.cwd, mcpServers: [] });
       } catch (err) {
-        this.thread.notice("error", errorText(err));
+        giveUp(err);
       }
     }
+    if (caps?.loadSession) {
+      // The agent sends the whole conversation again; the thread already has it.
+      run.replaying = true;
+      try {
+        const res = await agent.request(acp.methods.agent.session.load, { sessionId, cwd: this.cwd, mcpServers: [] });
+        // Replayed updates that arrived together with the answer are still being handed out.
+        await new Promise((resolve) => setImmediate(resolve));
+        return res ?? {};
+      } catch (err) {
+        giveUp(err);
+      } finally {
+        run.replaying = false;
+      }
+    }
+    run.sessionId = undefined;
+    return undefined;
+  }
+
+  private async newSession(run: Run, agent: acp.ClientConnection["agent"], restore: boolean): Promise<SessionSetup> {
+    const session = await agent.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers: [] });
+    run.sessionId = session.sessionId;
+    if (restore && !run.over) {
+      this.thread.notice(
+        "info",
+        `${this.agent} could not restore its memory of this thread. It continues from here without the earlier messages.`
+      );
+    }
+    return session;
+  }
+
+  /**
+   * Start the agent again and restore the conversation. Returns as soon as
+   * that has begun; `status` is "starting" until it is ready. When it fails
+   * the session is back to "exited" with an error notice, and still resumable.
+   */
+  wake(): void {
+    if (this.status !== "exited") return;
+    if (!this.resumable) throw new Error(this.thread.error || "This session cannot be started again");
+    const run = newRun();
+    this.run = run;
+    this.status = "starting";
+    this.exitCode = undefined;
+    this.thread.reopen();
+    this.emit("status", this.status);
+    this.emit("change");
+
+    const begin = async () => {
+      if (this.relaunch) {
+        const next = await this.relaunch();
+        if (run.over) return; // killed while the launch command was looked up
+        this.command = next.command;
+        this.args = next.args;
+      }
+      this.launch(run, true);
+    };
+    begin().catch((err) => this.finish(run, `Could not start ${this.agent}: ${errorText(err)}`));
   }
 
   // ---- requests from the GUI -------------------------------------------------
@@ -219,43 +381,51 @@ export class AcpSession extends EventEmitter {
     return this.thread.snapshot(since);
   }
 
-  /** Start a turn. Returns once the prompt is accepted; the turn runs on. */
-  prompt(text: string): void {
-    if (this.status === "exited") throw new Error(this.thread.error || "This session has ended");
-    if (this.status !== "running" || !this.conn || !this.acpSessionId) {
-      throw new Error("The agent is still starting");
-    }
-    if (this.thread.activeTurn) throw new Error("A turn is already running");
-    if (!text.trim()) throw new Error("The message is empty");
+  /**
+   * Send a message. It starts a turn at once when the agent is idle; otherwise
+   * it is queued and sent when the agent is ready for it (the running turn
+   * ended, the session started, or a resumable session woke up — which this
+   * call begins). `files` are paths relative to `workDir`, already checked.
+   */
+  prompt(text: string, files: string[] = []): PromptResult {
+    if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
+    if (this.status === "exited" && !this.resumable) throw new Error(this.thread.error || "This session has ended");
 
-    this.thread.startTurn(text);
-    this.conn.agent
-      .request(acp.methods.agent.session.prompt, {
-        sessionId: this.acpSessionId,
-        prompt: [{ type: "text", text }],
-      })
-      .then(
-        (res) => {
-          this.settleWaiting();
-          this.thread.endTurn(res.stopReason);
-        },
-        (err) => {
-          this.settleWaiting();
-          // When the agent died, finish() reports it; this would only repeat it.
-          if (this.status === "exited" || this.failure || this.killed || this.conn?.signal.aborted) return;
-          const text = errorText(err);
-          this.thread.failTurn(isAuthError(err) ? `Not signed in to ${this.agent}: ${text}` : text);
-        }
-      )
-      .finally(() => this.emit("turn"));
+    if (this.canSend() && this.thread.queue.length === 0) {
+      this.send(text, files);
+      return { queued: false };
+    }
+    this.thread.enqueue(text, files);
+    if (this.status === "exited") this.wake();
+    else this.drain();
+    return { queued: true };
   }
 
-  /** Stop the running turn. The agent answers the prompt with `cancelled`. */
+  /** Remove one queued message. */
+  unqueue(queueId: string): void {
+    if (!this.thread.unqueue(queueId)) throw new Error("That message is no longer in the queue");
+  }
+
+  /** Wake a resumable session without sending anything new; queued messages go out once it is ready. */
+  resume(): void {
+    if (this.status === "exited") this.wake();
+    else this.drain();
+  }
+
+  rename(name: string): void {
+    this.name = name;
+    this.renamed = true;
+    this.emit("change");
+  }
+
+  /** Stop the running turn and drop the queue. The agent answers the prompt with `cancelled`. */
   cancel(): void {
-    if (!this.thread.activeTurn || !this.conn || !this.acpSessionId) return;
+    this.thread.clearQueue();
+    const run = this.run;
+    if (!this.thread.activeTurn || run.over || !run.conn || !run.sessionId) return;
     this.settleWaiting();
     this.thread.cancelPermissions();
-    this.conn.agent.notify(acp.methods.agent.session.cancel, { sessionId: this.acpSessionId }).catch(() => {});
+    run.conn.agent.notify(acp.methods.agent.session.cancel, { sessionId: run.sessionId }).catch(() => {});
   }
 
   /** Answer a permission item. `optionId` null cancels the request. */
@@ -268,7 +438,8 @@ export class AcpSession extends EventEmitter {
   }
 
   async setConfig(configId: string, value: string): Promise<void> {
-    if (this.status !== "running" || !this.conn || !this.acpSessionId) {
+    const run = this.run;
+    if (this.status !== "running" || !run.conn || !run.sessionId) {
       throw new Error(this.status === "exited" ? "This session has ended" : "The agent is still starting");
     }
     const option = this.thread.configOptions().find((o) => o.id === configId);
@@ -276,14 +447,14 @@ export class AcpSession extends EventEmitter {
     if (!option.options.some((o) => o.value === value)) throw new Error(`"${value}" is not available for ${option.name}`);
     try {
       if (configId === "mode" && this.thread.usesLegacyMode()) {
-        await this.conn.agent.request(acp.methods.agent.session.setMode, {
-          sessionId: this.acpSessionId,
+        await run.conn.agent.request(acp.methods.agent.session.setMode, {
+          sessionId: run.sessionId,
           modeId: value,
         });
         this.thread.setCurrentMode(value);
       } else {
-        const res = await this.conn.agent.request(acp.methods.agent.session.setConfigOption, {
-          sessionId: this.acpSessionId,
+        const res = await run.conn.agent.request(acp.methods.agent.session.setConfigOption, {
+          sessionId: run.sessionId,
           configId,
           value,
         });
@@ -296,8 +467,8 @@ export class AcpSession extends EventEmitter {
 
   kill(signal: NodeJS.Signals = "SIGTERM"): void {
     if (this.status === "exited") return;
-    this.killed = true;
-    this.stop(signal);
+    this.run.killed = true;
+    this.stop(this.run, signal);
   }
 
   /** Plain-text view of the thread, so `maestro logs` and the TUI preview show something. */
@@ -314,7 +485,7 @@ export class AcpSession extends EventEmitter {
   }
 
   get pid(): number | undefined {
-    return this.child?.pid;
+    return this.run.over ? undefined : this.run.child?.pid;
   }
 
   meta(): SessionMeta {
@@ -339,19 +510,83 @@ export class AcpSession extends EventEmitter {
       createdAt: this.createdAt,
       lastDataAt: this.lastDataAt,
       transport: "acp",
-      title: this.thread.title,
+      // A name the user gave wins over the title the agent suggests.
+      title: this.renamed ? undefined : this.thread.title,
       activeTurn: this.thread.activeTurn,
       error: this.thread.error,
+      resumable: this.resumable,
     };
+  }
+
+  /** What the store writes for this session. It shares the live thread: turn it into JSON at once. */
+  record(): StoredSession {
+    const record: StoredSession = {
+      version: STORE_VERSION,
+      meta: { id: this.id, agent: this.agent, command: this.command, args: this.args, cwd: this.cwd, createdAt: this.createdAt },
+      thread: this.thread.serialise(),
+    };
+    const meta = record.meta;
+    if (this.custom) meta.custom = true;
+    if (this.name) meta.name = this.name;
+    if (this.renamed) meta.renamed = true;
+    if (this.parentId) meta.parentId = this.parentId;
+    if (this.git) meta.git = this.git;
+    if (this.lastDataAt !== undefined) meta.lastDataAt = this.lastDataAt;
+    if (this.exitCode !== undefined) meta.exitCode = this.exitCode;
+    if (this.acpSessionId !== undefined) record.acpSessionId = this.acpSessionId;
+    return record;
   }
 
   // ---- internals -------------------------------------------------------------
 
+  /** The agent can take a prompt right now. */
+  private canSend(): boolean {
+    const run = this.run;
+    return this.status === "running" && !run.over && !!run.conn && !!run.sessionId && !this.thread.activeTurn;
+  }
+
+  /** Send the oldest queued message when the agent is free. */
+  private drain(): void {
+    if (!this.canSend()) return;
+    const next = this.thread.dequeue();
+    if (next) this.send(next.text, next.files ?? []);
+  }
+
+  /** Start a turn. The caller checked `canSend()`. */
+  private send(text: string, files: string[]): void {
+    const run = this.run;
+    const prompt: acp.ContentBlock[] = [{ type: "text", text }];
+    for (const rel of files) {
+      prompt.push({ type: "resource_link", uri: pathToFileURL(path.join(this.workDir, rel)).href, name: rel });
+    }
+    this.thread.startTurn(text);
+    run
+      .conn!.agent.request(acp.methods.agent.session.prompt, { sessionId: run.sessionId!, prompt })
+      .then(
+        (res) => {
+          if (run.over) return;
+          this.settleWaiting();
+          this.thread.endTurn(res.stopReason);
+          // Only a turn that ended normally sends the next message; after a stop, a refusal or a limit the queue waits.
+          if (res.stopReason === "end_turn") this.drain();
+        },
+        (err) => {
+          this.settleWaiting();
+          // When the agent died, finish() reports it; this would only repeat it.
+          if (run.over || run.failure || run.killed || run.conn?.signal.aborted) return;
+          const message = errorText(err);
+          this.thread.failTurn(isAuthError(err) ? `Not signed in to ${this.agent}: ${message}` : message);
+        }
+      )
+      .finally(() => this.emit("turn"));
+  }
+
   private askPermission(
+    run: Run,
     params: acp.RequestPermissionRequest,
     signal: AbortSignal
   ): Promise<acp.RequestPermissionResponse> {
-    if (this.status === "exited" || signal.aborted) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    if (run.over || run.replaying || signal.aborted) return Promise.resolve({ outcome: { outcome: "cancelled" } });
     this.lastDataAt = Date.now();
     const id = this.thread.addPermission(params);
     return new Promise((resolve) => {
@@ -377,36 +612,37 @@ export class AcpSession extends EventEmitter {
     }
   }
 
-  private exitReason(code: number | null, signal: NodeJS.Signals | null): string {
+  private exitReason(run: Run, code: number | null, signal: NodeJS.Signals | null): string {
     const how = signal ? `signal ${signal}` : `exit code ${code}`;
-    const last = this.stderrTail.trim().split("\n").filter(Boolean).slice(-3).join("\n").slice(-600);
+    const last = run.stderrTail.trim().split("\n").filter(Boolean).slice(-3).join("\n").slice(-600);
     return `${this.agent} stopped unexpectedly (${how})${last ? `: ${last}` : ""}`;
   }
 
   /** The session cannot continue: remember why and stop the process. */
-  private fail(message: string): void {
-    if (this.status === "exited" || this.killed) return;
-    this.failure ??= message;
-    if (!this.child || this.child.exitCode !== null || this.child.signalCode !== null) this.finish(message);
-    else this.stop("SIGTERM");
+  private fail(run: Run, message: string): void {
+    if (run.over || run.killed) return;
+    run.failure ??= message;
+    const child = run.child;
+    if (!child || child.exitCode !== null || child.signalCode !== null) this.finish(run, message);
+    else this.stop(run, "SIGTERM");
   }
 
-  private stop(signal: NodeJS.Signals): void {
+  private stop(run: Run, signal: NodeJS.Signals): void {
     this.settleWaiting();
     try {
-      this.conn?.close();
+      run.conn?.close();
     } catch {
       // already closed
     }
-    const child = this.child;
+    const child = run.child;
     if (!child || child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
-      this.finish("");
+      this.finish(run, "");
       return;
     }
     this.signalGroup(child, signal);
     if (signal !== "SIGKILL") {
       setTimeout(() => {
-        if (this.status !== "exited") this.signalGroup(child, "SIGKILL");
+        if (!run.over) this.signalGroup(child, "SIGKILL");
       }, 2000).unref();
     }
   }
@@ -425,20 +661,26 @@ export class AcpSession extends EventEmitter {
     }
   }
 
-  /** The agent process is gone (or never started). Runs once. */
-  private finish(reason: string): void {
-    if (this.status === "exited") return;
-    clearTimeout(this.startTimer);
+  /** The agent process of `run` is gone (or never started). Runs once per run. */
+  private finish(run: Run, reason: string): void {
+    if (run.over) return;
+    run.over = true;
+    clearTimeout(run.startTimer);
+    if (this.run !== run) return;
     this.status = "exited";
-    this.exitCode = this.killed ? 0 : 1;
+    this.exitCode = run.killed ? 0 : 1;
     this.settleWaiting();
-    this.thread.close(this.killed ? undefined : this.failure || reason || `${this.agent} stopped`);
+    this.thread.close(run.killed ? undefined : run.failure || reason || `${this.agent} stopped`);
     try {
-      this.conn?.close();
+      run.conn?.close();
     } catch {
       // already closed
     }
     this.emit("exit", this.exitCode);
     this.emit("status", this.status);
+    this.emit("change");
   }
 }
+
+/** What `session/new`, `session/load` and `session/resume` all answer with. */
+type SessionSetup = { configOptions?: acp.SessionConfigOption[] | null; modes?: acp.SessionModeState | null };

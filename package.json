@@ -12,6 +12,7 @@
   "devDependencies": {
     "@commitlint/cli": "^20.5.0",
     "@commitlint/config-conventional": "^20.5.0",
+    "@tauri-apps/cli": "2.13.0",
     "@types/blessed": "^0.1.27",
     "@types/bun": "latest",
     "husky": "^9.1.7"
@@ -43,6 +44,8 @@
     "commitlint": "commitlint --edit",
     "eval": "bun run src/eval/index.ts",
     "daemon": "node src/orchestrator/core/daemon.ts",
-    "maestro": "node src/orchestrator/cli/maestro.ts"
+    "maestro": "node src/orchestrator/cli/maestro.ts",
+    "desktop": "cd desktop && tauri dev",
+    "desktop:build": "cd desktop && tauri build"
   }
 }

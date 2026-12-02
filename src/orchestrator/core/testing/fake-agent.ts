@@ -10,9 +10,19 @@
  *   "refuse"           stops with `refusal`
  *   "fail"             the prompt request fails with an error
  *   "env"              answers with MAESTRO_SESSION from its environment
+ *   "whoami"           answers with the ACP session id it was called with
+ *   "slow"             answers after 300 ms (or stops at once on cancel)
+ *   "links"            answers with the `resource_link` blocks it received, as JSON
  *   anything else      echoes the text (end_turn)
- * Env: FAKE_ACP_AUTH=1 makes `session/new` fail with "auth required";
- *      FAKE_ACP_LEGACY_MODES=1 sends only the legacy mode list.
+ * After a session is opened it sends an `available_commands_update`.
+ * Env: FAKE_ACP_AUTH=1 makes opening a session fail with "auth required";
+ *      FAKE_ACP_LEGACY_MODES=1 sends only the legacy mode list;
+ *      FAKE_ACP_RESTORE=resume advertises `session/resume`;
+ *      FAKE_ACP_RESTORE=load advertises `session/load` only, and replays a
+ *        fixed history (a user message, an agent message, a tool call, a title)
+ *        before it answers;
+ *      FAKE_ACP_RESTORE unset advertises neither;
+ *      FAKE_ACP_RESTORE_FAIL=1 makes resume and load fail (the session is unknown).
  */
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -24,6 +34,29 @@ let mode = "ask";
 let counter = 0;
 
 const legacy = !!process.env.FAKE_ACP_LEGACY_MODES;
+const restore = process.env.FAKE_ACP_RESTORE || "";
+
+const commands: acp.AvailableCommand[] = [
+  { name: "review", description: "Review the changes", input: { hint: "what to look at" } },
+  { name: "compact", description: "Summarise the conversation" },
+];
+
+type Client = { notify: (method: typeof update, params: acp.SessionNotification) => Promise<void> };
+
+/** What every way of opening a session answers with; the command list follows right after. */
+function opened(client: Client, sessionId: string) {
+  if (process.env.FAKE_ACP_AUTH) throw acp.RequestError.authRequired(undefined, "run `fake login`");
+  setTimeout(() => {
+    client
+      .notify(update, { sessionId, update: { sessionUpdate: "available_commands_update", availableCommands: commands } })
+      .catch(() => {});
+  }, 0);
+  return { configOptions: configOptions(), ...(legacy ? { modes } : {}) };
+}
+
+function known(sessionId: string): void {
+  if (process.env.FAKE_ACP_RESTORE_FAIL) throw acp.RequestError.resourceNotFound(`session ${sessionId}`);
+}
 const modes: acp.SessionModeState = {
   currentModeId: mode,
   availableModes: [
@@ -54,11 +87,26 @@ const app = acp
   .onRequest(acp.methods.agent.initialize, () => ({
     protocolVersion: acp.PROTOCOL_VERSION,
     agentInfo: { name: "fake-agent", version: "0.0.1" },
-    agentCapabilities: {},
+    agentCapabilities:
+      restore === "resume" ? { sessionCapabilities: { resume: {} } } : restore === "load" ? { loadSession: true } : {},
   }))
-  .onRequest(acp.methods.agent.session.new, () => {
-    if (process.env.FAKE_ACP_AUTH) throw acp.RequestError.authRequired(undefined, "run `fake login`");
-    return { sessionId: "fake-session", configOptions: configOptions(), ...(legacy ? { modes } : {}) };
+  .onRequest(acp.methods.agent.session.new, ({ client }) => {
+    const sessionId = `fake-${process.pid}`;
+    return { sessionId, ...opened(client, sessionId) };
+  })
+  .onRequest(acp.methods.agent.session.resume, ({ params, client }) => {
+    known(params.sessionId);
+    return opened(client, params.sessionId);
+  })
+  .onRequest(acp.methods.agent.session.load, async ({ params, client }) => {
+    known(params.sessionId);
+    const sessionId = params.sessionId;
+    const replay = (u: acp.SessionUpdate) => client.notify(update, { sessionId, update: u });
+    await replay({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "replayed question" } });
+    await replay({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "replayed answer" } });
+    await replay({ sessionUpdate: "tool_call", toolCallId: "replayed-call", title: "Replayed tool", status: "completed" });
+    await replay({ sessionUpdate: "session_info_update", title: "Loaded title" });
+    return opened(client, sessionId);
   })
   .onRequest(acp.methods.agent.session.setConfigOption, ({ params }) => {
     if (params.configId === "model" && typeof params.value === "string") model = params.value;
@@ -154,7 +202,17 @@ const app = acp
     }
     if (text === "refuse") return { stopReason: "refusal" };
     if (text === "fail") throw acp.RequestError.internalError(undefined, "model overloaded");
-    if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
+    if (text === "slow") {
+      const how = await Promise.race([cancelled, new Promise<"done">((resolve) => setTimeout(() => resolve("done"), 300))]);
+      if (how === "cancelled") return { stopReason: "cancelled" };
+      await say("slow done");
+      return { stopReason: "end_turn" };
+    }
+    if (text === "whoami") await say(`acp=${sessionId}`);
+    else if (text.startsWith("links")) {
+      const links = params.prompt.flatMap((b) => (b.type === "resource_link" ? [{ name: b.name, uri: b.uri }] : []));
+      await say(`links=${JSON.stringify(links)}`);
+    } else if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
     else await say(`echo: ${text}`);
     return { stopReason: "end_turn" };
   });

@@ -21,6 +21,7 @@ function send(sock: net.Socket, msg: Response | Event): void {
 class Daemon {
   private readonly manager = new SessionManager();
   private readonly server: net.Server;
+  private closing = false;
 
   constructor() {
     this.server = net.createServer((sock) => this.onConnection(sock));
@@ -129,9 +130,26 @@ class Daemon {
         return ok(this.manager.acp(req.sessionId).snapshot(req.since));
 
       case "prompt":
-        if (typeof req.text !== "string") throw new Error("The message is empty");
-        this.manager.acp(req.sessionId).prompt(req.text);
+        return ok(await this.manager.prompt(req.sessionId, req.text, req.files));
+
+      case "unqueue":
+        this.manager.acp(req.sessionId).unqueue(String(req.queueId));
         return ok();
+
+      case "resume":
+        this.manager.acp(req.sessionId).resume();
+        return ok();
+
+      case "remove":
+        await this.manager.remove(req.sessionId);
+        return ok();
+
+      case "rename":
+        this.manager.rename(req.sessionId, req.name);
+        return ok();
+
+      case "search":
+        return ok(await this.manager.search(req.query));
 
       case "cancel":
         this.manager.acp(req.sessionId).cancel();
@@ -147,7 +165,8 @@ class Daemon {
 
       case "shutdown":
         ok();
-        return this.shutdown();
+        void this.shutdown();
+        return;
 
       default:
         return send(sock, { id: (req as Request).id, ok: false, error: "Unknown request type" });
@@ -183,8 +202,8 @@ class Daemon {
       // eslint-disable-next-line no-console
       console.error("[maestro] uncaught exception:", err);
     });
-    process.on("SIGINT", () => this.shutdown());
-    process.on("SIGTERM", () => this.shutdown());
+    process.on("SIGINT", () => void this.shutdown());
+    process.on("SIGTERM", () => void this.shutdown());
     // eslint-disable-next-line no-console
     console.log(`[maestro] listening on ${SOCKET_PATH} (pid ${process.pid})`);
   }
@@ -204,9 +223,13 @@ class Daemon {
     rmSync(SOCKET_PATH, { force: true });
   }
 
-  private shutdown(): void {
+  private async shutdown(): Promise<void> {
+    if (this.closing) return;
+    this.closing = true;
     this.manager.killAll();
     this.server.close();
+    // Threads go to disk before the process ends; a stuck disk must not keep the daemon alive.
+    await Promise.race([this.manager.flush().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 5000))]);
     rmSync(SOCKET_PATH, { force: true });
     rmSync(PID_PATH, { force: true });
     process.exit(0);

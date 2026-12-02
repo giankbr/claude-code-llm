@@ -10,6 +10,18 @@
 //   prompt containing "refuse"   → the turn ends with an error notice
 //   prompt containing "crash"    → the session fails (meta.error, state.error)
 //   prompt containing "long"     → a long streamed answer (scroll behaviour)
+//   prompt containing "slow"     → a turn that keeps working for ten minutes
+//   message containing "fail" sent to a thread that is not running → the wake fails
+//   more than 20 queued messages → "The queue is full"
+//   an @path that is not in the fake file list → "File not found: <path>"
+// Round 2 of the contract is implemented too: threads that are not running
+// but can continue ("Rename sg to maestro", "Document the contract", and
+// "Tidy the SSH helper", whose agent cannot restore its memory), the queue,
+// slash commands, file search, message search, rename and remove.
+// The seed also shows: a thread that needs you, one that keeps working, one
+// that finishes a few seconds after the page first loads (→ "New"), several
+// projects with diff stats, a permissive mode, and a terminal session with a
+// transcript (Chat / Terminal switch).
 //   commit message with "fail"   → the push step fails
 //   folder containing "missing"  → spawn fails with "Folder not found"
 //   "New worktree" outside a repo (folder containing "notes") → spawn fails
@@ -73,6 +85,7 @@ function configFor(agent) {
         { value: "default", name: "Ask before edits", description: "Asks before changing files" },
         { value: "acceptEdits", name: "Accept edits", description: "Edits files without asking" },
         { value: "plan", name: "Plan", description: "Reads and plans, changes nothing" },
+        { value: "bypassPermissions", name: "Bypass permissions", description: "Never asks. Use with care" },
       ],
     },
     { id: "model", name: "Model", category: "model", currentValue: models[0].value, options: models },
@@ -84,7 +97,7 @@ function configFor(agent) {
 const S = new Map();
 
 function newThread(agent) {
-  return { rev: 0, items: [], state: { activeTurn: false, configOptions: configFor(agent), usage: { used: 0, size: 200000 } } };
+  return { rev: 0, items: [], state: { activeTurn: false, configOptions: configFor(agent), usage: { used: 0, size: 200000 }, queued: [], commands: [] } };
 }
 function push(sess, item) {
   const t = sess.thread;
@@ -97,6 +110,84 @@ function touch(sess, item, patch) {
   item.rev = ++sess.thread.rev;
   return item;
 }
+/* ---------- round 2: commands, queue, wake ---------- */
+const COMMANDS = [
+  { name: "compact", description: "Summarise the conversation to free up context" },
+  { name: "review", description: "Review the uncommitted changes", hint: "[focus]" },
+  { name: "init", description: "Write an AGENTS.md for this repository" },
+  { name: "test", description: "Run the tests and fix what fails", hint: "[path]" },
+  { name: "commit", description: "Commit the changes with a written message" },
+  { name: "clear", description: "Start over with an empty context" },
+];
+/** The agent sends its command list a moment after it is ready. */
+function announceCommands(sess, ms = 1200) {
+  setTimeout(() => {
+    if (!S.has(sess.meta.id) || sess.meta.status !== "running") return;
+    sess.thread.state.commands = COMMANDS;
+    sess.thread.rev++;
+  }, ms);
+}
+function enqueue(sess, text) {
+  const q = sess.thread.state.queued;
+  if (q.length >= 20) throw new HttpError(409, "The queue is full");
+  q.push({ id: uid("q"), text });
+  sess.thread.rev++;
+}
+/** Send the oldest queued message when nothing is running. */
+function drain(sess) {
+  const t = sess.thread;
+  if (sess.meta.status !== "running" || t.state.activeTurn || !t.state.queued.length) return;
+  const next = t.state.queued.shift();
+  t.rev++;
+  startTurn(sess, next.text);
+}
+/** Start the agent of a resumable session again. A queued message containing "fail" makes the wake fail. */
+function wake(sess) {
+  const m = sess.meta;
+  m.status = "starting";
+  m.resumable = false;
+  delete m.error;
+  delete m.exitCode;
+  delete sess.thread.state.error;
+  setTimeout(() => {
+    if (!S.has(m.id) || m.status !== "starting") return;
+    if (sess.thread.state.queued.some((q) => /fail/i.test(q.text))) {
+      Object.assign(m, { status: "exited", exitCode: 1, resumable: true, error: `Could not start ${m.agent}: the agent exited during startup (code 1).` });
+      delete m.agentState;
+      push(sess, { kind: "notice", level: "error", text: m.error });
+      return;
+    }
+    m.status = "running";
+    if (sess.noMemory) {
+      sess.noMemory = false;
+      push(sess, { kind: "notice", level: "info", text: `${m.agent} could not restore its memory of this thread. It continues from here without the earlier messages.` });
+    }
+    announceCommands(sess);
+    drain(sess);
+  }, 1600);
+}
+/** As after a daemon restart: no agent process, the thread can be read and continued. */
+function makeDormant(sess) {
+  Object.assign(sess.meta, { status: "exited", exitCode: 0, resumable: true });
+  delete sess.meta.agentState;
+}
+const FILES = [
+  "README.md", "package.json", "bun.lock", "tsconfig.json", "AGENTS.md",
+  "docs/roadmap.md", "docs/old-notes.md", "docs/design/tokens.md",
+  "scripts/preview-web.mjs", "scripts/make-desktop-icon.mjs",
+  "src/index.ts", "src/cli.ts",
+  "src/orchestrator/CONTRACT.md", "src/orchestrator/protocol.ts", "src/orchestrator/paths.ts",
+  "src/orchestrator/render.ts", "src/orchestrator/render.test.ts", "src/orchestrator/tui.ts",
+  "src/orchestrator/web.ts", "src/orchestrator/web.test.ts", "src/orchestrator/files.ts", "src/orchestrator/files.test.ts",
+  "src/orchestrator/web/app.html",
+  "src/orchestrator/core/acp-session.ts", "src/orchestrator/core/acp-session.test.ts", "src/orchestrator/core/catalog.ts",
+  "src/orchestrator/core/daemon.ts", "src/orchestrator/core/manager.ts", "src/orchestrator/core/session.ts",
+  "src/orchestrator/core/store.ts", "src/orchestrator/core/store.test.ts", "src/orchestrator/core/search.ts",
+  "src/orchestrator/core/search.test.ts", "src/orchestrator/core/thread.ts", "src/orchestrator/core/thread.test.ts",
+  "src/orchestrator/core/testing/fake-agent.ts",
+  "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/src/main.rs", "desktop/package.json",
+];
+
 function unanswered(sess) {
   return sess.thread ? sess.thread.items.filter((i) => i.kind === "permission" && !i.resolved) : [];
 }
@@ -191,6 +282,14 @@ function unified(path, oldText, newText) {
     added: ops.filter((x) => x[0] === "+").length,
     removed: ops.filter((x) => x[0] === "-").length,
   };
+}
+/** A project whose totals are given, not computed (for the rail's diff stat). */
+function statGit(branch, added, removed) {
+  const g = repoGit(branch);
+  delete g.base;
+  if (added || removed) g.files = [{ path: "src/index.ts", status: "modified", added, removed }];
+  g.diffs["src/index.ts"] = "diff --git a/src/index.ts b/src/index.ts\n--- a/src/index.ts\n+++ b/src/index.ts\n@@ -1,1 +1,1 @@\n-export {};\n+export default {};\n";
+  return g;
 }
 function repoGit(branch, base, files = []) {
   return { isRepo: true, branch, base, hasUpstream: true, ahead: 0, behind: 0, files, pr: null, diffs: {} };
@@ -289,6 +388,8 @@ function startTurn(sess, text) {
     t.state.activeTurn = false;
     t.state.usage = { used: Math.min(t.state.usage.size, t.state.usage.used + 21000 + Math.floor(Math.random() * 9000)), size: t.state.usage.size };
     if (reason === "refusal") push(sess, { kind: "notice", level: "error", text: "The agent declined to continue with this request." });
+    // only a normal end sends the next queued message; after a refusal the queue is kept
+    else drain(sess);
   };
 
   (async () => {
@@ -302,6 +403,7 @@ function startTurn(sess, text) {
       sess.meta.error = t.state.error;
       sess.meta.status = "exited";
       sess.meta.exitCode = 1;
+      sess.meta.resumable = true; // a crashed agent can be started again; the queue is kept
       delete sess.meta.agentState;
       push(sess, { kind: "notice", level: "error", text: "The agent stopped responding and the session was closed." });
       return;
@@ -309,6 +411,18 @@ function startTurn(sess, text) {
     if (lower.includes("refuse")) {
       await sleep(600);
       if (alive()) finish("refusal");
+      return;
+    }
+    if (lower.includes("slow")) {
+      if (!(await stream("thought", "This needs the whole suite, which takes a while. Start it and wait."))) return;
+      const it = push(sess, { kind: "tool", title: "Run the full test suite", toolKind: "execute", status: "pending", detail: "bun test", content: [] });
+      await sleep(250);
+      if (!alive()) return;
+      touch(sess, it, { status: "in_progress" });
+      await sleep(600000);
+      if (!alive()) return;
+      touch(sess, it, { status: "completed", content: [{ type: "text", text: "212 pass\n0 fail" }] });
+      if (await stream("agent", "The full suite passes.")) finish("end_turn");
       return;
     }
     if (lower.includes("long")) {
@@ -405,6 +519,11 @@ function cancelTurn(sess, { notice = true } = {}) {
     // tools that were running stay as the agent last reported them (the
     // contract has no "cancelled" tool status), so the GUI must cope.
   }
+  // stop means stop: the queue goes too
+  if (notice && t.state.queued.length) {
+    t.state.queued = [];
+    t.rev++;
+  }
   if (t.state.activeTurn) {
     t.state.activeTurn = false;
     if (notice) push(sess, { kind: "notice", level: "info", text: "Stopped." });
@@ -413,6 +532,7 @@ function cancelTurn(sess, { notice = true } = {}) {
 
 /* ---------- seed data ---------- */
 const REPO = `${HOME}/Documents/dev/claude-code-llm`;
+let needsYou = null, working = null, soonDone = null;
 function seed() {
   // 1. a finished conversation with every item kind
   const a = makeSession({ agent: "claude", cwd: REPO, name: "Align table columns", title: "Align table columns in the TUI renderer", ago: 42 * 60000 });
@@ -422,16 +542,23 @@ function seed() {
   addChange(a, "src/orchestrator/web/a-very-long-directory-name/that-keeps-going/and-going/component-with-a-long-file-name.test.ts", "untracked", "", "test('x', () => {});\n");
   addChange(a, "docs/old-notes.md", "deleted", "# Notes\n\nold\n", "");
   a.git.ahead = 1;
-  push(a, { kind: "message", role: "user", text: "Why is the session table in the TUI ragged? Have a look and tell me what you would change.", streaming: false });
-  push(a, { kind: "message", role: "thought", text: "Start with tui.ts, then render.ts. The join is probably a fixed gap.", streaming: false });
-  push(a, { kind: "tool", title: "Read tui.ts", toolKind: "read", status: "completed", detail: "src/orchestrator/tui.ts", content: [{ type: "text", text: "const GAP = 1;\n\nexport function drawSessions(list) {\n  // …\n}" }] });
-  push(a, { kind: "tool", title: "List files", toolKind: "search", status: "completed", detail: "src/orchestrator/**/*.ts", content: [] });
-  push(a, { kind: "tool", title: "Fetch blessed docs", toolKind: "fetch", status: "failed", detail: "https://github.com/chjj/blessed#table", content: [{ type: "text", text: "Request timed out after 30s" }] });
-  push(a, { kind: "tool", title: "Edit tui.ts", toolKind: "edit", status: "completed", detail: "src/orchestrator/tui.ts", content: [{ type: "diff", path: "src/orchestrator/tui.ts", oldText: "const GAP = 1;\n", newText: "const GAP = 2;\nconst MIN_WIDTH = 4;\n" }], diffStat: { added: 2, removed: 1 } });
-  const p = push(a, { kind: "permission", title: "Run bun test", options: [{ optionId: "y", name: "Yes", kind: "allow_once" }, { optionId: "n", name: "No", kind: "reject_once" }] });
+  let at = now() - 42 * 60000;
+  const A = (item, dt = 1500) => push(a, { ...item, ts: (at += dt) });
+  A({ kind: "message", role: "user", text: "Why is the session table in the TUI ragged? Fix it if it is small.", streaming: false }, 0);
+  A({ kind: "message", role: "thought", text: "Start with tui.ts, then render.ts. The join is probably a fixed gap.\nCheck which tests cover the renderer before editing.", streaming: false });
+  A({ kind: "tool", title: "Read tui.ts", toolKind: "read", status: "completed", detail: "src/orchestrator/tui.ts", content: [{ type: "text", text: "const GAP = 1;\n\nexport function drawSessions(list) {\n  // …\n}" }] });
+  A({ kind: "tool", title: "Read render.ts", toolKind: "read", status: "completed", detail: "src/orchestrator/render.ts", content: [{ type: "text", text: OLD_RENDER }] });
+  A({ kind: "tool", title: 'Search "renderRow"', toolKind: "search", status: "completed", detail: 'rg "renderRow" src/', content: [{ type: "text", text: "src/orchestrator/render.ts:1\nsrc/orchestrator/render.test.ts:12\nsrc/orchestrator/tui.ts:88" }] });
+  A({ kind: "tool", title: "Fetch blessed docs", toolKind: "fetch", status: "failed", detail: "https://github.com/chjj/blessed#table", content: [{ type: "text", text: "Request timed out after 30s" }] });
+  A({ kind: "message", role: "agent", streaming: false, text: "I found `renderRow` in `src/orchestrator/render.ts`. It is used by `tui.ts` too, so I kept the old call shape working." });
+  A({ kind: "tool", title: "Edit render.ts", toolKind: "edit", status: "completed", detail: "src/orchestrator/render.ts", content: [{ type: "diff", path: "src/orchestrator/render.ts", oldText: OLD_RENDER, newText: NEW_RENDER }], diffStat: (({ added, removed }) => ({ added, removed }))(unified("x", OLD_RENDER, NEW_RENDER)) }, 2500);
+  A({ kind: "tool", title: "Edit tui.ts", toolKind: "edit", status: "completed", detail: "src/orchestrator/tui.ts", content: [{ type: "diff", path: "src/orchestrator/tui.ts", oldText: "const GAP = 1;\n", newText: "const GAP = 2;\nconst MIN_WIDTH = 4;\n" }], diffStat: { added: 2, removed: 1 } });
+  const p = A({ kind: "permission", title: "Run bun test", options: [{ optionId: "y", name: "Yes", kind: "allow_once" }, { optionId: "n", name: "No", kind: "reject_once" }] }, 500);
   p.resolved = "y";
-  push(a, { kind: "plan", entries: [{ content: "Find where rows are joined", status: "completed" }, { content: "Widen the gap", status: "completed" }, { content: "Align columns properly", status: "pending" }] });
-  push(a, { kind: "message", role: "agent", streaming: false, text: "The table is ragged because rows are joined with a fixed gap (`GAP = 1`) and cells are never padded.\n\nI widened the gap as a first step. A proper fix pads every cell to its column width. Ask me to **align the columns** and I will do that next." });
+  A({ kind: "tool", title: "Run", toolKind: "execute", status: "completed", detail: "bun test", content: [{ type: "text", text: "bun test v1.2.4\n\n 14 pass\n 0 fail" }] }, 2000);
+  A({ kind: "plan", entries: [{ content: "Read the table renderer", status: "completed", priority: "high" }, { content: "Pad cells to the column width", status: "completed", priority: "high" }, { content: "Run the render tests", status: "completed", priority: "medium" }, { content: "Update the roadmap", status: "pending", priority: "low" }] }, 0);
+  A({ kind: "message", role: "agent", streaming: false, text: "Done. Here is what changed:\n\n- `renderRow` now takes the column `widths`.\n- Existing callers keep working because the default is `0`.\n- All tests pass.\n\n| File | Change |\n|---|---|\n| `src/orchestrator/render.ts` | New `widths` parameter |\n| `src/orchestrator/tui.ts` | Wider gap |\n\nWant me to align the header row next?" }, 1200);
+  addChange(a, "src/orchestrator/render.ts", "modified", OLD_RENDER, NEW_RENDER);
   a.thread.state.usage = { used: 84000, size: 200000 };
 
   // 2. a worktree thread on its own branch with an open PR
@@ -456,14 +583,48 @@ function seed() {
   c.git = repoGit("maestro/palette", "main");
   c.git.hasUpstream = false;
 
-  // 4. more threads in the same project, to fill "Show N more"
+  // 4. more threads in the same project, to fill "Show N more". The first three are
+  // dormant, as every thread is after a daemon restart: not running, can continue.
+  //   "Rename sg to maestro"   wakes fine
+  //   "Document the contract"  wakes fine, unless the message contains "fail" (true for any wake)
+  //   "Tidy the SSH helper"    wakes, but the agent could not restore its memory
+  const ANSWERS = [
+    "Renamed the binary and every mention in the docs. The old `sg` name still works as an alias until the next release.",
+    "The contract now documents the thread shape, the queue and the HTTP routes. I left the PTY section as it was.",
+    "The helper now reuses one control socket per host, so repeated commands do not reconnect.",
+    "The transcript parser handles tool results split across lines. Two edge cases remain around ANSI resets.",
+  ];
   for (const [i, n] of ["Rename sg to maestro", "Document the contract", "Tidy the SSH helper", "Review transcript parser"].entries()) {
     const x = makeSession({ agent: i % 2 ? "gemini" : "claude", cwd: REPO, name: n, ago: (5 + i) * 3600000 });
     x.git = repoGit("main");
     delete x.git.base;
-    push(x, { kind: "message", role: "user", text: n + ".", streaming: false });
-    push(x, { kind: "message", role: "agent", text: "Done.", streaming: false });
+    push(x, { kind: "message", role: "user", text: n + ".", streaming: false, ts: now() - (5 + i) * 3600000 });
+    push(x, { kind: "message", role: "agent", text: ANSWERS[i], streaming: false, ts: now() - (5 + i) * 3600000 + 9000 });
+    if (i < 3) makeDormant(x);
+    if (i === 2) x.noMemory = true;
   }
+
+  // 4b. other projects: different agents, statuses and diff stats
+  const P = (dir) => `${HOME}/Documents/dev/${dir}`;
+  const mk = (agent, dir, name, g, ago) => {
+    const x = makeSession({ agent, cwd: P(dir), name, ago });
+    x.git = g;
+    return x;
+  };
+  const say = (x, q, r) => {
+    push(x, { kind: "message", role: "user", text: q, streaming: false });
+    if (r) push(x, { kind: "message", role: "agent", text: r, streaming: false });
+  };
+  say(mk("codex", "marketing-site", "Rebuild the pricing page", statGit("main", 27911, 6), 50 * 60000), "Rebuild the pricing page from the new copy.", "Done. The page is rebuilt from `content/pricing.md`.");
+  say(mk("gemini", "billing-api", "Retry failed webhooks", statGit("main", 39, 10), 70 * 60000), "Retry webhooks that failed with a 5xx.", "Added a retry queue with backoff.");
+  say(mk("opencode", "release-bot", "Draft the release notes", statGit("main", 0, 0), 4 * 3600000), "Draft the release notes for 0.9.", "Drafted in `RELEASES.md`.");
+  say(mk("claude", "field-app", "Offline sync conflicts", statGit("main", 1, 0), 6 * 3600000), "How do we resolve offline sync conflicts?", "Last write wins today. I would move to per-field merges.");
+  // needs you: the scripted turn stops at its permission request
+  needsYou = mk("claude", "billing-api", "Fix clippy warnings", statGit("main", 39, 10), 4 * 60000);
+  // working: a turn that keeps going
+  working = mk("codex", "marketing-site", "Run the full test suite", statGit("main", 27911, 6), 2 * 60000);
+  // new activity: its turn starts when the page first asks for the list, and ends a few seconds later
+  soonDone = mk("gemini", "field-app", "Latest commit on main", statGit("main", 1, 0), 60000);
 
   // 5. a shell (PTY) and a folder that is not a repository
   const sh = makeSession({ agent: "bash", cwd: REPO, name: "shell", ago: 20 * 60000 });
@@ -473,12 +634,24 @@ function seed() {
   const notes = makeSession({ agent: "claude", cwd: `${HOME}/Documents/notes`, name: "Summarise meeting notes", ago: 26 * 3600000 });
   notes.git = { isRepo: false };
 
+  // 5b. a terminal agent (PTY) with a transcript: the Chat / Terminal switch
+  const term = makeSession({ agent: "claude", transport: "pty", cwd: REPO, name: "Explain the daemon socket", ago: 15 * 60000 });
+  term.git = repoGit("main");
+  delete term.git.base;
+  term.screen = "\x1b[38;5;208m✻\x1b[0m Welcome to \x1b[1mClaude Code\x1b[0m\r\n\r\n> How does the daemon socket work?\r\n\r\n● It is a unix socket that speaks NDJSON.\r\n\r\n> ";
+  term.chat = [
+    { kind: "user", text: "How does the daemon socket work?" },
+    { kind: "tool", name: "Read", detail: "src/orchestrator/protocol.ts", status: "done" },
+    { kind: "tool", name: "Grep", detail: "createServer", status: "done" },
+    { kind: "assistant", text: "It is a unix socket that speaks **NDJSON**: one JSON request per line, one response per line, matched by `id`." },
+  ];
+
   // 6. settled: one finished, one that could not start
-  const done = makeSession({ agent: "claude", cwd: REPO, name: "Bump dependencies", ago: 2 * 86400000 });
+  // 6. settled: sessions whose agent could never be launched (exited and not resumable)
+  const done = makeSession({ agent: "codex", cwd: REPO, name: "Bump dependencies", ago: 2 * 86400000 });
   done.git = repoGit("main");
-  push(done, { kind: "message", role: "user", text: "Bump the dev dependencies.", streaming: false });
-  push(done, { kind: "message", role: "agent", text: "All dev dependencies are up to date.", streaming: false });
-  Object.assign(done.meta, { status: "exited", exitCode: 0 });
+  Object.assign(done.meta, { status: "exited", exitCode: 1, error: "codex could not be started: npx is not on the PATH." });
+  done.thread.state.error = done.meta.error;
   delete done.meta.agentState;
   const bad = makeSession({ agent: "gemini", cwd: REPO, name: "Port the CLI help", ago: 3 * 86400000 });
   bad.git = repoGit("main");
@@ -487,6 +660,10 @@ function seed() {
   delete bad.meta.agentState;
 }
 seed();
+// running agents have announced their commands already
+for (const sess of S.values()) if (sess.thread && sess.meta.status === "running") sess.thread.state.commands = COMMANDS;
+startTurn(needsYou, "Fix the clippy warnings in the renderer.");
+startTurn(working, "Run the slow full test suite and tell me what fails.");
 
 /* ---------- HTTP ---------- */
 function readBody(req) {
@@ -512,7 +689,7 @@ class HttpError extends Error {
 }
 function need(id) {
   const s = S.get(id);
-  if (!s) throw new HttpError(404, "Session not found");
+  if (!s) throw new HttpError(404, `No session ${id}`);
   return s;
 }
 function needAcp(id) {
@@ -524,7 +701,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const routes = {
   "GET /api/agents": () => AGENTS,
-  "GET /api/list": () => [...S.values()].map(metaOf).sort((x, y) => y.createdAt - x.createdAt),
+  "GET /api/list": () => {
+    if (soonDone) {
+      const sess = soonDone;
+      soonDone = null;
+      startTurn(sess, "What is the latest commit on main? Take the long way.");
+    }
+    return [...S.values()].map(metaOf).sort((x, y) => y.createdAt - x.createdAt);
+  },
 
   "POST /api/spawn": (_q, body) => {
     const info = AGENTS.find((a) => a.id === body.agent);
@@ -550,7 +734,9 @@ const routes = {
       setTimeout(() => {
         if (sess.meta.status !== "starting") return;
         sess.meta.status = "running";
+        announceCommands(sess);
         if (body.prompt) startTurn(sess, String(body.prompt));
+        else drain(sess);
       }, 1800);
     } else if (body.prompt) {
       sess.screen += String(body.prompt) + "\r\n" + sess.screen;
@@ -566,12 +752,84 @@ const routes = {
   },
   "POST /api/prompt": (_q, body) => {
     const sess = needAcp(body.id);
-    if (sess.meta.status === "exited") throw new HttpError(400, "This session has ended");
-    if (sess.meta.status === "starting") throw new HttpError(400, "The agent is still starting");
-    if (sess.thread.state.activeTurn) throw new HttpError(409, "A turn is already running");
     if (typeof body.text !== "string" || !body.text.trim()) throw new HttpError(400, "The message is empty");
+    if (body.files !== undefined) {
+      if (!Array.isArray(body.files) || body.files.length > 20) throw new HttpError(400, "At most 20 files can go with a message.");
+      for (const f of body.files) if (!FILES.includes(f)) throw new HttpError(400, `File not found: ${f}`);
+    }
+    const m = sess.meta;
+    if (m.status === "exited") {
+      if (!m.resumable) throw new HttpError(400, "This session has ended");
+      enqueue(sess, body.text); // sent once the agent is back
+      wake(sess);
+      return { ok: true, queued: true };
+    }
+    if (m.status === "starting" || sess.thread.state.activeTurn || sess.thread.state.queued.length) {
+      // behind whatever is already waiting (a queue kept after a failed turn goes first)
+      enqueue(sess, body.text);
+      drain(sess);
+      return { ok: true, queued: true };
+    }
     startTurn(sess, body.text);
+    return { ok: true, queued: false };
+  },
+  "POST /api/unqueue": (_q, body) => {
+    const sess = needAcp(body.id);
+    const q = sess.thread.state.queued;
+    const i = q.findIndex((x) => x.id === body.queueId);
+    if (i < 0) throw new HttpError(400, "That message is no longer in the queue");
+    q.splice(i, 1);
+    sess.thread.rev++;
     return { ok: true };
+  },
+  "POST /api/resume": (_q, body) => {
+    const sess = needAcp(body.id);
+    if (sess.meta.status !== "exited" || !sess.meta.resumable) throw new HttpError(400, "This session is not waiting to be resumed");
+    wake(sess);
+    return { ok: true };
+  },
+  "POST /api/remove": (_q, body) => {
+    const sess = need(body.id);
+    if (sess.thread) cancelTurn(sess, { notice: false });
+    S.delete(body.id);
+    return { ok: true };
+  },
+  "POST /api/rename": (_q, body) => {
+    const sess = need(body.id);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (name.length < 1 || name.length > 120) throw new HttpError(400, "A name needs 1 to 120 characters.");
+    sess.meta.name = name;
+    return { ok: true };
+  },
+  "GET /api/files": (q) => {
+    const sess = need(q.get("id"));
+    if (/missing/.test(sess.meta.cwd)) throw new HttpError(400, "The working folder no longer exists.");
+    const s = (q.get("q") || "").toLowerCase();
+    const base = (p) => p.slice(p.lastIndexOf("/") + 1).toLowerCase();
+    const hits = FILES.filter((p) => p.toLowerCase().includes(s));
+    // a match in the file name first, then shorter paths
+    hits.sort((a, b) => (base(b).includes(s) ? 1 : 0) - (base(a).includes(s) ? 1 : 0) || a.length - b.length || a.localeCompare(b));
+    return { files: hits.slice(0, 50) };
+  },
+  "GET /api/search": (q) => {
+    const s = (q.get("q") || "").trim().toLowerCase();
+    if (s.length < 2 || s.length > 200) return { matches: [] };
+    const matches = [];
+    const all = [...S.values()].filter((x) => x.thread).sort((a, b) => b.meta.createdAt - a.meta.createdAt);
+    for (const sess of all) {
+      let n = 0;
+      for (const it of sess.thread.items) {
+        if (it.kind !== "message" || it.role === "thought") continue;
+        const flat = String(it.text).replace(/\s+/g, " ");
+        const at = flat.toLowerCase().indexOf(s);
+        if (at < 0) continue;
+        const from = Math.max(0, at - 60);
+        matches.push({ id: sess.meta.id, itemId: it.id, role: it.role, snippet: (from ? "…" : "") + flat.slice(from, from + 160) + (from + 160 < flat.length ? "…" : "") });
+        if (++n >= 3 || matches.length >= 50) break;
+      }
+      if (matches.length >= 50) break;
+    }
+    return { matches };
   },
   "POST /api/cancel": (_q, body) => {
     cancelTurn(needAcp(body.id));
@@ -599,6 +857,8 @@ const routes = {
     const sess = need(body.id);
     if (sess.thread) cancelTurn(sess, { notice: false });
     Object.assign(sess.meta, { status: "exited", exitCode: 0 });
+    // the agent stops, the thread stays and can be continued (PTY sessions just end)
+    if (sess.thread) sess.meta.resumable = true;
     delete sess.meta.agentState;
     return { ok: true };
   },
@@ -613,12 +873,13 @@ const routes = {
     if (sess.meta.transport !== "pty") throw new HttpError(400, "Not a terminal session");
     const prompt = `\x1b[32m${os.userInfo().username}\x1b[0m \x1b[34m${sess.meta.cwd.replace(HOME, "~")}\x1b[0m % `;
     sess.screen += `${body.data}\r\nzsh: preview server, nothing was run: ${body.data}\r\n${prompt}`;
+    if (sess.chat) sess.chat.push({ kind: "user", text: String(body.data) }, { kind: "assistant", text: "The preview server does not run anything, but your message arrived." });
     sess.meta.lastDataAt = now();
     return { ok: true };
   },
   "GET /api/messages": (q) => {
-    need(q.get("id"));
-    return { available: false, items: [] };
+    const sess = need(q.get("id"));
+    return sess.chat ? { available: true, items: sess.chat } : { available: false, items: [] };
   },
 
   // git

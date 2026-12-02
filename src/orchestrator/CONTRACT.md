@@ -192,3 +192,76 @@ by Enter once the program has printed something, or after three seconds.
 
 Session persistence across daemon restarts (`session/load` / `resume`), ACP
 terminals (`terminal/*`), elicitation, in-app sign-in, and message-body search.
+
+---
+
+# Round 2: persistence, queue, commands, files, search
+
+Everything above still holds unless a line here changes it. "Not in this
+round" above no longer lists session persistence or message search.
+
+## Threads survive a daemon restart
+
+- The daemon keeps every ACP session on disk under `<state dir>/threads/`: an index plus one file per session with its metadata, the agent's own session id, its thread items and state. Writes are debounced (about half a second after a change) and flushed when a turn ends, when the session ends and on shutdown. A file that cannot be read is skipped with a log line; it never stops the daemon.
+- On start the daemon loads them. A loaded session is **dormant**: no agent process, `status: "exited"`, and `resumable: true` in its `SessionMeta`. Its thread can be read as usual.
+- `SessionMeta` gains `resumable?: boolean`. It is true for an ACP session whose agent is not running but can be started again: dormant after a restart, ended by `kill`, or crashed. It is false or absent while the agent runs, for PTY sessions, and for a session whose agent could never be launched.
+- Sending `prompt` to a resumable session wakes it: the daemon starts the agent again, restores the conversation, then sends the prompt (the same way a first prompt waits for `session/new`). The request resolves once this has begun. While it wakes, `status` is `"starting"`.
+- Restoring uses what the agent offers, in this order: `session/resume` (no replay), else `session/load` (the agent replays its history; the daemon must not add those replayed updates to the thread a second time), else a fresh `session/new` plus an info notice: "<agent> could not restore its memory of this thread. It continues from here without the earlier messages." If resume or load fails, fall back to the next option the same way.
+- Tools left `pending` / `in_progress` and unanswered permissions from before the restart are settled as they are on a turn end (failed / cancelled). `activeTurn` is false after loading.
+- PTY sessions are not persisted.
+
+New request `{ type: "resume"; sessionId }` wakes a resumable session without sending anything. New request `{ type: "remove"; sessionId }` ends the session if it runs and deletes it for good, including its file (works for PTY sessions too; they just disappear). New request `{ type: "rename"; sessionId; name: string }` sets `name` (1–120 chars after trimming). After a rename the session's `title` is no longer sent: the name the user gave wins over the title the agent suggests, also after a restart.
+
+## Queue
+
+`prompt` while a turn is running no longer fails: the message is queued and sent when the turn ends. `ThreadState` gains
+
+```ts
+queued: { id: string; text: string }[];   // oldest first
+```
+
+- The `prompt` request resolves with `{ queued: boolean }`.
+- When a turn ends normally the next queued message is sent at once. When the user cancels (`cancel`), the queue is cleared: stop means stop. When a turn fails or the session ends, the queue is kept; it is sent after the next successful wake or dropped by the user.
+- New request `{ type: "unqueue"; sessionId; queueId }` removes one queued message.
+- At most 20 queued messages; more fails with "The queue is full".
+- Changes to the queue bump `rev` (the GUI must see them through the normal poll).
+
+## Slash commands
+
+`ThreadState` gains
+
+```ts
+commands: { name: string; description?: string; hint?: string }[];   // from the agent's available_commands_update, at most 300
+```
+
+A command is sent as an ordinary prompt whose text starts with `/name`.
+
+## Files in a prompt
+
+- `prompt` gains `files?: string[]`: paths relative to the session's working folder. Each must resolve inside that folder and exist; otherwise the request fails with a message naming the path. Each is sent to the agent as an ACP `resource_link` block (`file://` URI, `name` = the relative path) after the text block. At most 20.
+- The user message item stores the text as typed; file names the user picked are expected to appear in the text as `@path`.
+
+## HTTP additions
+
+| Method + path | Body / query | Response |
+|---|---|---|
+| POST `/api/prompt` | `{ id, text, files? }` | `{ ok: true, queued: boolean }` |
+| POST `/api/unqueue` | `{ id, queueId }` | `{ ok: true }` |
+| POST `/api/resume` | `{ id }` | `{ ok: true }` |
+| POST `/api/remove` | `{ id }` | `{ ok: true }` |
+| POST `/api/rename` | `{ id, name }` | `{ ok: true }` |
+| GET `/api/files` | `id`, `q` | `{ files: string[] }` |
+| GET `/api/search` | `q` | `{ matches: SearchMatch[] }` |
+
+- `/api/files`: up to 50 paths in the session's working folder matching `q` (case-insensitive; a match in the file name ranks above a match in the folder part; shorter paths first; empty `q` returns the first 50). In a git repository the candidates are tracked plus untracked-not-ignored files; elsewhere a walk that skips `.git`, `node_modules` and hidden folders, stops at 20,000 files. The candidate list is cached per folder for a few seconds.
+- `/api/search`: case-insensitive substring search over the message items (user and agent, not thoughts) of every ACP thread, dormant ones included. `q` must be 2–200 chars after trimming, else `{ matches: [] }`. Newest threads first, at most 50 matches, at most 3 per thread.
+
+```ts
+type SearchMatch = { id: string;           // session id
+  itemId: string; role: "user" | "agent";
+  snippet: string };                        // about 160 chars around the first hit, single line
+```
+
+## Sign-in check
+
+The catalog entry for `claude` is `available: false` with reason "Not signed in. Run `claude auth login` in a terminal." when the `claude` CLI reports that it is signed out. The check must be quick and cached (about a minute); if the CLI is missing, slow, or does not understand the check, the agent stays available and a real launch decides.

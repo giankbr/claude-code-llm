@@ -3,8 +3,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { AgentSession } from "./session.ts";
 import { AcpSession } from "./acp-session.ts";
 import { listAgents, resolveAcpLaunch } from "./catalog.ts";
-import type { AgentInfo, SessionMeta, SpawnOptions } from "../protocol.ts";
-import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
+import { searchThreads } from "./search.ts";
+import { ThreadStore, type LoadedSession } from "./store.ts";
+import { Thread } from "./thread.ts";
+import { resolvePromptFiles } from "../files.ts";
+import type { AgentInfo, PromptResult, SearchMatch, SessionMeta, SpawnOptions } from "../protocol.ts";
+import { BIN_DIR, COUNTER_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+
+export const NAME_MAX = 120;
 
 /** Frame a child's message the way it lands in the parent's input (hc-style). */
 function frameReport(from: Session, text: string): string {
@@ -28,10 +34,80 @@ const CLAUDE_SESSION_FLAGS = new Set(["--session-id", "--resume", "-r", "--conti
 export class SessionManager {
   private readonly sessions = new Map<string, Session>();
   private counter = 0;
+  /** Structured sessions on disk. PTY sessions are not kept. */
+  private readonly store: ThreadStore;
 
   constructor() {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
     this.counter = this.loadCounter();
+    this.store = new ThreadStore(THREADS_DIR, (id) => {
+      const session = this.sessions.get(id);
+      return session instanceof AcpSession ? session.record() : undefined;
+    });
+    this.loadStored();
+  }
+
+  /** Bring back the sessions of earlier daemon runs as dormant sessions. One bad file never stops the rest. */
+  private loadStored(): void {
+    for (const stored of this.store.load()) {
+      try {
+        this.adopt(this.restore(stored));
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`[maestro] skipped stored thread ${stored.meta.id}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+    // The counter file can be lost or older than the threads; an id in use is never handed out again.
+    if (this.store.highestId > this.counter) {
+      this.counter = this.store.highestId;
+      this.saveCounter();
+    }
+  }
+
+  private restore(stored: LoadedSession): AcpSession {
+    const { meta } = stored;
+    const agent = meta.agent;
+    return new AcpSession({
+      id: meta.id,
+      agent,
+      command: meta.command,
+      args: meta.args,
+      custom: meta.custom,
+      cwd: meta.cwd,
+      name: meta.name,
+      parentId: meta.parentId,
+      git: meta.git,
+      env: this.sessionEnv(meta.id),
+      relaunch: meta.custom ? undefined : () => resolveAcpLaunch(agent),
+      restored: {
+        thread: Thread.restore(stored.thread),
+        createdAt: meta.createdAt,
+        lastDataAt: meta.lastDataAt,
+        exitCode: meta.exitCode,
+        acpSessionId: stored.acpSessionId,
+        renamed: meta.renamed,
+      },
+    });
+  }
+
+  /** Take a session into the list; a structured one is saved from now on. */
+  private adopt(session: Session): void {
+    this.sessions.set(session.id, session);
+    if (session instanceof AcpSession) {
+      const id = session.id;
+      session.on("change", () => this.store.schedule(id));
+      session.on("turn", () => void this.store.flush(id));
+      session.on("exit", () => void this.store.flush(id));
+      this.store.schedule(id);
+    }
+    // When a child exits, notify its parent (T3 "lineage" awareness).
+    if (session.parentId) {
+      session.on("exit", (code: number) => {
+        if (this.sessions.get(session.id) !== session) return; // removed
+        const label = session.name ? `${session.id} ${session.name}` : session.id;
+        this.deliver(session.parentId!, `\n<maestro from="${label}" event="exit" code="${code}"/>\n`, true);
+      });
+    }
   }
 
   private loadCounter(): number {
@@ -53,7 +129,8 @@ export class SessionManager {
 
   /** `t1`, `t2`, ... — ids match the `hc`-style tab naming for familiarity. */
   private nextId(): string {
-    this.counter += 1;
+    do this.counter += 1;
+    while (this.sessions.has(`t${this.counter}`));
     this.saveCounter();
     return `t${this.counter}`;
   }
@@ -95,15 +172,7 @@ export class SessionManager {
 
   async spawn(options: SpawnOptions): Promise<Session> {
     const session = options.transport === "acp" ? await this.spawnAcp(options) : this.spawnPty(options);
-    this.sessions.set(session.id, session);
-
-    // When a child exits, notify its parent (T3 "lineage" awareness).
-    if (session.parentId) {
-      session.on("exit", (code: number) => {
-        const label = session.name ? `${session.id} ${session.name}` : session.id;
-        this.deliver(session.parentId!, `\n<maestro from="${label}" event="exit" code="${code}"/>\n`, true);
-      });
-    }
+    this.adopt(session);
     return session;
   }
 
@@ -152,6 +221,8 @@ export class SessionManager {
       agent,
       command: launch.command,
       args: launch.args,
+      custom: !!options.command,
+      relaunch: options.command ? undefined : () => resolveAcpLaunch(agent),
       cwd: options.cwd || process.cwd(),
       name: options.name,
       parentId: options.parentId,
@@ -206,6 +277,46 @@ export class SessionManager {
     const session = this.need(id);
     if (!(session instanceof AcpSession)) throw new Error("Not a structured session");
     return session;
+  }
+
+  /** Send a message to a structured session; `files` are checked against its working folder first. */
+  async prompt(id: string, text: unknown, files?: unknown): Promise<PromptResult> {
+    const session = this.acp(id);
+    if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
+    const checked = await resolvePromptFiles(session.workDir, files);
+    if (this.sessions.get(id) !== session) throw new Error(`No session ${id}`);
+    return session.prompt(text, checked);
+  }
+
+  /** Set a session's name (1–120 chars after trimming). */
+  rename(id: string, name: unknown): void {
+    const session = this.need(id);
+    const trimmed = typeof name === "string" ? name.trim() : "";
+    if (trimmed.length < 1 || trimmed.length > NAME_MAX) throw new Error(`The name must be 1 to ${NAME_MAX} characters`);
+    if (session instanceof AcpSession) session.rename(trimmed);
+    else session.name = trimmed;
+  }
+
+  /** End the session if it runs and forget it, including its file. */
+  async remove(id: string): Promise<void> {
+    const session = this.need(id);
+    this.sessions.delete(id);
+    session.kill("SIGTERM");
+    if (session instanceof AcpSession) await this.store.remove(id);
+  }
+
+  /** Case-insensitive search over the user and agent messages of every structured thread. */
+  search(query: unknown): Promise<SearchMatch[]> {
+    const threads = [...this.sessions.values()].flatMap((s) =>
+      s instanceof AcpSession ? [{ id: s.id, createdAt: s.createdAt, items: s.thread.items }] : []
+    );
+    return searchThreads(threads, query);
+  }
+
+  /** Write everything that is not on disk yet (shutdown). */
+  flush(): Promise<void> {
+    const ids = [...this.sessions.values()].filter((s) => s instanceof AcpSession).map((s) => s.id);
+    return this.store.flushAll(ids);
   }
 
   agents(): Promise<AgentInfo[]> {

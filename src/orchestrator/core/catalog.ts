@@ -16,7 +16,18 @@ export const CODEX_ACP_VERSION = "2.12.1";
 const LOCAL_BIN = new URL("../../../node_modules/.bin/", import.meta.url).pathname;
 
 type Resolved = { launch: Launch } | { reason: string };
-type Entry = { id: string; name: string; transport: Transport; resolve: () => Resolved | Promise<Resolved> };
+type Entry = {
+  id: string;
+  name: string;
+  transport: Transport;
+  resolve: () => Resolved | Promise<Resolved>;
+  /**
+   * Why the agent cannot be used although it is installed (not signed in), or
+   * undefined. Only the catalog list asks; launching does not, so a stale
+   * answer never blocks a start that would work.
+   */
+  signedOut?: () => Promise<string | undefined>;
+};
 
 function isExecutable(file: string): boolean {
   try {
@@ -68,12 +79,62 @@ async function resolveGemini(): Promise<Resolved> {
   return { reason: "this gemini version is too old (no --acp); update it" };
 }
 
+export const CLAUDE_SIGNED_OUT = "Not signed in. Run `claude auth login` in a terminal.";
+const SIGN_IN_CACHE_MS = 60_000;
+const SIGN_IN_TIMEOUT_MS = 3_000;
+
+/**
+ * True only when the `claude` CLI at `bin` says it is signed out:
+ * `claude auth status --json` exits with 1 and prints `"loggedIn": false`
+ * (checked against Claude Code 2.1). A missing or slow CLI, another exit code
+ * or other output all mean "unknown", which counts as signed in — a real
+ * launch then decides.
+ */
+export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const child = execFile(
+        bin,
+        ["auth", "status", "--json"],
+        { timeout: timeoutMs, encoding: "utf8", maxBuffer: 1024 * 1024, windowsHide: true },
+        (err, stdout) => {
+          if (!err || (err as { code?: unknown }).code !== 1) return resolve(false);
+          try {
+            const parsed = JSON.parse(String(stdout)) as { loggedIn?: unknown };
+            resolve(!!parsed && typeof parsed === "object" && parsed.loggedIn === false);
+          } catch {
+            resolve(false);
+          }
+        }
+      );
+      child.stdin?.on("error", () => {});
+      child.stdin?.end();
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+const signInChecks = new Map<string, { at: number; signedOut: Promise<boolean> }>();
+
+/** `claudeSignedOut` for the `claude` on PATH, cached for about a minute. */
+function claudeSignedOutCached(): Promise<boolean> {
+  const bin = which("claude");
+  if (!bin) return Promise.resolve(false);
+  const hit = signInChecks.get(bin);
+  if (hit && Date.now() - hit.at < SIGN_IN_CACHE_MS) return hit.signedOut;
+  const signedOut = claudeSignedOut(bin);
+  signInChecks.set(bin, { at: Date.now(), signedOut });
+  return signedOut;
+}
+
 const BUILT_IN: Entry[] = [
   {
     id: "claude",
     name: "Claude",
     transport: "acp",
     resolve: () => npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION),
+    signedOut: async () => ((await claudeSignedOutCached()) ? CLAUDE_SIGNED_OUT : undefined),
   },
   {
     id: "codex",
@@ -136,6 +197,13 @@ export async function listAgents(): Promise<AgentInfo[]> {
       const r = await e.resolve();
       const info: AgentInfo = { id: e.id, name: e.name, transport: e.transport, available: "launch" in r };
       if ("reason" in r) info.reason = r.reason;
+      else {
+        const reason = await e.signedOut?.();
+        if (reason) {
+          info.available = false;
+          info.reason = reason;
+        }
+      }
       return info;
     })
   );

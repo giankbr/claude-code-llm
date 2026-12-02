@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import type { ThreadItem } from "../protocol.ts";
-import { DIFF_CAP, diffStat, TEXT_CAP, Thread } from "./thread.ts";
+import { COMMANDS_MAX, DIFF_CAP, diffStat, QUEUE_MAX, RESTORE_REV_JUMP, TEXT_CAP, Thread } from "./thread.ts";
 
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 
@@ -361,5 +361,265 @@ describe("state", () => {
     expect(t.title).toBe("Fix the bug");
     expect(t.items).toHaveLength(1);
     expect(t.items[0]).toMatchObject({ kind: "notice", level: "info", text: "Slow: rate limited" });
+  });
+});
+
+describe("queue", () => {
+  test("messages wait oldest first, and every change of the queue is a new rev", () => {
+    const t = new Thread();
+    const a = t.enqueue("one");
+    const rev = t.rev;
+    const b = t.enqueue("two", ["src/a.ts"]);
+    expect(t.rev).toBeGreaterThan(rev);
+    expect(t.state().queued).toEqual([
+      { id: a, text: "one" },
+      { id: b, text: "two" },
+    ]);
+    expect(t.items).toHaveLength(0);
+
+    const before = t.rev;
+    expect(t.unqueue("nope")).toBe(false);
+    expect(t.rev).toBe(before);
+    expect(t.unqueue(a)).toBe(true);
+    expect(t.rev).toBe(before + 1);
+    expect(t.dequeue()).toEqual({ id: b, text: "two", files: ["src/a.ts"] });
+    expect(t.rev).toBe(before + 2);
+    expect(t.dequeue()).toBeUndefined();
+    expect(t.rev).toBe(before + 2);
+    expect(t.state().queued).toEqual([]);
+  });
+
+  test("at most 20 messages", () => {
+    const t = new Thread();
+    for (let i = 0; i < QUEUE_MAX; i++) t.enqueue(`m${i}`);
+    expect(() => t.enqueue("one too many")).toThrow("The queue is full");
+    expect(t.state().queued).toHaveLength(20);
+    t.clearQueue();
+    expect(t.state().queued).toEqual([]);
+    const rev = t.rev;
+    t.clearQueue(); // nothing to clear: no change
+    expect(t.rev).toBe(rev);
+  });
+
+  test("a failed turn and a closed session keep the queue", () => {
+    const t = new Thread();
+    t.startTurn("go");
+    t.enqueue("later");
+    t.failTurn("boom");
+    expect(t.state().queued).toHaveLength(1);
+    t.close("agent died");
+    expect(t.state().queued).toHaveLength(1);
+  });
+});
+
+describe("slash commands", () => {
+  test("available_commands_update fills state.commands", () => {
+    const t = new Thread();
+    expect(t.state().commands).toEqual([]);
+    const rev = t.rev;
+    t.apply({
+      sessionUpdate: "available_commands_update",
+      availableCommands: [
+        { name: "review", description: "Review the changes", input: { hint: "what to look at" } },
+        { name: "/compact", description: "" },
+        { name: "review", description: "duplicate" },
+        { name: "  ", description: "no name" },
+      ],
+    });
+    expect(t.state().commands).toEqual([
+      { name: "review", description: "Review the changes", hint: "what to look at" },
+      { name: "compact" },
+    ]);
+    expect(t.rev).toBeGreaterThan(rev);
+    expect(t.items).toHaveLength(0);
+  });
+
+  test("the list is capped at 300 and replaced as a whole", () => {
+    const t = new Thread();
+    t.apply({
+      sessionUpdate: "available_commands_update",
+      availableCommands: Array.from({ length: 400 }, (_, i) => ({ name: `c${i}`, description: "x" })),
+    });
+    expect(t.state().commands).toHaveLength(COMMANDS_MAX);
+    t.apply({ sessionUpdate: "available_commands_update", availableCommands: [] });
+    expect(t.state().commands).toEqual([]);
+  });
+});
+
+describe("serialise / restore", () => {
+  const roundTrip = (t: Thread) => Thread.restore(JSON.parse(JSON.stringify(t.serialise())));
+
+  function busyThread(): Thread {
+    const t = new Thread(() => 1000);
+    t.setConfigOptions([
+      { type: "select", id: "model", name: "Model", category: "model", currentValue: "fast", options: [{ value: "fast", name: "Fast" }] },
+    ]);
+    t.setModes({ currentModeId: "ask", availableModes: [{ id: "ask", name: "Ask" }] });
+    t.apply({ sessionUpdate: "available_commands_update", availableCommands: [{ name: "review", description: "Review" }] });
+    t.startTurn("first");
+    t.apply(agent("answer"));
+    t.endTurn("end_turn");
+    t.apply({ sessionUpdate: "session_info_update", title: "A title" });
+    t.apply({ sessionUpdate: "usage_update", used: 5, size: 50 });
+    t.startTurn("second");
+    t.apply({ sessionUpdate: "plan", entries: [{ content: "step", priority: "high", status: "in_progress" }] });
+    t.apply({ sessionUpdate: "tool_call", toolCallId: "c1", title: "Edit", kind: "edit", status: "in_progress" });
+    t.apply({ sessionUpdate: "tool_call", toolCallId: "c2", title: "Read", kind: "read", status: "completed" });
+    t.addPermission({ toolCall: { toolCallId: "c1", title: "Edit" }, options: [{ optionId: "yes", name: "Allow", kind: "allow_once" }] });
+    t.apply(agent("half an ans"));
+    t.enqueue("queued one", ["a.txt"]);
+    return t;
+  }
+
+  test("a thread saved in the middle of a turn comes back settled", () => {
+    const live = busyThread();
+    expect(live.activeTurn).toBe(true);
+    const back = roundTrip(live);
+
+    expect(back.activeTurn).toBe(false);
+    expect(back.items.map((i) => [i.id, i.kind])).toEqual(live.items.map((i) => [i.id, i.kind]));
+    expect(messages(back).map((m) => [m.role, m.text, m.streaming])).toEqual([
+      ["user", "first", false],
+      ["agent", "answer", false],
+      ["user", "second", false],
+      ["agent", "half an ans", false],
+    ]);
+    expect(back.get("c1")).toMatchObject({ kind: "tool", status: "failed", toolKind: "edit" });
+    expect(back.get("c2")).toMatchObject({ kind: "tool", status: "completed" });
+    expect(only(back, "permission")[0]).toMatchObject({ resolved: "cancelled", toolId: "c1" });
+    expect(back.hasPendingPermission()).toBe(false);
+    expect(only(back, "plan")[0]!.entries).toEqual([{ content: "step", priority: "high", status: "in_progress" }]);
+
+    const state = back.state();
+    expect(state).toMatchObject({ activeTurn: false, usage: { used: 5, size: 50 } });
+    expect(state.configOptions.map((o) => o.id)).toEqual(["model", "mode"]);
+    expect(state.commands).toEqual([{ name: "review", description: "Review" }]);
+    expect(state.queued).toEqual([{ id: live.queue[0]!.id, text: "queued one" }]);
+    expect(back.queue[0]!.files).toEqual(["a.txt"]);
+    expect(back.title).toBe("A title");
+    expect(back.items.every((i) => i.ts === 1000)).toBe(true);
+  });
+
+  test("revisions continue far above the stored ones, and what was settled counts as changed", () => {
+    const live = busyThread();
+    const seen = live.rev;
+    const back = roundTrip(live);
+    expect(back.rev).toBeGreaterThanOrEqual(seen + RESTORE_REV_JUMP);
+    // A page that polls with the rev it saw before the restart gets exactly the settled items.
+    const changed = back.snapshot(seen).items;
+    expect(changed.map((i) => i.id).sort()).toEqual([live.items.at(-1)!.id, "c1", only(live, "permission")[0]!.id].sort());
+    expect(changed.every((i) => i.rev > seen + RESTORE_REV_JUMP)).toBe(true);
+    // Untouched items keep their rev.
+    expect(back.items[0]!.rev).toBe(live.items[0]!.rev);
+  });
+
+  test("the restored thread keeps working: new ids do not collide, tools are found again", () => {
+    const back = roundTrip(busyThread());
+    const ids = new Set(back.items.map((i) => i.id));
+    back.startTurn("third");
+    back.apply(agent("more"));
+    back.apply({ sessionUpdate: "tool_call_update", toolCallId: "c2", title: "Read again" });
+    back.addPermission({ toolCall: { toolCallId: "c9", title: "New" }, options: [] });
+    const fresh = back.items.filter((i) => !ids.has(i.id));
+    expect(fresh.map((i) => i.kind)).toEqual(["message", "message", "tool", "permission"]);
+    expect(new Set(back.items.map((i) => i.id)).size).toBe(back.items.length);
+    expect(back.get("c2")).toMatchObject({ title: "Read again" });
+    const q = back.enqueue("another");
+    expect(back.queue.map((x) => x.id)).toEqual([back.queue[0]!.id, q]);
+    expect(new Set(back.queue.map((x) => x.id)).size).toBe(2);
+  });
+
+  test("a tool whose item id differs from its call id is still found after a restore", () => {
+    const t = new Thread();
+    t.apply(agent("x", "dup"));
+    t.apply({ sessionUpdate: "tool_call", toolCallId: "dup", title: "Tool", status: "completed" });
+    const itemId = only(t, "tool")[0]!.id;
+    expect(itemId).not.toBe("dup");
+    const back = roundTrip(t);
+    back.apply({ sessionUpdate: "tool_call_update", toolCallId: "dup", title: "Renamed" });
+    expect(only(back, "tool")).toHaveLength(1);
+    expect(back.get(itemId)).toMatchObject({ title: "Renamed" });
+  });
+
+  test("the error of a crashed session is kept, and reopen() clears it", () => {
+    const t = new Thread();
+    t.startTurn("x");
+    t.close("agent died");
+    const back = roundTrip(t);
+    expect(back.state().error).toBe("agent died");
+    expect(only(back, "notice")).toHaveLength(1);
+    const rev = back.rev;
+    back.reopen();
+    expect(back.state().error).toBeUndefined();
+    expect(back.rev).toBe(rev + 1);
+    back.close("died again");
+    expect(only(back, "notice").map((n) => n.text)).toEqual(["agent died", "died again"]);
+  });
+
+  test("damaged data: bad items are dropped, garbage is refused", () => {
+    const data = JSON.parse(JSON.stringify(busyThread().serialise()));
+    data.items.push(null, { id: 5, kind: "message" }, { id: "x1", kind: "unknown" }, { id: "x2", kind: "message", role: "agent" });
+    data.items.push({ id: "c2", kind: "notice", level: "info", text: "duplicate id" });
+    data.items.push({ id: "ok", kind: "notice", level: "weird", text: "kept", rev: "NaN" });
+    data.queue = [{ id: "q1" }, "junk", { id: "q2", text: "fine", files: [3, "f.txt"] }];
+    data.commands = "nope";
+    data.configOptions = [{ id: "broken" }, null];
+    data.modes = { currentModeId: 1 };
+    data.usage = "lots";
+    const back = Thread.restore(data);
+    expect(back.items.map((i) => i.id)).not.toContain("x1");
+    expect(back.items.at(-1)).toMatchObject({ id: "ok", level: "info", text: "kept", rev: 0 });
+    expect(back.items.filter((i) => i.id === "c2")).toHaveLength(1);
+    expect(back.queue).toEqual([{ id: "q2", text: "fine", files: ["f.txt"] }]);
+    expect(back.state()).toMatchObject({ commands: [], configOptions: [] });
+    expect(back.state().usage).toBeUndefined();
+
+    for (const bad of [null, 7, "text", [], {}, { items: "no" }]) expect(() => Thread.restore(bad)).toThrow("not a stored thread");
+    expect(Thread.restore({ items: [] }).items).toEqual([]);
+  });
+
+  test("onChange fires for every change that should be saved", () => {
+    const t = new Thread();
+    let n = 0;
+    t.onChange = () => n++;
+    const step = (fn: () => void) => {
+      const before = n;
+      fn();
+      return n > before;
+    };
+    expect(step(() => t.startTurn("x"))).toBe(true);
+    expect(step(() => t.apply(agent("y")))).toBe(true);
+    expect(step(() => t.apply({ sessionUpdate: "usage_update", used: 1, size: 2 }))).toBe(true);
+    expect(step(() => t.apply({ sessionUpdate: "session_info_update", title: "T" }))).toBe(true);
+    expect(step(() => t.enqueue("q"))).toBe(true);
+    expect(step(() => t.endTurn("end_turn"))).toBe(true);
+    expect(step(() => t.setConfigOptions([]))).toBe(true);
+    expect(step(() => t.snapshot())).toBe(false);
+    expect(step(() => t.serialise())).toBe(false);
+  });
+});
+
+describe("replayed history (session/load)", () => {
+  test("replayed items are not added again; session-wide state still is", () => {
+    const t = new Thread();
+    t.startTurn("question");
+    t.apply(agent("answer"));
+    t.endTurn("end_turn");
+    const before = t.items.length;
+    const replay = (u: SessionUpdate) => t.apply(u, true);
+    replay({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "question" } });
+    replay(agent("answer"));
+    replay(thought("hm"));
+    replay({ sessionUpdate: "tool_call", toolCallId: "old", title: "Old tool" });
+    replay({ sessionUpdate: "tool_call_update", toolCallId: "old", status: "completed" });
+    replay({ sessionUpdate: "plan", entries: [{ content: "old", priority: "low", status: "completed" }] });
+    expect(t.items).toHaveLength(before);
+
+    replay({ sessionUpdate: "session_info_update", title: "Old title" });
+    replay({ sessionUpdate: "usage_update", used: 9, size: 10 });
+    replay({ sessionUpdate: "available_commands_update", availableCommands: [{ name: "x", description: "X" }] });
+    expect(t.title).toBe("Old title");
+    expect(t.state()).toMatchObject({ usage: { used: 9, size: 10 }, commands: [{ name: "x", description: "X" }] });
+    expect(t.items).toHaveLength(before);
   });
 });
