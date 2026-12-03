@@ -404,7 +404,8 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .acard-h { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 12px; border: 0; background: transparent; cursor: pointer; text-align: left; font-size: 13.5px; }
 .acard-h:hover { background: rgba(var(--ink), .04); }
 .acard-h .agenticon { width: 18px; height: 18px; flex: none; }
-.acard-h .nm { font-weight: 500; }
+.acard-h .nm { font-weight: 500; flex: none; }
+.acard-h .acct { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--mfg); }
 .acard-h .state { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mfg); }
 .acard-h .state i { width: 7px; height: 7px; border-radius: 50%; background: #e0a100; }
 .acard-h .state.ok i { background: #3fb950; }

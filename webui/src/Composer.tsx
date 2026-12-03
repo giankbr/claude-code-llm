@@ -142,8 +142,8 @@ export function Composer(props: {
               {props.mode === "launch" && props.agents && (
                 <Dropdown
                   trigger={(o) => <button className="pill agentpill"><AgentIcon agent={props.agentId} /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
-                  width={230}
-                  items={props.agents.map((a) => ({ label: a.name, icon: <AgentIcon agent={a.id} />, sub: a.available ? undefined : (a.reason || "Not installed"), disabled: !a.available, on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
+                  width={240}
+                  items={props.agents.map((a) => ({ label: a.name, icon: <AgentIcon agent={a.id} />, sub: a.available ? a.detail : (a.reason || "Not installed"), disabled: !a.available, on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
                 />
               )}
               {props.mode === "thread" && configPills.map((c) => (

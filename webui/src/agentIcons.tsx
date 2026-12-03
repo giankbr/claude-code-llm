@@ -19,7 +19,7 @@ const MARKS: Record<string, Mark> = {
 /** The logo for an agent id ("claude", "codex", ...); a terminal prompt for the shell and a spark for anything unknown. */
 export function AgentIcon({ agent, className, style }: { agent?: string; className?: string; style?: CSSProperties }): JSX.Element {
   const id = (agent ?? "").toLowerCase();
-  const key = Object.keys(MARKS).find((k) => id === k || id.startsWith(k + "-") || id.startsWith(k + "_"));
+  const key = Object.keys(MARKS).find((k) => id === k || id.startsWith(k + "-") || id.startsWith(k + "_") || (id.startsWith(k) && /^\d+$/.test(id.slice(k.length))));
   const cls = "agenticon" + (key ? " ai-" + key : "") + (className ? " " + className : "");
   if (!key) {
     const shell = id === "bash" || id === "shell" || id === "zsh";

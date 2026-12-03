@@ -198,13 +198,16 @@ function AgentsSection() {
       <div className="shead"><span>Installed agents</span><button className="btn sm" onClick={recheck} disabled={busy}>{busy ? "Checking…" : "Check again"}</button></div>
       <div className="alist">
         {agents.map((a) => {
-          const setup = SETUP[a.id];
+          // A Claude profile installs like Claude and signs in with its own config folder.
+          const base = SETUP[a.id] ?? (a.login ? SETUP.claude : undefined);
+          const setup = base && a.login ? { ...base, login: a.login } : base;
           const shown = open === a.id || (!a.available && open === null && agents.find((x) => !x.available)?.id === a.id);
           return (
             <div key={a.id} className="acard">
               <button className="acard-h" onClick={() => setOpen(shown ? "" : a.id)}>
                 <AgentIcon agent={a.id} />
                 <span className="nm">{a.name}</span>
+                {a.detail && <span className="acct">{a.detail}</span>}
                 {st.defaultAgent === a.id && <span className="tag">Default</span>}
                 <span className={"state " + (a.available ? "ok" : "warn")}><i />{a.available ? "Ready" : "Needs setup"}</span>
                 <Icon.chevron className={"chev" + (shown ? " flip" : "")} />

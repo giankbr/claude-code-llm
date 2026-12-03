@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { AgentInfo, Transport } from "../protocol.ts";
 
@@ -27,6 +28,8 @@ type Entry = {
    * answer never blocks a start that would work.
    */
   signedOut?: () => Promise<string | undefined>;
+  detail?: () => string | undefined;
+  login?: string;
 };
 
 function isExecutable(file: string): boolean {
@@ -94,13 +97,13 @@ const SIGN_IN_TIMEOUT_MS = 3_000;
  * or other output all mean "unknown", which counts as signed in — a real
  * launch then decides.
  */
-export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS): Promise<boolean> {
+export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS, configDir?: string): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       const child = execFile(
         bin,
         ["auth", "status", "--json"],
-        { timeout: timeoutMs, encoding: "utf8", maxBuffer: 1024 * 1024, windowsHide: true },
+        { timeout: timeoutMs, encoding: "utf8", maxBuffer: 1024 * 1024, windowsHide: true, env: configDir ? { ...process.env, CLAUDE_CONFIG_DIR: configDir } : process.env },
         (err, stdout) => {
           if (!err || (err as { code?: unknown }).code !== 1) return resolve(false);
           try {
@@ -121,15 +124,79 @@ export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS): Pr
 
 const signInChecks = new Map<string, { at: number; signedOut: Promise<boolean> }>();
 
-/** `claudeSignedOut` for the `claude` on PATH, cached for about a minute. */
-function claudeSignedOutCached(): Promise<boolean> {
+/** `claudeSignedOut` for the `claude` on PATH (and one profile folder), cached for about a minute. */
+function claudeSignedOutCached(configDir?: string): Promise<boolean> {
   const bin = which("claude");
   if (!bin) return Promise.resolve(false);
-  const hit = signInChecks.get(bin);
+  const key = `${bin}\n${configDir ?? ""}`;
+  const hit = signInChecks.get(key);
   if (hit && Date.now() - hit.at < SIGN_IN_CACHE_MS) return hit.signedOut;
-  const signedOut = claudeSignedOut(bin);
-  signInChecks.set(bin, { at: Date.now(), signedOut });
+  const signedOut = claudeSignedOut(bin, SIGN_IN_TIMEOUT_MS, configDir);
+  signInChecks.set(key, { at: Date.now(), signedOut });
   return signedOut;
+}
+
+/** The account email recorded in a Claude config file, or undefined. */
+function claudeAccount(file: string): string | undefined {
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as { oauthAccount?: { emailAddress?: unknown } };
+    const email = parsed.oauthAccount?.emailAddress;
+    return typeof email === "string" && email ? email : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type ClaudeProfile = { id: string; dir: string };
+
+const SHELL_FILES = [".zshenv", ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".profile"];
+const PROFILE_ALIAS = /^\s*alias\s+([A-Za-z][\w-]*)=(['"])\s*CLAUDE_CONFIG_DIR=(\S+)\s+claude\s*\2\s*(?:#.*)?$/;
+
+/**
+ * Extra Claude accounts set up the usual way: a shell alias such as
+ * `alias claude2='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'`. The alias name
+ * becomes the agent id. Aliases whose folder does not exist are skipped.
+ */
+export function claudeProfiles(text: string, home: string, taken: ReadonlySet<string> = new Set()): ClaudeProfile[] {
+  const out: ClaudeProfile[] = [];
+  const seen = new Set<string>();
+  for (const line of text.split("\n")) {
+    const m = PROFILE_ALIAS.exec(line);
+    if (!m) continue;
+    const id = m[1] ?? "";
+    const raw = (m[3] ?? "").replace(/^["']|["']$/g, "");
+    const dir = path.resolve(raw.replace(/^(\$HOME|\$\{HOME\}|~)(?=\/|$)/, home));
+    if (!id || taken.has(id) || seen.has(id) || !path.isAbsolute(dir) || dir.includes("$")) continue;
+    try { if (!statSync(dir).isDirectory()) continue; } catch { continue; }
+    seen.add(id);
+    out.push({ id, dir });
+  }
+  return out;
+}
+
+function profileEntries(taken: ReadonlySet<string>): Entry[] {
+  const home = os.homedir();
+  let text = "";
+  for (const name of SHELL_FILES) {
+    try { text += readFileSync(path.join(home, name), "utf8") + "\n"; } catch { /* not there */ }
+  }
+  return claudeProfiles(text, home, taken).map((p): Entry => {
+    const n = /^claude[-_]?(\d+)$/i.exec(p.id);
+    return {
+      id: p.id,
+      name: n ? `Claude ${n[1]}` : `Claude (${p.id})`,
+      transport: "acp",
+      // The adapter is the same; only the config folder differs, passed through env(1).
+      resolve: () => {
+        const r = npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION);
+        if ("reason" in r) return r;
+        return { launch: { command: "/usr/bin/env", args: [`CLAUDE_CONFIG_DIR=${p.dir}`, r.launch.command, ...r.launch.args] } };
+      },
+      signedOut: async () => ((await claudeSignedOutCached(p.dir)) ? `Not signed in. Run \`${p.id} auth login\` in a terminal.` : undefined),
+      detail: () => claudeAccount(path.join(p.dir, ".claude.json")),
+      login: `CLAUDE_CONFIG_DIR="${p.dir}" claude auth login`,
+    };
+  });
 }
 
 const BUILT_IN: Entry[] = [
@@ -139,6 +206,7 @@ const BUILT_IN: Entry[] = [
     transport: "acp",
     resolve: () => npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION),
     signedOut: async () => ((await claudeSignedOutCached()) ? CLAUDE_SIGNED_OUT : undefined),
+    detail: () => claudeAccount(process.env.CLAUDE_CONFIG_DIR ? path.join(process.env.CLAUDE_CONFIG_DIR, ".claude.json") : path.join(os.homedir(), ".claude.json")),
   },
   {
     id: "codex",
@@ -191,7 +259,11 @@ function overrides(): Entry[] {
 function entries(): Entry[] {
   const extra = overrides();
   const replaced = new Set(extra.map((e) => e.id));
-  return [...BUILT_IN.filter((e) => !replaced.has(e.id)), ...extra];
+  const base = BUILT_IN.filter((e) => !replaced.has(e.id));
+  const taken = new Set([...BUILT_IN.map((e) => e.id), ...replaced]);
+  // Claude profiles sit right after Claude itself.
+  const at = base.findIndex((e) => e.id === "claude") + 1;
+  return [...base.slice(0, at), ...profileEntries(taken), ...base.slice(at), ...extra];
 }
 
 /** The catalog with availability, for `GET /api/agents`. */
@@ -200,6 +272,9 @@ export async function listAgents(): Promise<AgentInfo[]> {
     entries().map(async (e): Promise<AgentInfo> => {
       const r = await e.resolve();
       const info: AgentInfo = { id: e.id, name: e.name, transport: e.transport, available: "launch" in r };
+      const detail = e.detail?.();
+      if (detail) info.detail = detail;
+      if (e.login) info.login = e.login;
       if ("reason" in r) info.reason = r.reason;
       else {
         const reason = await e.signedOut?.();

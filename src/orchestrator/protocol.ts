@@ -16,6 +16,10 @@ export type AgentInfo = {
   available: boolean;
   /** Why it is not available, e.g. "opencode is not installed". */
   reason?: string;
+  /** What tells this entry apart from its siblings, e.g. the signed-in account of a Claude profile. */
+  detail?: string;
+  /** Terminal command that signs this entry in, when it differs from the agent's usual one. */
+  login?: string;
 };
 
 /** Per-session git worktree + branch (T3 "every thread on its own branch"). */

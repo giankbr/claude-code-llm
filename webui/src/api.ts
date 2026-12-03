@@ -2,7 +2,7 @@
 // Every route is 127.0.0.1-only and same-origin; the React app is served by the
 // same server, so plain fetch to a relative path works.
 
-export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; available: boolean; reason?: string };
+export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; available: boolean; reason?: string; detail?: string; login?: string };
 
 export type SessionMeta = {
   id: string;

@@ -45,3 +45,23 @@ describe("claudeSignedOut", () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 });
+
+describe("claudeProfiles", () => {
+  test("reads CLAUDE_CONFIG_DIR aliases whose folder exists, and skips the rest", async () => {
+    const { claudeProfiles } = await import("./catalog.ts");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(path.join(dir, ".claude-work"));
+    const text = [
+      "alias claude2='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'",
+      'alias cw="CLAUDE_CONFIG_DIR=~/.claude-work claude" # work',
+      "alias claude3='CLAUDE_CONFIG_DIR=$HOME/.claude-gone claude'",
+      "alias claude='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'",
+      "alias ll='ls -la'",
+      "# alias old='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'",
+    ].join("\n");
+    expect(claudeProfiles(text, dir, new Set(["claude"]))).toEqual([
+      { id: "claude2", dir: path.join(dir, ".claude-work") },
+      { id: "cw", dir: path.join(dir, ".claude-work") },
+    ]);
+  });
+});
