@@ -116,22 +116,42 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   return <button role="switch" aria-checked={on} aria-label={label} className={"toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><i /></button>;
 }
 
-// Searchable list of the fonts installed on this machine, each shown in its own face.
+// The installed fonts are fetched once per page load and shared by every picker.
+let fontsOnce: Promise<FontFamily[]> | null = null;
+function loadFonts(): Promise<FontFamily[]> {
+  fontsOnce ??= api.fonts().then((r) => r.fonts).catch((err) => { fontsOnce = null; throw err; });
+  return fontsOnce;
+}
+
+/** `value`, but only after it has stopped changing for `ms`. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = window.setTimeout(() => setV(value), ms); return () => window.clearTimeout(t); }, [value, ms]);
+  return v;
+}
+
+const FONT_ROWS = 40;
+
+// Searchable list of the fonts installed on this machine. Each row is drawn in its
+// own face, which makes the browser load that font, so the list stays short and
+// the search waits for a pause in typing.
 function FontPicker({ value, onPick }: { value: string; onPick: (family: string) => void }) {
   const [open, setOpen] = useState(false);
   const [fonts, setFonts] = useState<FontFamily[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
+  const query = useDebounced(q, 160);
   const [monoOnly, setMonoOnly] = useState(true);
   const ref = useOutside(() => setOpen(false));
-  useEffect(() => {
-    if (!open || fonts) return;
-    api.fonts().then((r) => setFonts(r.fonts)).catch(() => setFailed(true));
-  }, [open, fonts]);
-  const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return (fonts ?? []).filter((f) => (!monoOnly || f.mono) && words.every((w) => f.family.toLowerCase().includes(w))).slice(0, 200);
-  }, [fonts, q, monoOnly]);
+  // Start reading as soon as the picker is on screen, not when it is opened.
+  useEffect(() => { loadFonts().then(setFonts, () => setFailed(true)); }, []);
+  // The server keeps adding families for a few seconds after it starts, so each opening asks again (it answers from memory).
+  useEffect(() => { if (open) api.fonts().then((r) => { if (r.fonts.length) setFonts(r.fonts); }).catch(() => {}); }, [open]);
+  const match = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return (fonts ?? []).filter((f) => (!monoOnly || f.mono) && words.every((w) => f.family.toLowerCase().includes(w)));
+  }, [fonts, query, monoOnly]);
+  const shown = match.slice(0, FONT_ROWS);
   return (
     <div ref={ref} className="fontpick">
       <button className="sselect fontpick-b" onClick={() => setOpen((v) => !v)} style={value ? { fontFamily: `"${value}", var(--fmono)` } : undefined}>
@@ -140,7 +160,7 @@ function FontPicker({ value, onPick }: { value: string; onPick: (family: string)
       {open && (
         <div className="menu fontpick-m">
           <div className="skfind"><Icon.search /><input autoFocus placeholder="Search fonts…" value={q} onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) { onPick(shown[0].family); setOpen(false); } }} /></div>
+            onKeyDown={(e) => { if (e.key === "Enter" && q === query && shown[0]) { onPick(shown[0].family); setOpen(false); } }} /></div>
           <label className="fontpick-o"><input type="checkbox" checked={monoOnly} onChange={(e) => setMonoOnly(e.target.checked)} /> Monospace only</label>
           <div className="fontpick-l">
             {shown.map((f) => (
@@ -149,9 +169,10 @@ function FontPicker({ value, onPick }: { value: string; onPick: (family: string)
                 {f.family === value && <Icon.check className="tick" />}
               </button>
             ))}
+            {match.length > shown.length && <div className="notice" style={{ padding: "8px 10px" }}>{match.length - shown.length} more. Type to narrow the list.</div>}
             {!fonts && !failed && <div className="notice" style={{ padding: 10 }}>Reading installed fonts…</div>}
             {failed && <div className="notice" style={{ padding: 10 }}>Could not list the fonts. Restart Maestro and try again.</div>}
-            {fonts && shown.length === 0 && <div className="notice" style={{ padding: 10 }}>{fonts.length ? "No font matches." : "No installed fonts were found."}</div>}
+            {fonts && match.length === 0 && <div className="notice" style={{ padding: 10 }}>{fonts.length ? "No font matches." : "No installed fonts were found."}</div>}
           </div>
         </div>
       )}
@@ -237,17 +258,18 @@ function SkillsSection() {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
+  const query = useDebounced(q, 160);
   const [src, setSrc] = useState("All");
   useEffect(() => { api.skills().then((r) => setSkills(r.skills)).catch(() => setFailed(true)); }, []);
   const sources = useMemo(() => ["All", ...new Set((skills ?? []).map((x) => x.source))], [skills]);
   const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return (skills ?? []).filter((x) => {
       if (src !== "All" && x.source !== src) return false;
       const hay = `${x.name} ${x.description} ${x.plugin ?? ""}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
-  }, [skills, q, src]);
+  }, [skills, query, src]);
   if (failed) return <div className="notice" style={{ padding: "14px 0" }}>Could not read the skills on this machine. Restart Maestro and try again.</div>;
   return (
     <>

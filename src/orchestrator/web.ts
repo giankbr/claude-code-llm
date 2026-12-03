@@ -186,6 +186,8 @@ function daemonStatus(message: string): number {
 export async function runWeb(port = 4123): Promise<http.Server> {
   await ensureDaemon();
   let client = await OrchestratorClient.connect();
+  // Listing fonts can take seconds the first time; start now so the settings page finds it ready.
+  void listFonts().catch(() => {});
   let reconnecting: Promise<OrchestratorClient> | null = null;
   /** The daemon connection, restarting the daemon and reconnecting when it went away. */
   const live = (): Promise<OrchestratorClient> => {

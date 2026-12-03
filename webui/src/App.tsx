@@ -121,7 +121,6 @@ function Sidebar() {
           </div>
         )}
       </div>
-      <div className="side-foot">Maestro</div>
     </aside>
   );
 }
