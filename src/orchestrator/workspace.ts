@@ -6,6 +6,7 @@ import { gitLog, mergePr, MERGE_METHODS, prDetails, type MergeMethod } from "./g
 import { listOpenApps, openInApp } from "./openapp.ts";
 import type { SessionMeta } from "./protocol.ts";
 import { readScripts } from "./scripts.ts";
+import { detectCheck } from "./checks.ts";
 import { WorkspaceNotFound, type WorkspaceDeps } from "./wsproc.ts";
 
 export { listBranches, switchBranch } from "./branches.ts";
@@ -87,7 +88,7 @@ export async function handleWorkspaceRouteWith(
         return { status: 200, data: await openInApp(folder, b.app, b.path, deps.open ?? {}) };
       }
       case "/api/scripts":
-        return { status: 200, data: await readScripts(folder) };
+        return { status: 200, data: { ...(await readScripts(folder)), check: await detectCheck(folder) } };
       case "/api/git/branches":
         return { status: 200, data: await listBranches(folder, deps) };
       default: {

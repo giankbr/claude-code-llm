@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Role, ThreadItem } from "../protocol.ts";
 import { mergeSettings, defaultSettings } from "../settings.ts";
-import { changedPaths, handoffPreface, handoffTranscript, matchOption, mentionedRole, pickRole, reviewIsClean, rolePreface } from "./roles.ts";
+import { changedPaths, feedbackPrompt, forwardedFindings, handoffPreface, handoffTranscript, lastUserText, matchOption, mentionedRole, pickRole, reviewFindings, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 
 const roles: Role[] = [
   { id: "coder", name: "Coder", agent: "claude", when: "implement, fix, refactor" },
@@ -59,6 +59,73 @@ test("a clean review is not sent back", () => {
   expect(reviewIsClean("No issues")).toBe(true);
   expect(reviewIsClean("**No issues** found.")).toBe(true);
   expect(reviewIsClean("- auth.ts: token never expires")).toBe(false);
+  expect(reviewIsClean("No issues found.")).toBe(true);
+});
+
+test("the review task lists the files, asks for the diff only and for labelled findings", () => {
+  const task = reviewTask(["src/a.ts", "src/b.ts"]);
+  expect(task).toContain("- src/a.ts\n- src/b.ts");
+  expect(task).toContain("git diff");
+  expect(task).toContain("correctness, security or data loss");
+  expect(task).toContain("Skip style, naming");
+  expect(task).toContain("[high]");
+  expect(task).toContain('"No issues found."');
+  expect(reviewIsClean("No issues found.")).toBe(true);
+  expect(reviewTask(Array.from({ length: 45 }, (_, i) => `f${i}.ts`))).toContain("- and 5 more");
+});
+
+test("findings are read with their level in any common shape", () => {
+  const text = [
+    "Here is what I found:",
+    "",
+    "- [high] src/auth.ts: token never expires",
+    "  it is accepted forever",
+    "- **Medium**: src/db.ts drops the last row",
+    "1. (low) src/ui.ts: typo in a label",
+    "LOW - src/x.ts: unlikely race",
+    "High level overview: fine",
+    "",
+    "Overall the change is fine.",
+  ].join("\n");
+  expect(reviewFindings(text)).toEqual([
+    { level: "high", text: "src/auth.ts: token never expires\nit is accepted forever" },
+    { level: "medium", text: "src/db.ts drops the last row" },
+    { level: "low", text: "src/ui.ts: typo in a label" },
+    { level: "low", text: "src/x.ts: unlikely race" },
+  ]);
+});
+
+test("only high and medium findings are sent back", () => {
+  const mixed = "[high] a.ts: crash on empty input\n[low] b.ts: odd name\n[medium] c.ts: lost write when offline";
+  expect(forwardedFindings(mixed)).toBe("- [high] a.ts: crash on empty input\n- [medium] c.ts: lost write when offline");
+  const prompt = feedbackPrompt("Reviewer", "codex", mixed);
+  expect(prompt).toStartWith("Review from Reviewer (codex):");
+  expect(prompt).toContain("crash on empty input");
+  expect(prompt).not.toContain("odd name");
+  expect(feedbackPrompt("Reviewer", "codex", "[low] b.ts: odd name\n[low] c.ts: nit")).toBe("");
+  expect(feedbackPrompt("Reviewer", "codex", "No issues found.")).toBe("");
+  expect(feedbackPrompt("Reviewer", "codex", "")).toBe("");
+  expect(feedbackPrompt("Reviewer", "codex", "- auth.ts: token never expires")).toContain("- auth.ts: token never expires");
+});
+
+test("the last user message is found for matching automatic follow-ups", () => {
+  expect(lastUserText([msg("user", "one"), msg("agent", "a"), msg("user", "  two "), msg("agent", "b")])).toBe("two");
+  expect(lastUserText([msg("agent", "a")])).toBe("");
+});
+
+test("check settings are validated and dropped when empty", () => {
+  const base = defaultSettings();
+  const on = mergeSettings(base, { checks: { on: true, command: " npm run lint ", rounds: 3, format: "npx prettier --write" } });
+  expect(on.checks).toEqual({ on: true, command: "npm run lint", rounds: 3, format: "npx prettier --write" });
+  expect(mergeSettings(on, { theme: "light" }).checks).toEqual(on.checks);
+  expect(mergeSettings(on, { checks: { command: "" } }).checks).toEqual({ on: true, rounds: 3, format: "npx prettier --write" });
+  expect(mergeSettings(on, { checks: { on: false, command: null, rounds: null, format: "" } }).checks).toBeUndefined();
+  expect(mergeSettings(on, { checks: null }).checks).toBeUndefined();
+  expect(() => mergeSettings(base, { checks: { rounds: 0 } })).toThrow();
+  expect(() => mergeSettings(base, { checks: { rounds: 9 } })).toThrow();
+  expect(() => mergeSettings(base, { checks: { on: "yes" } })).toThrow();
+  expect(() => mergeSettings(base, { checks: { command: "a\nb" } })).toThrow();
+  expect(() => mergeSettings(base, { checks: "on" })).toThrow();
 });
 
 test("settings keep valid roles and drop a review role that does not exist", () => {

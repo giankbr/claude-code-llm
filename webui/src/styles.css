@@ -371,6 +371,8 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .stepper button:disabled { opacity: .35; cursor: default; }
 .stepper span { min-width: 62px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .sselect { height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--box); padding: 0 10px; font-size: 13px; min-width: 180px; }
+.sinput { height: 32px; width: 260px; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--box); padding: 0 10px; font-size: 12.5px; font-family: var(--fmono); color: var(--fg); }
+.sinput::placeholder { color: var(--mfg); }
 
 .app.tight .dpanel { position: fixed; z-index: 40; top: 38px; right: 0; bottom: 0; width: min(400px, 100vw); box-shadow: var(--shadow-pop); }
 @media (max-width: 820px) {
