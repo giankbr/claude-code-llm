@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import type { SessionMeta, ThreadItem } from "./api";
 import type { ThreadData } from "./store";
@@ -189,6 +189,30 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   };
 
+  // Find in thread: Cmd/Ctrl+F, or the "podyum:find" event from the palette.
+  const [find, setFind] = useState<{ q: string; at: number } | null>(null);
+  const findInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const open = () => { setFind((f) => f ?? { q: "", at: 0 }); requestAnimationFrame(() => { findInput.current?.focus(); findInput.current?.select(); }); };
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); open(); } };
+    window.addEventListener("keydown", key);
+    window.addEventListener("podyum:find", open);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("podyum:find", open); };
+  }, []);
+  const needle = find?.q.trim().toLowerCase() ?? "";
+  const hits = useMemo(() => {
+    if (!needle) return [] as string[];
+    const has = (t?: string) => !!t && t.toLowerCase().includes(needle);
+    return items.filter((it) => (it.kind === "message" && has(it.text)) || (it.kind === "tool" && (has(it.title) || has(it.detail))) || (it.kind === "notice" && has(it.text))).map((it) => it.id);
+  }, [items, needle]);
+  const at = hits.length ? ((find?.at ?? 0) % hits.length + hits.length) % hits.length : 0;
+  const hitId = hits[at];
+  useEffect(() => {
+    if (!hitId) return;
+    bodyRef.current?.querySelector(`[data-iid="${CSS.escape(hitId)}"]`)?.scrollIntoView({ block: "center" });
+  }, [hitId]);
+  const step = (d: number) => setFind((f) => (f ? { ...f, at: f.at + d } : f));
+
   const exited = meta && meta.status === "exited";
   const busy = !!data?.state.activeTurn;
   let turnStart = 0;
@@ -196,9 +220,20 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
   const blocked = items.some((it) => it.kind === "permission" && !it.resolved);
   return (
     <div className="body" ref={bodyRef} onScroll={onScroll}>
+      {find && (
+        <div className="findbar">
+          <Icon.search />
+          <input ref={findInput} value={find.q} placeholder="Find in this thread" onChange={(e) => setFind({ q: e.target.value, at: 0 })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); } else if (e.key === "Escape") { e.preventDefault(); setFind(null); } }} />
+          <span className="findn">{needle ? (hits.length ? `${at + 1} of ${hits.length}` : "No matches") : ""}</span>
+          <button className="iconbtn" title="Previous match (Shift+Enter)" disabled={!hits.length} onClick={() => step(-1)}><Icon.chevron style={{ transform: "rotate(180deg)" }} /></button>
+          <button className="iconbtn" title="Next match (Enter)" disabled={!hits.length} onClick={() => step(1)}><Icon.chevron /></button>
+          <button className="iconbtn" title="Close (Esc)" onClick={() => setFind(null)}><Icon.x /></button>
+        </div>
+      )}
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
-        {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} live={busy} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {rows.map((r) => "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && !items.some((it) => it.kind === "notice" && it.text === data.state.error) && <ErrorNote text={data.state.error} />}

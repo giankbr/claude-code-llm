@@ -313,6 +313,8 @@ export type Request =
   | { id: string; type: "handoff"; sessionId: string; agent: string; /** Model to select in the new thread. */ model?: string; /** Folder the new thread works in, when it is not the old one. */ cwd?: string }
   /** Plan limits of every Claude account, asked from the agents themselves. Kept for three minutes unless `refresh`. */
   | { id: string; type: "limits"; refresh?: boolean }
+  /** A second thread that starts from this one's conversation; the first goes on. */
+  | { id: string; type: "fork"; sessionId: string; model?: string }
   /** Recent conversations of the Claude CLI on this machine. */
   | { id: string; type: "claudeHistory" }
   /** Bring one of them in as a thread. `sessionId` is the Claude CLI's id of the conversation. */

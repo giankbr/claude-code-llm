@@ -549,6 +549,26 @@ export class SessionManager {
     return next;
   }
 
+  /**
+   * A second thread that starts from this one's conversation: same agent and
+   * folder, and it gets the conversation with the user's next message. The
+   * first thread goes on as it was, so two directions can be tried.
+   */
+  async fork(id: string, model?: unknown): Promise<AcpSession> {
+    const old = this.acp(id);
+    if (old.task && old.task.kind !== "handoff") throw new Error("Fork the thread this session works for");
+    const meta = old.meta();
+    const name = meta.title || meta.name;
+    const next = await this.spawnAcp(
+      // No worktree of its own: it works in the same folder, and removing it must not remove the first thread's worktree.
+      { agent: old.agent, cwd: old.cwd, name: name ? `${name} (fork)` : undefined, transport: "acp" },
+      { preface: handoffPreface(old.agent, old.thread.items), model: typeof model === "string" && model ? model : undefined }
+    );
+    next.thread.notice("info", `Forked from ${old.id}. ${next.agent} gets the conversation so far with your next message.`);
+    this.adopt(next);
+    return next;
+  }
+
   /** Put text into a session's input: PTY stdin, or a new turn for a structured session. */
   private deliver(sessionId: string, text: string, quiet = false): void {
     const target = this.sessions.get(sessionId);

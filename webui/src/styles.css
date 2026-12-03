@@ -508,7 +508,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .tool.failed .tool-h .tt { color: var(--mfg); }
 .tool.failed .tool-h .st { color: var(--destructive); }
 .tool.failed .tool-h .ti { color: var(--destructive); }
-.thread .msg:has(> .tool:not(.card)) + .msg:has(> .tool:not(.card)) { margin-top: -10px; }
+.thread .frow:has(> .msg > .tool:not(.card)) + .frow:has(> .msg > .tool:not(.card)) { margin-top: -10px; }
 
 /* The agent is working: a quiet line at the end of the conversation. */
 .working { display: flex; align-items: center; gap: 9px; padding: 4px 7px; font-size: 13px; color: var(--mfg); }
@@ -727,3 +727,13 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .task-foot .linkbtn:hover:not(:disabled) { color: var(--fg); text-decoration: none; }
 .task-foot .linkbtn.strong { color: #e3a008; font-weight: 500; }
 .task-foot .linkbtn:disabled { cursor: default; opacity: .7; }
+
+/* Thread rows, find in thread and palette commands */
+.frow:empty { display: none; }
+.frow.hit { border-radius: 10px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2f67f6) 55%, transparent); }
+.findbar { position: sticky; top: 10px; z-index: 5; margin: 10px 16px -46px auto; width: 360px; max-width: calc(100% - 32px); height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; background: var(--popover); border: 1px solid var(--popover-edge); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.findbar > svg { width: 14px; height: 14px; color: var(--mfg); flex: none; }
+.findbar input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font-size: 13px; }
+.findbar .findn { font-size: 12px; color: var(--mfg); white-space: nowrap; }
+.findbar .iconbtn:disabled { opacity: .35; cursor: default; }
+.ores.cmd .t svg { width: 12px; height: 12px; color: var(--mfg); }

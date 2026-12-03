@@ -27,6 +27,8 @@ export function Composer(props: {
   role?: string;
   onRole?: (id: string) => void;
   folderLabel?: string;
+  /** Thread mode: what the user sent before, oldest first, for recall with the up arrow. */
+  recall?: string[];
   onHome?: () => void;
   onPickFolder?: () => void;
   worktree?: boolean;
@@ -73,6 +75,8 @@ export function Composer(props: {
   const [text, setText] = useState("");
   const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
+  // How far back the recalled prompt is: -1 is the user's own text, 0 the last prompt sent.
+  const back = useRef(-1);
   const activeTurn = props.state?.activeTurn ?? false;
 
   // @-file mention (thread mode only, needs a session to list files)
@@ -121,7 +125,7 @@ export function Composer(props: {
     if (!t) return;
     const files = [...picked.current].filter((p) => t.includes("@" + p));
     props.onSend(t, files.length ? files : undefined);
-    setText(""); setMention(null); setFiles([]); picked.current.clear();
+    setText(""); setMention(null); setFiles([]); picked.current.clear(); back.current = -1;
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (mention && files.length) {
@@ -129,6 +133,17 @@ export function Composer(props: {
       if (e.key === "ArrowUp") { e.preventDefault(); setFsel((i) => Math.max(i - 1, 0)); return; }
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickFile(files[fsel]); return; }
       if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
+    }
+    const past = props.recall ?? [];
+    const el = ta.current;
+    if (e.key === "ArrowUp" && past.length && el && el.selectionStart === 0 && el.selectionEnd === 0 && (!text || back.current >= 0) && back.current < past.length - 1) {
+      e.preventDefault(); back.current += 1; setText(past[past.length - 1 - back.current]);
+      requestAnimationFrame(() => el.setSelectionRange(0, 0));
+      return;
+    }
+    if (e.key === "ArrowDown" && back.current >= 0 && el && el.selectionStart === el.value.length) {
+      e.preventDefault(); back.current -= 1; setText(back.current >= 0 ? past[past.length - 1 - back.current] : "");
+      return;
     }
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     const send = modSend ? e.metaKey || e.ctrlKey : !e.shiftKey;
@@ -176,7 +191,7 @@ export function Composer(props: {
             <textarea
               ref={ta}
               value={text}
-              onChange={(e) => { setText(e.target.value); syncMention(); }}
+              onChange={(e) => { back.current = -1; setText(e.target.value); syncMention(); }}
               onKeyDown={onKey}
               onKeyUp={syncMention}
               onClick={syncMention}

@@ -147,6 +147,7 @@ export const api = {
   limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
+  fork: (id: string, model?: string) => req<SessionMeta>("POST", "/api/fork", { id, model }),
   claudeHistory: () => req<{ conversations: ClaudeConversation[] }>("GET", "/api/history/claude"),
   importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),

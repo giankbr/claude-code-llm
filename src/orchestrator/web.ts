@@ -433,6 +433,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       const body = await readJson(req);
       return json(res, 200, await daemon<SessionMeta>({ type: "handoff", sessionId: str(body.id, "id"), agent: str(body.agent, "agent"), model: typeof body.model === "string" && body.model ? body.model.slice(0, 120) : undefined, cwd: typeof body.cwd === "string" && body.cwd ? body.cwd : undefined }));
     }
+    if (post && pathname === "/api/fork") {
+      const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "fork", sessionId: str(body.id, "id"), model: typeof body.model === "string" && body.model ? body.model.slice(0, 120) : undefined }));
+    }
     if (post && pathname === "/api/unqueue") {
       const body = await readJson(req);
       await daemon({ type: "unqueue", sessionId: str(body.id, "id"), queueId: str(body.queueId, "queueId") });

@@ -740,10 +740,10 @@ const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "mcp", label: "MCP servers", icon: "server" },
 ];
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({ onClose, initial }: { onClose: () => void; initial?: string }) {
   const s = useStore();
   const ref = useOutside(onClose);
-  const [sec, setSec] = useState<Section>("appearance");
+  const [sec, setSec] = useState<Section>(SECTIONS.find((x) => x.id === initial)?.id ?? "appearance");
   const st = s.settings;
   if (!st) return null;
   const ui = uiPrefs(st);

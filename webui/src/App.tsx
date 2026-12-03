@@ -12,7 +12,7 @@ import { SettingsModal } from "./Settings";
 import { DetailsPanel } from "./DetailsPanel";
 import type { PanelTab } from "./DetailsPanel";
 import { TerminalDrawer } from "./TerminalDrawer";
-import { SearchOverlay } from "./Search";
+import { SearchOverlay, type Command } from "./Search";
 import "./styles.css";
 
 function rel(ts?: number) {
@@ -201,6 +201,7 @@ function Main() {
   const [panel, setPanel] = useState<PanelTab | null>(null);
   const [term, setTerm] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsAt, setSettingsAt] = useState<string>();
   const [search, setSearch] = useState(false);
   const tab = s.activeTab;
 
@@ -221,6 +222,8 @@ function Main() {
   const picked = tab?.sessionId ? roleBy[tab.sessionId] : undefined;
   const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
+  const recall = useMemo(() => (data?.items ?? []).flatMap((it) => (it.kind === "message" && it.role === "user" && it.text.trim() ? [it.text] : [])), [data?.items]);
+
   // Moving a thread: the same agent and model start in the new folder and get the conversation.
   const [moving, setMoving] = useState(false);
   const moveFolder = async (cwd: string) => {
@@ -236,6 +239,31 @@ function Main() {
       s.toast(err instanceof Error ? err.message : "Could not move the thread.");
     }
   };
+
+  const fork = async () => {
+    if (!tab?.sessionId) return;
+    try {
+      const next = await api.fork(tab.sessionId, data?.state?.configOptions.find((c) => c.category === "model")?.currentValue);
+      s.reload();
+      s.openSession(next.id);
+      s.toast("Forked. The new thread gets the conversation with your first message there.");
+    } catch (err) {
+      s.toast(err instanceof Error ? err.message : "Could not fork the thread.");
+    }
+  };
+  const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl+";
+  const inThread = !!tab?.sessionId && !!meta && !isTask;
+  const commands: Command[] = [
+    { label: "New thread", run: s.newTab },
+    ...(inThread ? [
+      { label: "Fork this thread", hint: "Try another direction", run: () => void fork() },
+      { label: "Move this thread to another folder", run: () => setMoving(true) },
+    ] : []),
+    ...(tab?.sessionId ? [{ label: "Find in this thread", hint: mod + "F", run: () => window.dispatchEvent(new Event("podyum:find")) }] : []),
+    { label: "Import a Claude CLI conversation", run: () => { setSettingsAt("import"); setSettingsOpen(true); } },
+    { label: "Usage and limits", run: () => { setSettingsAt("usage"); setSettingsOpen(true); } },
+    { label: "Settings", run: () => { setSettingsAt(undefined); setSettingsOpen(true); } },
+  ];
 
   const switchAgent = async (agent: string, model?: string) => {
     if (!tab?.sessionId || agent === s.agentFor(meta?.agent)) return;
@@ -262,7 +290,7 @@ function Main() {
     <div className={"app" + (tight ? " tight" : "")} style={{ gridTemplateColumns: cols }}>
       <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
       <Rail sideOn={!mini} onSide={() => setMini((v) => !v)} hasSession={hasSession} panel={showPanel ? panel : null} onPanel={openPanel}
-        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => setSettingsOpen(true)} />
+        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); }} />
       {mini ? <span /> : <Sidebar />}
       <main>
         <TabBar onToggleTerm={toggleTerm} termOn={term} />
@@ -285,6 +313,7 @@ function Main() {
               sessionId={tab.sessionId}
               folderLabel={meta ? folderName(meta) || "Home folder" : undefined}
               onPickFolder={isTask || !meta ? undefined : () => setMoving(true)}
+              recall={recall}
               agents={s.agents}
               agentId={s.agentFor(meta?.agent)}
               onAgent={isTask ? undefined : switchAgent}
@@ -298,9 +327,9 @@ function Main() {
         ) : null}
       </main>
       {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(null)} tab={panel!} onTab={setPanel} />}
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <SettingsModal initial={settingsAt} onClose={() => setSettingsOpen(false)} />}
       {moving && <FolderPicker onClose={() => setMoving(false)} onPick={moveFolder} />}
-      {search && <SearchOverlay onClose={() => setSearch(false)} />}
+      {search && <SearchOverlay commands={commands} onClose={() => setSearch(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>
   );

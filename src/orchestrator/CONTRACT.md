@@ -494,3 +494,7 @@ at once (the page lays them out as tabs).
 ## Moving a thread to another folder
 
 - `POST /api/handoff` also takes `cwd`: an absolute folder. When it is not the thread's own folder, the new thread works there, without the old thread's worktree, and its agent is told the conversation came from the old folder. `agent` may be the thread's own agent. Errors: `cwd` is not a folder; a turn is running.
+
+## Forking a thread
+
+- `POST /api/fork { id, model? }` → `SessionMeta` of a new thread with the same agent and folder, named "<title> (fork)". It gets the conversation with the user's next message, like a handoff, but the first thread is neither stopped nor archived and the new one has no `task` link and no worktree of its own. Allowed while a turn runs. Error: the session is a role's.
