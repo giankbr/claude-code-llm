@@ -191,7 +191,9 @@ export type UiPrefs = {
   /** Width of the chat column. Default "normal". */
   chatWidth?: "narrow" | "normal" | "wide";
   /** Interface typeface: bundled Inter (default), the system face, or the monospace face. */
-  font?: "inter" | "system" | "mono";
+  font?: "inter" | "system" | "mono" | "custom";
+  /** The installed family used when `font` is "custom". */
+  fontName?: string;
   /** Code and terminal typeface: bundled Paper Mono (default), the system monospace, or JetBrains Mono when installed. */
   monoFont?: "paper" | "system" | "jetbrains" | "custom";
   /** The installed family used when `monoFont` is "custom". */

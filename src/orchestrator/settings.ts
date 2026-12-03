@@ -131,13 +131,15 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
   put("bubble", (v) => oneOf(v, ["accent", "neutral"] as const, "ui.bubble"));
   put("chatWidth", (v) => oneOf(v, ["narrow", "normal", "wide"] as const, "ui.chatWidth"));
   put("sendKey", (v) => oneOf(v, ["enter", "mod-enter"] as const, "ui.sendKey"));
-  put("font", (v) => oneOf(v, ["inter", "system", "mono"] as const, "ui.font"));
+  put("font", (v) => oneOf(v, ["inter", "system", "mono", "custom"] as const, "ui.font"));
   put("monoFont", (v) => oneOf(v, ["paper", "system", "jetbrains", "custom"] as const, "ui.monoFont"));
-  put("monoFontName", (v) => {
-    // A family name goes into CSS, so only the characters real family names use are allowed.
-    if (typeof v !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._+&()-]{0,79}$/u.test(v.trim())) throw new SettingsError("ui.monoFontName must be a font family name.");
+  // A family name goes into CSS, so only the characters real family names use are allowed.
+  const family = (field: string) => (v: unknown): string => {
+    if (typeof v !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._+&()-]{0,79}$/u.test(v.trim())) throw new SettingsError(`${field} must be a font family name.`);
     return v.trim();
-  });
+  };
+  put("fontName", family("ui.fontName"));
+  put("monoFontName", family("ui.monoFontName"));
   put("termFontSize", (v) => {
     if (typeof v !== "number" || !Number.isFinite(v) || v < 10 || v > 18) throw new SettingsError("ui.termFontSize must be a number from 10 to 18.");
     return Math.round(v * 2) / 2;

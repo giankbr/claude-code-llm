@@ -60,6 +60,8 @@ function applyLook(s: Settings) {
   // A local family goes first; the bundled symbols and the system monospace stay as fallbacks.
   if (ui.monoFont === "custom" && ui.monoFontName) r.style.setProperty("--fmono", `"${ui.monoFontName.replace(/["\\]/g, "")}", "Symbols Nerd Font Mono", ui-monospace, "SF Mono", Menlo, monospace`);
   else r.style.removeProperty("--fmono");
+  if (ui.font === "custom" && ui.fontName) r.style.setProperty("--fsans", `"${ui.fontName.replace(/["\\]/g, "")}", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`);
+  else r.style.removeProperty("--fsans");
 }
 
 let tabSeq = 1;

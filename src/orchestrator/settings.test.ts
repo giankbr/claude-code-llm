@@ -123,6 +123,8 @@ describe("SettingsStore", () => {
     expect(mergeSettings(b, { ui: { font: "system", monoFont: "jetbrains" } }).ui).toMatchObject({ font: "system", monoFont: "jetbrains" });
     expect(bad({ ui: { font: "comic" } })).toContain("ui.font");
     expect(mergeSettings(b, { ui: { monoFont: "custom", monoFontName: " Dank Mono " } }).ui).toMatchObject({ monoFont: "custom", monoFontName: "Dank Mono" });
+    expect(mergeSettings(b, { ui: { font: "custom", fontName: "Geist" } }).ui).toMatchObject({ font: "custom", fontName: "Geist" });
+    expect(bad({ ui: { fontName: "a;b" } })).toContain("ui.fontName");
     expect(bad({ ui: { monoFontName: "x\"; } body { display:none" } })).toContain("ui.monoFontName");
     expect(mergeSettings(b, { ui: { statusBar: null } }).ui?.statusBar).toBeUndefined();
     expect(mergeSettings(a, { ui: { statusBar: null, termFontSize: null } }).ui).toBeUndefined();

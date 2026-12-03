@@ -135,13 +135,14 @@ const FONT_ROWS = 40;
 // Searchable list of the fonts installed on this machine. Each row is drawn in its
 // own face, which makes the browser load that font, so the list stays short and
 // the search waits for a pause in typing.
-function FontPicker({ value, onPick }: { value: string; onPick: (family: string) => void }) {
+function FontPicker({ value, mono, onPick }: { value: string; mono: boolean; onPick: (family: string) => void }) {
   const [open, setOpen] = useState(false);
   const [fonts, setFonts] = useState<FontFamily[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
   const query = useDebounced(q, 160);
-  const [monoOnly, setMonoOnly] = useState(true);
+  const [monoOnly, setMonoOnly] = useState(mono);
+  const fallback = mono ? "var(--fmono)" : "var(--fsans)";
   const ref = useOutside(() => setOpen(false));
   // Start reading as soon as the picker is on screen, not when it is opened.
   useEffect(() => { loadFonts().then(setFonts, () => setFailed(true)); }, []);
@@ -154,7 +155,7 @@ function FontPicker({ value, onPick }: { value: string; onPick: (family: string)
   const shown = match.slice(0, FONT_ROWS);
   return (
     <div ref={ref} className="fontpick">
-      <button className="sselect fontpick-b" onClick={() => setOpen((v) => !v)} style={value ? { fontFamily: `"${value}", var(--fmono)` } : undefined}>
+      <button className="sselect fontpick-b" onClick={() => setOpen((v) => !v)} style={value ? { fontFamily: `"${value}", ${fallback}` } : undefined}>
         <span>{value || "Choose a font…"}</span><Icon.chevron className={"chev" + (open ? " flip" : "")} />
       </button>
       {open && (
@@ -165,7 +166,7 @@ function FontPicker({ value, onPick }: { value: string; onPick: (family: string)
           <div className="fontpick-l">
             {shown.map((f) => (
               <button key={f.family} className={f.family === value ? "on" : ""} onClick={() => { onPick(f.family); setOpen(false); }}>
-                <span className="lbl"><span style={{ fontFamily: `"${f.family}", var(--fmono)` }}>{f.family}</span></span>
+                <span className="lbl"><span style={{ fontFamily: `"${f.family}", ${fallback}` }}>{f.family}</span></span>
                 {f.family === value && <Icon.check className="tick" />}
               </button>
             ))}
@@ -343,11 +344,16 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   </div>
                 </Row>
                 <Row title="Text size"><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></Row>
-                <Row title="Interface font"><Seg val={ui.font} opts={[["inter", "Inter"], ["system", "System"], ["mono", "Mono"]]} onPick={(v) => s.saveUi({ font: v as "inter" | "system" | "mono" })} /></Row>
+                <Row title="Interface font" hint="Menus, chat text and everything that is not code."><Seg val={ui.font} opts={[["inter", "Inter"], ["system", "System"], ["mono", "Mono"], ["custom", "Local…"]]} onPick={(v) => s.saveUi({ font: v as "inter" | "system" | "mono" | "custom" })} /></Row>
+                {ui.font === "custom" && (
+                  <Row title="Local interface font" hint={ui.fontName ? "From the fonts installed on this Mac." : "Pick one of the fonts installed on this Mac."}>
+                    <FontPicker value={ui.fontName} mono={false} onPick={(name) => s.saveUi({ font: "custom", fontName: name })} />
+                  </Row>
+                )}
                 <Row title="Code font" hint="Code blocks, tool rows and the terminal."><Seg val={ui.monoFont} opts={[["paper", "Paper"], ["system", "System"], ["jetbrains", "JetBrains"], ["custom", "Local…"]]} onPick={(v) => s.saveUi({ monoFont: v as "paper" | "system" | "jetbrains" | "custom" })} /></Row>
                 {ui.monoFont === "custom" && (
-                  <Row title="Local font" hint={ui.monoFontName ? "From the fonts installed on this Mac." : "Pick one of the fonts installed on this Mac."}>
-                    <FontPicker value={ui.monoFontName} onPick={(name) => s.saveUi({ monoFont: "custom", monoFontName: name })} />
+                  <Row title="Local code font" hint={ui.monoFontName ? "From the fonts installed on this Mac." : "Pick one of the fonts installed on this Mac."}>
+                    <FontPicker value={ui.monoFontName} mono onPick={(name) => s.saveUi({ monoFont: "custom", monoFontName: name })} />
                   </Row>
                 )}
                 <Row title="Your messages" hint="Colour of the bubble around what you send."><Seg val={ui.bubble} opts={[["accent", "Accent tint"], ["neutral", "Grey"]]} onPick={(v) => s.saveUi({ bubble: v as "accent" | "neutral" })} /></Row>
