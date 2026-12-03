@@ -51,7 +51,8 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
     try { fit?.fit(); } catch { /* not visible */ }
   }, [fontSize]);
 
-  const monoFont = uiPrefs(useStore().settings).monoFont;
+  const prefs = uiPrefs(useStore().settings);
+  const monoFont = prefs.monoFont + ":" + prefs.monoFontName;
   useEffect(() => {
     const { term, fit } = state.current;
     if (!term) return;

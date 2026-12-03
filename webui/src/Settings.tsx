@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { McpServer, Settings, SkillInfo } from "./api";
+import type { FontFamily, McpServer, Settings, SkillInfo } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -114,6 +114,49 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 }
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button role="switch" aria-checked={on} aria-label={label} className={"toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><i /></button>;
+}
+
+// Searchable list of the fonts installed on this machine, each shown in its own face.
+function FontPicker({ value, onPick }: { value: string; onPick: (family: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [fonts, setFonts] = useState<FontFamily[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [q, setQ] = useState("");
+  const [monoOnly, setMonoOnly] = useState(true);
+  const ref = useOutside(() => setOpen(false));
+  useEffect(() => {
+    if (!open || fonts) return;
+    api.fonts().then((r) => setFonts(r.fonts)).catch(() => setFailed(true));
+  }, [open, fonts]);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return (fonts ?? []).filter((f) => (!monoOnly || f.mono) && words.every((w) => f.family.toLowerCase().includes(w))).slice(0, 200);
+  }, [fonts, q, monoOnly]);
+  return (
+    <div ref={ref} className="fontpick">
+      <button className="sselect fontpick-b" onClick={() => setOpen((v) => !v)} style={value ? { fontFamily: `"${value}", var(--fmono)` } : undefined}>
+        <span>{value || "Choose a font…"}</span><Icon.chevron className={"chev" + (open ? " flip" : "")} />
+      </button>
+      {open && (
+        <div className="menu fontpick-m">
+          <div className="skfind"><Icon.search /><input autoFocus placeholder="Search fonts…" value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) { onPick(shown[0].family); setOpen(false); } }} /></div>
+          <label className="fontpick-o"><input type="checkbox" checked={monoOnly} onChange={(e) => setMonoOnly(e.target.checked)} /> Monospace only</label>
+          <div className="fontpick-l">
+            {shown.map((f) => (
+              <button key={f.family} className={f.family === value ? "on" : ""} onClick={() => { onPick(f.family); setOpen(false); }}>
+                <span className="lbl"><span style={{ fontFamily: `"${f.family}", var(--fmono)` }}>{f.family}</span></span>
+                {f.family === value && <Icon.check className="tick" />}
+              </button>
+            ))}
+            {!fonts && !failed && <div className="notice" style={{ padding: 10 }}>Reading installed fonts…</div>}
+            {failed && <div className="notice" style={{ padding: 10 }}>Could not list the fonts. Restart Maestro and try again.</div>}
+            {fonts && shown.length === 0 && <div className="notice" style={{ padding: 10 }}>{fonts.length ? "No font matches." : "No installed fonts were found."}</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // What to run in a terminal to install or sign in to each agent.
@@ -276,7 +319,12 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </Row>
                 <Row title="Text size"><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></Row>
                 <Row title="Interface font"><Seg val={ui.font} opts={[["inter", "Inter"], ["system", "System"], ["mono", "Mono"]]} onPick={(v) => s.saveUi({ font: v as "inter" | "system" | "mono" })} /></Row>
-                <Row title="Code font" hint="Code blocks, tool rows and the terminal."><Seg val={ui.monoFont} opts={[["paper", "Paper Mono"], ["system", "System"], ["jetbrains", "JetBrains"]]} onPick={(v) => s.saveUi({ monoFont: v as "paper" | "system" | "jetbrains" })} /></Row>
+                <Row title="Code font" hint="Code blocks, tool rows and the terminal."><Seg val={ui.monoFont} opts={[["paper", "Paper"], ["system", "System"], ["jetbrains", "JetBrains"], ["custom", "Local…"]]} onPick={(v) => s.saveUi({ monoFont: v as "paper" | "system" | "jetbrains" | "custom" })} /></Row>
+                {ui.monoFont === "custom" && (
+                  <Row title="Local font" hint={ui.monoFontName ? "From the fonts installed on this Mac." : "Pick one of the fonts installed on this Mac."}>
+                    <FontPicker value={ui.monoFontName} onPick={(name) => s.saveUi({ monoFont: "custom", monoFontName: name })} />
+                  </Row>
+                )}
                 <Row title="Your messages" hint="Colour of the bubble around what you send."><Seg val={ui.bubble} opts={[["accent", "Accent tint"], ["neutral", "Grey"]]} onPick={(v) => s.saveUi({ bubble: v as "accent" | "neutral" })} /></Row>
               </>
             )}

@@ -189,7 +189,9 @@ export type UiPrefs = {
   /** Interface typeface: bundled Inter (default), the system face, or the monospace face. */
   font?: "inter" | "system" | "mono";
   /** Code and terminal typeface: bundled Paper Mono (default), the system monospace, or JetBrains Mono when installed. */
-  monoFont?: "paper" | "system" | "jetbrains";
+  monoFont?: "paper" | "system" | "jetbrains" | "custom";
+  /** The installed family used when `monoFont` is "custom". */
+  monoFontName?: string;
   /** Terminal font size in px, 10 to 18. Default 12.5. */
   termFontSize?: number;
   /** What sends a message: Enter (default) or Cmd/Ctrl+Enter. */

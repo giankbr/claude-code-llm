@@ -57,6 +57,9 @@ function applyLook(s: Settings) {
   r.style.setProperty("--chat", CHAT_WIDTH[ui.chatWidth]);
   r.dataset.font = ui.font;
   r.dataset.mono = ui.monoFont;
+  // A local family goes first; the bundled symbols and the system monospace stay as fallbacks.
+  if (ui.monoFont === "custom" && ui.monoFontName) r.style.setProperty("--fmono", `"${ui.monoFontName.replace(/["\\]/g, "")}", "Symbols Nerd Font Mono", ui-monospace, "SF Mono", Menlo, monospace`);
+  else r.style.removeProperty("--fmono");
 }
 
 let tabSeq = 1;

@@ -125,6 +125,7 @@ for the user and may be shown as is.
 | Method + path | Body / query | Response |
 |---|---|---|
 | GET `/api/agents` | | `AgentInfo[]` |
+| GET `/api/fonts` | | `{ fonts: { family, mono }[] }` — font families installed on this machine |
 | GET `/api/skills` | | `{ skills: { name, description, source, plugin?, path }[] }` — SKILL.md files in the agents' user-level folders |
 | GET `/api/list` | | `SessionMeta[]` |
 | POST `/api/spawn` | `{ agent, cwd?, name?, prompt?, worktree?: boolean }` | `SessionMeta` |
@@ -360,7 +361,8 @@ type Settings = {
     termFontSize?: number;                           // 10..18 in half steps, default 12.5
     sendKey?: "enter" | "mod-enter";                 // default "enter"
     font?: "inter" | "system" | "mono";              // interface typeface, default "inter"
-    monoFont?: "paper" | "system" | "jetbrains";     // code + terminal typeface, default "paper"
+    monoFont?: "paper" | "system" | "jetbrains" | "custom"; // code + terminal typeface, default "paper"
+    monoFontName?: string;                           // installed family used when monoFont is "custom"
   };
 };
 type McpServer = { id: string; name: string; enabled: boolean;

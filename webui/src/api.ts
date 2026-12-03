@@ -68,11 +68,12 @@ export type UiPrefs = {
   termFontSize?: number;
   sendKey?: "enter" | "mod-enter";
   font?: "inter" | "system" | "mono";
-  monoFont?: "paper" | "system" | "jetbrains";
+  monoFont?: "paper" | "system" | "jetbrains" | "custom";
+  monoFontName?: string;
 };
 /** The GUI preferences with every default filled in. */
 export function uiPrefs(s: Settings | null | undefined): Required<UiPrefs> {
-  return { statusBar: "slate", bubble: "accent", chatWidth: "normal", termFontSize: 12.5, sendKey: "enter", font: "inter", monoFont: "paper", ...(s?.ui ?? {}) };
+  return { statusBar: "slate", bubble: "accent", chatWidth: "normal", termFontSize: 12.5, sendKey: "enter", font: "inter", monoFont: "paper", monoFontName: "", ...(s?.ui ?? {}) };
 }
 export type McpServer = { id: string; name: string; enabled: boolean; command: string; args: string[]; env: Record<string, string> };
 
@@ -84,6 +85,7 @@ export type GitStatus = {
   pr?: { url: string; number: number; state: string } | null;
 };
 
+export type FontFamily = { family: string; mono: boolean };
 export type SkillInfo = { name: string; description: string; source: string; plugin?: string; path: string };
 
 export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
@@ -118,6 +120,7 @@ const qs = (o: Record<string, string | number | undefined>) =>
 
 export const api = {
   agents: () => req<AgentInfo[]>("GET", "/api/agents"),
+  fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),

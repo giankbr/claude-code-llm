@@ -364,13 +364,14 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .settings-nav button.on { background: var(--muted); color: var(--fg); }
 .settings-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .settings-top { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
-.settings-scroll { flex: 1; overflow: auto; padding: 6px 20px 20px; }
+.settings-scroll { flex: 1; overflow: hidden auto; padding: 6px 20px 20px; }
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .srow:last-child { border-bottom: 0; }
 .srow-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .srow-t b { font-size: 13.5px; font-weight: 500; }
 .srow-t span { font-size: 12px; color: var(--mfg); }
-.srow-c { flex: 0 0 auto; max-width: 60%; }
+.srow-c { flex: 0 0 auto; max-width: 66%; }
+.srow-c .seg { flex-wrap: wrap; justify-content: flex-end; }
 .srow-c .seg button { padding: 0 12px; flex: 0 0 auto; }
 .toggle { width: 36px; height: 20px; border: 0; border-radius: 10px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--popover-edge); padding: 2px; cursor: pointer; display: block; transition: background .15s; }
 .toggle i { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--mfg); transition: transform .15s var(--ease-out), background .15s; }
@@ -433,3 +434,14 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .skrow-h b { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skrow p { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--fg2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .skrow code { font-family: var(--fmono); font-size: 11.5px; color: var(--mfg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* settings: local font picker */
+.fontpick { position: relative; }
+.fontpick-b { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 240px; cursor: pointer; text-align: left; }
+.fontpick-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fontpick-b .chev { width: 12px; height: 12px; flex: none; color: var(--mfg); transition: transform .15s var(--ease-out); }
+.fontpick-b .chev.flip { transform: rotate(180deg); }
+.fontpick-m { right: 0; bottom: calc(100% + 6px); width: 300px; max-width: none; max-height: none; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow: visible; }
+.fontpick-o { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 12px; color: var(--mfg); cursor: pointer; }
+.fontpick-l { max-height: 230px; overflow: auto; margin: 0 -3px; }
+.fontpick-l button .lbl > span { font-size: 13.5px; }
