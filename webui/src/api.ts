@@ -169,7 +169,7 @@ export const api = {
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
   previewPorts: (id: string) => req<{ ports: { port: number; command: string; cwd?: string; here?: boolean }[] }>("GET", `/api/preview/ports?id=${encodeURIComponent(id)}`),
-  preview: (port: number) => req<{ url: string }>("POST", "/api/preview", { port }),
+  preview: (to: { port: number } | { url: string } | { path: string }) => req<{ url: string; path: string }>("POST", "/api/preview", to),
   builtinSkills: () => req<BuiltinReport>("GET", "/api/skills/builtin"),
   setBuiltinSkills: (on: boolean, name?: string) => req<BuiltinReport & { left: string[]; parked: number; restored: number; kept: number }>("POST", "/api/skills/builtin", { on, name }),
   list: () => req<SessionMeta[]>("GET", "/api/list"),

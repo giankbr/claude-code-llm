@@ -2,9 +2,7 @@
   "name": "podyum",
   "version": "2.1.96",
   "bin": {
-    "podyum": "./bin/podyum",
-    "maestro": "./bin/maestro",
-    "mae": "./bin/mae"
+    "podyum": "./bin/podyum"
   },
   "type": "module",
   "private": true,
@@ -39,7 +37,6 @@
     "commitlint": "commitlint --edit",
     "daemon": "node src/orchestrator/core/daemon.ts",
     "podyum": "node src/orchestrator/cli/podyum.ts",
-    "maestro": "node src/orchestrator/cli/podyum.ts",
     "desktop": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"
   }

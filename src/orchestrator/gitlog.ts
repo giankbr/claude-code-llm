@@ -112,7 +112,7 @@ export async function gitLog(cwd: string, opts: { limit?: unknown; q?: unknown }
       "log.showSignature=false",
       "log",
       "--no-color",
-      "--decorate-refs-exclude=refs/maestro/",
+      "--decorate-refs-exclude=refs/podyum/",
       `--max-count=${q ? LOG_SCAN_MAX : limit}`,
       `--format=${LOG_FORMAT}`,
       "HEAD",

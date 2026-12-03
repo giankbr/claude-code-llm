@@ -25,14 +25,28 @@ export function useBrowserMcp() {
   return { on, add };
 }
 
+type Target = { port: number } | { url: string } | { path: string };
+
+const label = (t: Target, path: string) => "port" in t ? `localhost:${t.port}${path === "/" ? "" : path}` : "url" in t ? t.url.replace(/\/$/, "") + (path === "/" ? "" : path) : t.path;
+
+export function parseAddress(raw: string): Target | null {
+  const v = raw.trim();
+  if (!v) return null;
+  if (/^(\/|~|file:\/\/)/.test(v)) return { path: v };
+  const m = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)?:(\d{2,5})(\/.*)?$/.exec(v) ?? /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)$/.exec(v);
+  if (m) return m[1] ? { url: `http://localhost:${m[1]}${m[2] ?? ""}` } : { url: "http://localhost/" };
+  if (/^\d{2,5}$/.test(v)) return { url: `http://localhost:${v}` };
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(v)) return { url: v };
+  return null;
+}
+
 export function Browser({ id }: { id: string }) {
   const mcp = useBrowserMcp();
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY + id) || "null") as { port: number; path: string } | null; } catch { return null; } })();
+  const saved = (() => { try { const v = JSON.parse(localStorage.getItem(KEY + id) || "null"); return v && typeof v === "object" && ("port" in v || "url" in v || "path" in v) ? v as Target : null; } catch { return null; } })();
   const [ports, setPorts] = useState<Port[] | null>(null);
-  const [port, setPort] = useState<number | null>(saved?.port ?? null);
-  const [path, setPath] = useState(saved?.path ?? "/");
-  const [typed, setTyped] = useState(saved ? `localhost:${saved.port}${saved.path}` : "");
-  const [base, setBase] = useState<string | null>(null);
+  const [target, setTarget] = useState<Target | null>(saved);
+  const [typed, setTyped] = useState(saved ? label(saved, "/") : "");
+  const [src, setSrc] = useState("");
   const [size, setSize] = useState<(typeof SIZES)[number]["id"]>("fit");
   const [nonce, setNonce] = useState(0);
   const [err, setErr] = useState("");
@@ -40,39 +54,41 @@ export function Browser({ id }: { id: string }) {
 
   const scan = () => api.previewPorts(id).then((r) => {
     setPorts(r.ports);
-    setPort((cur) => cur ?? r.ports.find((p) => p.here)?.port ?? null);
+    setTarget((cur) => { if (cur) return cur; const p = r.ports.find((x) => x.here); return p ? { port: p.port } : null; });
   }).catch(() => setPorts([]));
   useEffect(() => { void scan(); }, [id]);
 
   useEffect(() => {
-    if (!port) { setBase(null); return; }
+    if (!target) { setSrc(""); return; }
     setErr("");
-    api.preview(port).then((r) => setBase(r.url)).catch((e) => { setBase(null); setErr(e instanceof Error ? e.message : "Could not open that port."); });
-    setTyped(`localhost:${port}${path}`);
-    localStorage.setItem(KEY + id, JSON.stringify({ port, path }));
-  }, [port, path, id]);
+    api.preview(target).then((r) => {
+      setSrc(r.url.replace(/\/$/, "") + r.path);
+      if ("port" in target) setTyped(label(target, "/"));
+      localStorage.setItem(KEY + id, JSON.stringify(target));
+    }).catch((e) => { setSrc(""); setErr(e instanceof Error ? e.message : "Could not open that."); });
+  }, [target, id]);
 
   const go = (raw: string) => {
-    const m = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)?:?(\d{2,5})(\/.*)?$/.exec(raw.trim());
-    if (!m) { setErr("Type a local address, like localhost:5173 or :3000/login."); return; }
-    setPort(Number(m[1])); setPath(m[2] || "/"); setNonce((n) => n + 1);
+    const t = parseAddress(raw);
+    if (!t) { setErr("Type an address, a port like :5173, or a file path like ~/site/index.html."); return; }
+    setTarget(t); setNonce((n) => n + 1);
   };
   const width = SIZES.find((x) => x.id === size && "w" in x) as { w: number } | undefined;
-  const src = base ? base.replace(/\/$/, "") + path : "";
+  const outside = !target ? "" : "port" in target ? `http://localhost:${target.port}/` : "url" in target ? (/^[a-z][a-z0-9+.-]*:\/\//i.test(target.url) ? target.url : "https://" + target.url) : src;
 
   return (
     <div className="brw">
       <div className="brw-bar">
         <button className="iconbtn" title="Reload" aria-label="Reload" onClick={() => { setNonce((n) => n + 1); void scan(); }}><Icon.retry /></button>
-        <input className="brw-url" value={typed} placeholder="localhost:5173" spellCheck={false}
+        <input className="brw-url" value={typed} placeholder="localhost:5173, example.com or ~/site/index.html" spellCheck={false}
           onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(typed); }} />
         <div className="brw-sizes">{SIZES.map((x) => <button key={x.id} className={size === x.id ? "on" : ""} onClick={() => setSize(x.id)}>{x.label}</button>)}</div>
-        {port && <button className="iconbtn" title="Open in your browser" aria-label="Open in your browser" onClick={() => window.open(`http://localhost:${port}${path}`, "_blank")}><Icon.ext /></button>}
+        {outside && <button className="iconbtn" title="Open in your browser" aria-label="Open in your browser" onClick={() => window.open(outside, "_blank")}><Icon.ext /></button>}
       </div>
       {ports && ports.length > 0 && (
         <div className="brw-ports">
           {ports.slice(0, 8).map((p) => (
-            <button key={p.port} className={(p.port === port ? "on " : "") + (p.here ? "here" : "")} title={`${p.command}${p.cwd ? " in " + p.cwd : ""}`} onClick={() => { setPort(p.port); setPath("/"); setNonce((n) => n + 1); }}>
+            <button key={p.port} className={(target && "port" in target && p.port === target.port ? "on " : "") + (p.here ? "here" : "")} title={`${p.command}${p.cwd ? " in " + p.cwd : ""}`} onClick={() => { setTarget({ port: p.port }); setTyped(`localhost:${p.port}`); setNonce((n) => n + 1); }}>
               :{p.port} <span>{p.command}</span>
             </button>
           ))}
@@ -85,7 +101,7 @@ export function Browser({ id }: { id: string }) {
         ) : (
           <div className="brw-empty">
             <Icon.monitor />
-            <p>{ports === null ? "Looking for running servers…" : ports.some((p) => p.here) ? "Pick a server above." : "No dev server runs in this folder yet. Start one in the terminal or ask the agent to, then press reload."}</p>
+            <p>{ports === null ? "Looking for running servers…" : ports.some((p) => p.here) ? "Pick a server above." : "No dev server runs in this folder yet. Type an address or a file path above, or start a server and press reload."}</p>
             {mcp.on ? <p className="brw-note">Agents have a browser too: they can open, click and screenshot pages.</p> : <button className="pill" onClick={() => void mcp.add()}>Give agents a browser too</button>}
           </div>
         )}

@@ -28,7 +28,7 @@ type Entry = {
 };
 
 export function isInjected(text: string): boolean {
-  return /^\s*<(command-|local-command-|system-reminder|task-notification|podyum\b|maestro\b)/.test(text);
+  return /^\s*<(command-|local-command-|system-reminder|task-notification|podyum\b)/.test(text);
 }
 
 function oneLine(v: unknown): string {

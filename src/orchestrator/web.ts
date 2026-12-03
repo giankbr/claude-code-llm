@@ -20,7 +20,7 @@ import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { builtinNames, builtinReport, installBuiltin, parkTwins, removeBuiltin, restoreTwins } from "./builtinskills.ts";
-import { listenPorts, previewProxy, validPort } from "./preview.ts";
+import { listenPorts, previewProxy, previewTarget } from "./preview.ts";
 import { readChat } from "./transcript.ts";
 import { planAsk } from "./core/plan.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
@@ -282,10 +282,11 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (post && pathname === "/api/preview") {
       const body = await readJson(req);
-      let target: number;
-      try { target = validPort(body.port); } catch (err) { throw new HttpError(400, err instanceof Error ? err.message : "Bad port"); }
-      if (target === port || target === share.port) throw new HttpError(400, "That port is Podyum itself.");
-      return json(res, 200, { url: `http://127.0.0.1:${await previewProxy(target)}/` });
+      let picked: ReturnType<typeof previewTarget>;
+      try { picked = previewTarget(body); } catch (err) { throw new HttpError(400, err instanceof Error ? err.message : "Bad address"); }
+      const t = picked.target;
+      if (t.kind === "port" && (t.port === port || t.port === share.port)) throw new HttpError(400, "That port is Podyum itself.");
+      return json(res, 200, { url: `http://127.0.0.1:${await previewProxy(t)}/`, path: picked.path });
     }
     if (get && pathname === "/api/skills/builtin") {
       return json(res, 200, builtinReport(undefined, undefined, STATE_DIR));

@@ -223,7 +223,6 @@ export class SessionManager {
       ...process.env,
       ...(extra || {}),
       PODYUM_SESSION: id,
-      MAESTRO_SESSION: id,
       PODYUM_SOCKET: SOCKET_PATH,
       PATH: `${BIN_DIR}:${process.env.PATH || ""}`,
     };

@@ -545,7 +545,7 @@ function fingerprint(root: string): Record<string, string> {
   };
 }
 
-const cpRefs = (root: string, sid = "s1") => git(root, "for-each-ref", "--format=%(refname)", `refs/maestro/checkpoints/${sid}/`).split("\n").filter(Boolean);
+const cpRefs = (root: string, sid = "s1") => git(root, "for-each-ref", "--format=%(refname)", `refs/podyum/checkpoints/${sid}/`).split("\n").filter(Boolean);
 const treeOf = (root: string, ref: string) => git(root, "ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
 const tempLeft = () => fs.readdirSync(path.join(tmp, "systmp")).filter((n) => n.startsWith("podyum-index-"));
 
@@ -595,7 +595,7 @@ describe("checkpoints: snapshot", () => {
     expect(fingerprint(root)).toEqual(before);
     expect(tempLeft()).toEqual([]);
 
-    const ref = "refs/maestro/checkpoints/s1/1";
+    const ref = "refs/podyum/checkpoints/s1/1";
     expect(cpRefs(root)).toEqual([ref]);
     expect(treeOf(root, ref)).toEqual([".gitignore", "a.txt", "b.txt", "dir/c.txt", "dir/sub/u.txt", "link", "run.sh", "staged-new.txt", "untracked.txt"]);
     expect(git(root, "show", `${ref}:a.txt`)).toBe("a3 unstaged on top\n");
@@ -620,17 +620,17 @@ describe("checkpoints: snapshot", () => {
     expect(before.index).toBe("none");
     expect(await takeCheckpointWith({}, root, "s1", 1, "x")).toBe(true);
     expect(fingerprint(root)).toEqual(before);
-    expect(treeOf(root, "refs/maestro/checkpoints/s1/1")).toEqual([".gitignore", "a.txt"]);
-    expect(git(root, "log", "-1", "--format=%P", "refs/maestro/checkpoints/s1/1").trim()).toBe("");
+    expect(treeOf(root, "refs/podyum/checkpoints/s1/1")).toEqual([".gitignore", "a.txt"]);
+    expect(git(root, "log", "-1", "--format=%P", "refs/podyum/checkpoints/s1/1").trim()).toBe("");
   });
 
   test("from a subfolder it still covers the repository; another session has its own list", async () => {
     const root = busyRepo("cp-sub");
     expect(await takeCheckpointWith({}, path.join(root, "dir"), "s1", 1, "x")).toBe(true);
     expect(await takeCheckpointWith({}, root, "s10", 1, "y")).toBe(true);
-    expect(treeOf(root, "refs/maestro/checkpoints/s1/1")).toContain("a.txt");
-    expect(cpRefs(root, "s1")).toEqual(["refs/maestro/checkpoints/s1/1"]);
-    expect(cpRefs(root, "s10")).toEqual(["refs/maestro/checkpoints/s10/1"]);
+    expect(treeOf(root, "refs/podyum/checkpoints/s1/1")).toContain("a.txt");
+    expect(cpRefs(root, "s1")).toEqual(["refs/podyum/checkpoints/s1/1"]);
+    expect(cpRefs(root, "s10")).toEqual(["refs/podyum/checkpoints/s10/1"]);
     expect((await list(root)).length).toBe(1);
   });
 
@@ -646,7 +646,7 @@ describe("checkpoints: snapshot", () => {
     }
     expect(await takeCheckpointWith({}, root, undefined as unknown as string, 1, "x")).toBe(false);
     expect(await takeCheckpointWith({ git: path.join(tmp, "no-such-git") }, root, "s1", 1, "x")).toBe(false);
-    expect(git(root, "for-each-ref", "refs/maestro").trim()).toBe("");
+    expect(git(root, "for-each-ref", "refs/podyum").trim()).toBe("");
     expect(isSessionId("s12")).toBe(true);
     expect(isSessionId("3f2a-b_C")).toBe(true);
   });
@@ -990,14 +990,14 @@ describe("checkpoints: restore", () => {
     ]);
     expect(parseRawDiff("")).toEqual([]);
     const refs = [
-      `refs/maestro/checkpoints/s1/10\0${a}\0maestro checkpoint {"turn":3,"ts":5,"label":"ten"}\n\x1e`,
-      `\nrefs/maestro/checkpoints/s1/2\0${a}\0by hand\n\x1e`,
-      `\nrefs/maestro/checkpoints/s1/x\0${a}\0maestro checkpoint {}\n\x1e`,
-      `\nrefs/maestro/checkpoints/s11/3\0${a}\0maestro checkpoint {}\n\x1e\n`,
+      `refs/podyum/checkpoints/s1/10\0${a}\0podyum checkpoint {"turn":3,"ts":5,"label":"ten"}\n\x1e`,
+      `\nrefs/podyum/checkpoints/s1/2\0${a}\0by hand\n\x1e`,
+      `\nrefs/podyum/checkpoints/s1/x\0${a}\0podyum checkpoint {}\n\x1e`,
+      `\nrefs/podyum/checkpoints/s11/3\0${a}\0podyum checkpoint {}\n\x1e\n`,
     ].join("");
     expect(parseCheckpointRefs(refs, "s1")).toEqual([
-      { n: 2, ref: "refs/maestro/checkpoints/s1/2", sha: a, turn: 0, ts: 0, label: "" },
-      { n: 10, ref: "refs/maestro/checkpoints/s1/10", sha: a, turn: 3, ts: 5, label: "ten" },
+      { n: 2, ref: "refs/podyum/checkpoints/s1/2", sha: a, turn: 0, ts: 0, label: "" },
+      { n: 10, ref: "refs/podyum/checkpoints/s1/10", sha: a, turn: 3, ts: 5, label: "ten" },
     ]);
   });
 });

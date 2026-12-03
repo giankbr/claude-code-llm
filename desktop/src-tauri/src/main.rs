@@ -79,18 +79,18 @@ fn find_in(path: &OsString, name: &str) -> Option<PathBuf> {
 
 fn resolve_podyum() -> Result<(PathBuf, OsString), String> {
     let own_path = std::env::var_os("PATH").unwrap_or_default();
-    if let Some(bin) = std::env::var_os("PODYUM_BIN").or_else(|| std::env::var_os("MAESTRO_BIN")) {
+    if let Some(bin) = std::env::var_os("PODYUM_BIN") {
         let bin = PathBuf::from(bin);
         if bin.is_file() {
             return Ok((bin, login_shell_path().unwrap_or(own_path)));
         }
         return Err(format!("PODYUM_BIN points to {}, which does not exist.", bin.display()));
     }
-    if let Some(bin) = find_in(&own_path, "podyum").or_else(|| find_in(&own_path, "maestro")) {
+    if let Some(bin) = find_in(&own_path, "podyum") {
         return Ok((bin, own_path));
     }
     if let Some(shell_path) = login_shell_path() {
-        if let Some(bin) = find_in(&shell_path, "podyum").or_else(|| find_in(&shell_path, "maestro")) {
+        if let Some(bin) = find_in(&shell_path, "podyum") {
             return Ok((bin, shell_path));
         }
     }

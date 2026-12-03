@@ -103,9 +103,9 @@ They are off until you turn them on, because they run commands in your projects 
 | `src/orchestrator/skills-builtin/` | the Podyum skills ([notice](src/orchestrator/skills-builtin/NOTICE.md)) |
 | `webui/` | React GUI, built into `src/orchestrator/web/ui/` |
 | `desktop/` | Tauri shell around `podyum web` ([README](desktop/README.md)) |
-| `bin/` | `podyum` command (`maestro` is the old name and still works) |
+| `bin/` | `podyum` command |
 
-State lives in `~/.podyum`. Podyum used to be called maestro: a `~/.maestro` folder is moved over on first start, and `MAESTRO_*` environment variables still count.
+State lives in `~/.podyum`.
 
 ## Develop
 

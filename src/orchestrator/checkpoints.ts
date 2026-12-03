@@ -10,12 +10,12 @@ export type RestoreResult = { ok: boolean; message: string; restored: number; re
 
 export const CHECKPOINTS_KEPT = 50;
 export const LABEL_MAX = 120;
-const REF_ROOT = "refs/maestro/checkpoints";
+const REF_ROOT = "refs/podyum/checkpoints";
 const TAKE_LIMIT_MS = 5_000;
 const PRE_RESTORE_LIMIT_MS = 60_000;
 const LIST_SNAPSHOT_LIMIT_MS = 15_000;
 const CHECKOUT_TIMEOUT_MS = 120_000;
-const MESSAGE_PREFIX = "maestro checkpoint ";
+const MESSAGE_PREFIX = "podyum checkpoint ";
 const GITLINK = "160000";
 
 const GIT_SAFE = ["-c", "core.fsmonitor=false", "-c", "core.splitIndex=false", "-c", "advice.addEmbeddedRepo=false"];

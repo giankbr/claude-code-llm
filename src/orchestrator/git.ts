@@ -57,7 +57,7 @@ export function diffSummary(info: GitInfo): string {
 export function commitAll(info: GitInfo, message?: string): GitResult {
   const add = git(info.worktree, ["add", "-A"]);
   if (!add.ok) return add;
-  const msg = message || `podyum: changes on ${info.branch.replace(/^(podyum|maestro)\//, "")}`;
+  const msg = message || `podyum: changes on ${info.branch.replace(/^podyum\//, "")}`;
   return git(info.worktree, ["commit", "-m", msg]);
 }
 
