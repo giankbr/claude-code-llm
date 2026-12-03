@@ -74,11 +74,18 @@ function ErrorNote({ text }: { text: string }) {
 
 type MsgActs = { onEdit?: (it: ThreadItem) => void; onRetry?: (it: ThreadItem) => void; lastUser?: string };
 
-function MsgBar({ text, onEdit, onRetry, user }: { text: string; onEdit?: () => void; onRetry?: () => void; user?: boolean }) {
+function clock(ts: number): string {
+  const d = new Date(ts);
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${hm}`;
+}
+
+function MsgBar({ text, ts, onEdit, onRetry, user }: { text: string; ts: number; onEdit?: () => void; onRetry?: () => void; user?: boolean }) {
   const [done, setDone] = useState(false);
   const copy = () => { void navigator.clipboard.writeText(text).then(() => { setDone(true); window.setTimeout(() => setDone(false), 1200); }); };
   return (
     <div className={"msgbar" + (user ? " end" : "")}>
+      <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toLocaleString()}>{clock(ts)}</time>
       <button title={done ? "Copied" : "Copy"} aria-label="Copy" onClick={copy}>{done ? <Icon.check /> : <Icon.copy />}</button>
       {onEdit && <button title="Edit in a fork from here" aria-label="Edit in a fork from here" onClick={onEdit}><Icon.edit /></button>}
       {onRetry && <button title="Send again" aria-label="Send again" onClick={onRetry}><Icon.retry /></button>}
@@ -92,11 +99,11 @@ function Item({ it, sessionId, live, acts }: { it: ThreadItem; sessionId: string
       <div className="msg user">
         {it.images ? <span className="imgtag"><Icon.image /> {it.images === 1 ? "1 image" : `${it.images} images`}</span> : null}
         <div className="bubble">{it.text}</div>
-        <MsgBar user text={it.text} onEdit={acts?.onEdit && !live ? () => acts.onEdit!(it) : undefined} onRetry={acts?.onRetry && !live && acts.lastUser === it.id && !it.images ? () => acts.onRetry!(it) : undefined} />
+        <MsgBar user text={it.text} ts={it.ts} onEdit={acts?.onEdit && !live ? () => acts.onEdit!(it) : undefined} onRetry={acts?.onRetry && !live && acts.lastUser === it.id && !it.images ? () => acts.onRetry!(it) : undefined} />
       </div>
     );
     if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
-    return <div className="msg"><Markdown text={it.text} />{!(it.streaming && live) && it.text.trim() && <MsgBar text={it.text} />}</div>;
+    return <div className="msg"><Markdown text={it.text} />{!(it.streaming && live) && it.text.trim() && <MsgBar text={it.text} ts={it.ts} />}</div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (

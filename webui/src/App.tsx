@@ -13,6 +13,7 @@ import { DetailsPanel } from "./DetailsPanel";
 import { Files } from "./DetailsPanel";
 import type { PanelTab } from "./DetailsPanel";
 import { TerminalDrawer } from "./TerminalDrawer";
+import { Shortcuts } from "./Shortcuts";
 import { SearchOverlay, type Command } from "./Search";
 import "./styles.css";
 
@@ -212,6 +213,7 @@ function Main() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsAt, setSettingsAt] = useState<string>();
   const [search, setSearch] = useState(false);
+  const [keys, setKeys] = useState(false);
   const tab = s.activeTab;
 
   const live = useRef(s);
@@ -222,6 +224,7 @@ function Main() {
       const k = e.key.toLowerCase();
       const st = live.current;
       if (k === "k") { e.preventDefault(); setSearch((v) => !v); }
+      else if (k === "/") { e.preventDefault(); setKeys((v) => !v); }
       else if (k === "n") { e.preventDefault(); st.newTab(); }
       else if (k === "w" && st.activeTab && st.tabs.length > 1) { e.preventDefault(); st.closeTab(st.activeTab.key); }
       else if (/^[1-9]$/.test(k)) {
@@ -280,6 +283,7 @@ function Main() {
     ...(tab?.sessionId ? [{ label: "Find in this thread", hint: mod + "F", run: () => window.dispatchEvent(new Event("podyum:find")) }] : []),
     { label: "Import a Claude CLI conversation", run: () => { setSettingsAt("import"); setSettingsOpen(true); } },
     { label: "Usage and limits", run: () => { setSettingsAt("usage"); setSettingsOpen(true); } },
+    { label: "Keyboard shortcuts", hint: mod + "/", run: () => setKeys(true) },
     { label: "Settings", run: () => { setSettingsAt(undefined); setSettingsOpen(true); } },
   ];
 
@@ -348,6 +352,7 @@ function Main() {
       {settingsOpen && <SettingsModal initial={settingsAt} onClose={() => setSettingsOpen(false)} />}
       {moving && <FolderPicker onClose={() => setMoving(false)} onPick={moveFolder} />}
       {search && <SearchOverlay commands={commands} onClose={() => setSearch(false)} />}
+      {keys && <Shortcuts onClose={() => setKeys(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>
   );

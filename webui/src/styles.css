@@ -738,3 +738,9 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .cimg button svg { width: 11px; height: 11px; }
 .imgtag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--mfg); }
 .imgtag svg { width: 13px; height: 13px; }
+
+.ovlbox.keys { padding: 14px 16px; max-width: 440px; }
+.keys-h { font-weight: 600; margin-bottom: 10px; }
+.keys-r { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; padding: 5px 0; color: var(--mfg); font-size: 13px; }
+.keys-r kbd { justify-self: start; font-family: var(--fmono, ui-monospace, monospace); font-size: 12px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--muted); color: var(--fg); }
+.msgbar time { font-size: 11px; color: var(--mfg); align-self: center; padding: 0 6px; font-variant-numeric: tabular-nums; }

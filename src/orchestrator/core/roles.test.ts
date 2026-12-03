@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Role, ThreadItem } from "../protocol.ts";
 import { mergeSettings, defaultSettings } from "../settings.ts";
-import { changedPaths, handoffPreface, matchOption, mentionedRole, pickRole, reviewIsClean, rolePreface } from "./roles.ts";
+import { changedPaths, handoffPreface, handoffTranscript, matchOption, mentionedRole, pickRole, reviewIsClean, rolePreface } from "./roles.ts";
 
 const roles: Role[] = [
   { id: "coder", name: "Coder", agent: "claude", when: "implement, fix, refactor" },
@@ -72,4 +72,18 @@ test("settings keep valid roles and drop a review role that does not exist", () 
   expect(() => mergeSettings(base, { roles: [{ name: "Auto", agent: "claude" }] })).toThrow();
   expect(() => mergeSettings(base, { roles: [{ name: "A", agent: "x" }, { name: "a", agent: "y" }] })).toThrow();
   expect(() => mergeSettings(base, { roles: [{ name: "A" }] })).toThrow();
+});
+
+test("the handoff transcript keeps the newest talk, full user words and the last answer, within its size", () => {
+  const long = "x".repeat(5000);
+  const items = [msg("user", "first ask"), msg("agent", long), msg("user", "second ask " + long), msg("agent", "final " + long)];
+  const t = handoffTranscript(items);
+  expect(t).toContain("User: first ask");
+  expect(t.split("\n\n")[1]!.length).toBeLessThan(1300);
+  expect(t).toContain("final " + "x".repeat(4000));
+  const many = Array.from({ length: 60 }, (_, i) => msg(i % 2 ? "agent" : "user", `m${i} ` + "y".repeat(1500)));
+  const cut = handoffTranscript(many, 8000);
+  expect(cut.length).toBeLessThanOrEqual(8200);
+  expect(cut.startsWith("…")).toBe(true);
+  expect(cut).toContain("m59 ");
 });

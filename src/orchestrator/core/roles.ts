@@ -89,10 +89,26 @@ export function rolePreface(role: Role, mainAgent: string, items: readonly Threa
   return clip(parts.join("\n\n"), PREFACE_MAX);
 }
 
+export const HANDOFF_MAX = 24_000;
+
+export function handoffTranscript(items: readonly ThreadItem[], max = HANDOFF_MAX): string {
+  const spoken = items.filter(isSpoken).slice(-24);
+  const lastAgent = spoken.map((m) => m.role).lastIndexOf("agent");
+  const lines = spoken.map((m, i) => `${m.role === "user" ? "User" : "Agent"}: ${clip(m.text.trim(), m.role === "user" ? 2000 : i === lastAgent ? 6000 : 1200)}`);
+  const out: string[] = [];
+  let size = 0;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    if (size + line.length > max) { out.unshift("…"); break; }
+    out.unshift(line);
+    size += line.length + 2;
+  }
+  return out.join("\n\n");
+}
+
 export function handoffPreface(fromAgent: string, items: readonly ThreadItem[], movedFrom?: string): string {
-  const talk = transcriptOf(items, 30, 4000);
-  if (!talk) return "";
-  const kept = talk.length > PREFACE_MAX - 600 ? "… " + talk.slice(-(PREFACE_MAX - 600)) : talk;
+  const kept = handoffTranscript(items);
+  if (!kept) return "";
   return [
     movedFrom
       ? `You are taking over this conversation from another coding agent (${fromAgent}). It worked in the folder ${movedFrom}. The user has moved the conversation to the folder you are in now, so paths in the conversation refer to the old folder.`

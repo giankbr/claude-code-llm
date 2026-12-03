@@ -402,8 +402,16 @@ export class SessionManager {
       if (!isDue(a, now)) continue;
       const last = a.lastThreadId ? this.sessions.get(a.lastThreadId) : undefined;
       if (last instanceof AcpSession && last.thread.activeTurn) continue;
+      const full = await this.planNearlyUsed(a.agent);
+      if (full) { this.automationStore.ran(a.id, { error: `Skipped this run: ${full}` }); continue; }
       await this.runAutomation(a.id).catch(() => {});
     }
+  }
+
+  private async planNearlyUsed(agent: string): Promise<string | undefined> {
+    const usage = (await this.limits().catch(() => [] as PlanUsage[])).find((u) => u.agent === agent);
+    const hot = usage?.limits.find((l) => l.used >= 90);
+    return hot ? `${usage!.name} ${hot.label} is at ${Math.round(hot.used)}%.` : undefined;
   }
 
   private threadHolding(acpSessionId: string): AcpSession | undefined {
