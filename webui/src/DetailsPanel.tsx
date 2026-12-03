@@ -136,7 +136,7 @@ function Changes({ id, busy }: { id: string; busy: boolean }) {
   );
 }
 
-function Files({ id }: { id: string }) {
+export function Files({ id }: { id: string }) {
   const [open, setOpen] = useState<Record<string, TreeEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const load = useCallback((path?: string) => {

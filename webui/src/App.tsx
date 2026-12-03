@@ -10,6 +10,7 @@ import { Icon, Mark, useOutside } from "./ui";
 import { AgentIcon } from "./agentIcons";
 import { SettingsModal } from "./Settings";
 import { DetailsPanel } from "./DetailsPanel";
+import { Files } from "./DetailsPanel";
 import type { PanelTab } from "./DetailsPanel";
 import { TerminalDrawer } from "./TerminalDrawer";
 import { SearchOverlay, type Command } from "./Search";
@@ -71,11 +72,17 @@ function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
   );
 }
 
-function Sidebar() {
+type SideProps = { sessionId?: string; folder?: string; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void };
+
+// The one sidebar: the brand and quick actions on top, threads or the files of
+// the open thread's folder in the middle, and the tools along the bottom.
+function Sidebar(p: SideProps) {
   const s = useStore();
-  const [tab, setTab] = useState<"projects" | "chats">("chats");
+  const [tab, setTab] = useState<"threads" | "files">("threads");
+  const [byFolder, setByFolder] = useState(false);
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const light = s.settings?.theme === "light";
 
   const all = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo && !isRoleTask(m));
   const archived = all.filter((m) => m.archived);
@@ -88,62 +95,67 @@ function Sidebar() {
   const groups = useMemo(() => {
     const out: [string, SessionMeta[]][] = [];
     if (pinned.length) out.push(["Pinned", pinned]);
-    if (tab === "projects") {
+    if (byFolder) {
       const by = new Map<string, SessionMeta[]>();
       for (const m of rest) { const k = folderName(m) || "No folder"; (by.get(k) ?? by.set(k, []).get(k)!).push(m); }
       out.push(...by.entries());
-    } else out.push(["Today", rest]);
+    } else out.push(["Recent", rest]);
     return out;
-  }, [sorted.map((m) => m.id + (m.pinned ? "1" : "0")).join(), tab]);
+  }, [sorted.map((m) => m.id + (m.pinned ? "1" : "0")).join(), byFolder]);
 
   return (
     <aside className="side">
-      <div className="seg">
-        <button className={tab === "projects" ? "on" : ""} onClick={() => setTab("projects")}><Icon.folder /> Projects</button>
-        <button className={tab === "chats" ? "on" : ""} onClick={() => setTab("chats")}><Icon.chat /> Chats</button>
+      <div className="side-brand">
+        <Mark size={20} /> <b>Podyum</b>
+        <span className="grow" />
+        <button className="iconbtn" title="Search and commands  ⌘K" onClick={p.onSearch}><Icon.search /></button>
+        <button className="iconbtn" title="New thread" onClick={s.newTab}><Icon.edit /></button>
       </div>
-      <div className="side-head"><span>{tab === "projects" ? "Projects" : "Chats"}</span><button onClick={s.newTab}><Icon.plus /></button></div>
-      {tab === "chats" && (
-        <div className="side-search"><Icon.search /><input placeholder="Filter chats…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="seg">
+        <button className={tab === "threads" ? "on" : ""} onClick={() => setTab("threads")}><Icon.chat /> Threads</button>
+        <button className={tab === "files" ? "on" : ""} onClick={() => setTab("files")}><Icon.folder /> Files</button>
+      </div>
+      {tab === "threads" ? (
+        <>
+          <div className="side-search">
+            <Icon.search /><input placeholder="Filter threads…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <button className={"side-mini" + (byFolder ? " on" : "")} title={byFolder ? "Grouped by folder" : "Group by folder"} onClick={() => setByFolder((v) => !v)}><Icon.folder /></button>
+          </div>
+          <div className="side-list">
+            {groups.map(([g, list]) => (
+              <div key={g}>
+                <div className="side-group">{g}</div>
+                {list.map((m) => <ThreadRow key={m.id} m={m} grouped={byFolder && g !== "Pinned"} />)}
+              </div>
+            ))}
+            {sorted.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
+            {archived.length > 0 && (
+              <div>
+                <button className="side-group" style={{ display: "flex", alignItems: "center", gap: 6, border: 0, background: "transparent", cursor: "pointer", width: "100%" }} onClick={() => setShowArchived((v) => !v)}>
+                  <Icon.chevron className={showArchived ? "" : "flip"} style={{ width: 12, height: 12 }} /> Archived ({archived.length})
+                </button>
+                {showArchived && archived.map((m) => <ThreadRow key={m.id} m={m} />)}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="side-head"><span title={p.folder}>{p.folder ? p.folder.split("/").filter(Boolean).pop() : "Files"}</span></div>
+          <div className="side-list files">
+            {p.sessionId ? <Files id={p.sessionId} /> : <div className="notice" style={{ padding: "6px 10px" }}>Open a thread to see the files of its folder.</div>}
+          </div>
+        </>
       )}
-      <div className="side-list">
-        {groups.map(([g, list]) => (
-          <div key={g}>
-            <div className="side-group">{g}</div>
-            {list.map((m) => <ThreadRow key={m.id} m={m} grouped={tab === "projects" && g !== "Pinned"} />)}
-          </div>
-        ))}
-        {sorted.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
-        {archived.length > 0 && (
-          <div>
-            <button className="side-group" style={{ display: "flex", alignItems: "center", gap: 6, border: 0, background: "transparent", cursor: "pointer", width: "100%" }} onClick={() => setShowArchived((v) => !v)}>
-              <Icon.chevron className={showArchived ? "" : "flip"} style={{ width: 12, height: 12 }} /> Archived ({archived.length})
-            </button>
-            {showArchived && archived.map((m) => <ThreadRow key={m.id} m={m} />)}
-          </div>
-        )}
+      <div className="side-foot">
+        <button className={"railbtn" + (p.panel === "changes" ? " on" : "")} title="Changes" disabled={!p.sessionId} onClick={() => p.onPanel("changes")}><Icon.branch /></button>
+        <button className={"railbtn" + (p.panel === "history" ? " on" : "")} title="History" disabled={!p.sessionId} onClick={() => p.onPanel("history")}><Icon.history /></button>
+        <button className={"railbtn" + (p.termOn ? " on" : "")} title="Terminal" onClick={p.onTerm}><Icon.terminal /></button>
+        <span className="grow" />
+        <button className="railbtn" title={light ? "Dark theme" : "Light theme"} onClick={() => s.saveSettings({ theme: light ? "dark" : "light" })}><Icon.palette /></button>
+        <button className="railbtn" title="Settings" onClick={p.onSettings}><Icon.sliders /></button>
       </div>
     </aside>
-  );
-}
-
-// Far-left icon rail: the logo, the main destinations, then tools at the bottom.
-function Rail(p: { sideOn: boolean; onSide: () => void; hasSession: boolean; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void }) {
-  const s = useStore();
-  const light = s.settings?.theme === "light";
-  return (
-    <nav className="rail">
-      <div className="rail-logo"><Mark size={22} /></div>
-      <button className={"railbtn" + (p.sideOn ? " on" : "")} title="Threads" onClick={p.onSide}><Icon.chat /></button>
-      <button className={"railbtn" + (p.panel === "changes" ? " on" : "")} title="Changes" disabled={!p.hasSession} onClick={() => p.onPanel("changes")}><Icon.branch /></button>
-      <button className="railbtn" title="New thread" onClick={s.newTab}><Icon.edit /></button>
-      <button className={"railbtn" + (p.panel === "history" ? " on" : "")} title="History" disabled={!p.hasSession} onClick={() => p.onPanel("history")}><Icon.history /></button>
-      <button className="railbtn" title="Search  ⌘K" onClick={p.onSearch}><Icon.search /></button>
-      <div className="grow" />
-      <button className={"railbtn" + (p.termOn ? " on" : "")} title="Terminal" onClick={p.onTerm}><Icon.terminal /></button>
-      <button className="railbtn" title="Settings" onClick={p.onSettings}><Icon.sliders /></button>
-      <button className="railbtn" title={light ? "Dark theme" : "Light theme"} onClick={() => s.saveSettings({ theme: light ? "dark" : "light" })}><Icon.palette /></button>
-    </nav>
   );
 }
 
@@ -281,7 +293,7 @@ function Main() {
   const narrow = useMedia("(max-width: 820px)");
   const tight = useMedia("(max-width: 1120px)");
   useEffect(() => { setMini(narrow); }, [narrow]);
-  const cols = `52px ${mini ? "0px" : "248px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
+  const cols = `${mini ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
   // The rail and status bar open the panel on a given tab; the same button closes it again.
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
   const toggleTerm = () => setTerm((v) => !v);
@@ -289,9 +301,8 @@ function Main() {
   return (
     <div className={"app" + (tight ? " tight" : "")} style={{ gridTemplateColumns: cols }}>
       <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
-      <Rail sideOn={!mini} onSide={() => setMini((v) => !v)} hasSession={hasSession} panel={showPanel ? panel : null} onPanel={openPanel}
-        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); }} />
-      {mini ? <span /> : <Sidebar />}
+      {mini ? <span /> : <Sidebar sessionId={tab?.sessionId ?? undefined} folder={meta?.cwd} panel={showPanel ? panel : null} onPanel={openPanel}
+        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); }} />}
       <main>
         <TabBar onToggleTerm={toggleTerm} termOn={term} />
         {tab && !tab.sessionId ? (
