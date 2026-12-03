@@ -85,7 +85,7 @@ a { color: inherit; }
 
 /* icon rail */
 .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 12px; min-width: 0; }
-.rail .grow { flex: 1; }
+.rail .grow, .termbar .grow { flex: 1; }
 .rail-logo { height: 40px; display: grid; place-items: center; margin-bottom: 4px; }
 .railbtn { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--mfg); cursor: pointer; }
 .railbtn svg { width: 18px; height: 18px; }

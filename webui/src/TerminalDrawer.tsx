@@ -4,12 +4,14 @@ import { useStore } from "./store";
 import { Terminal } from "./Terminal";
 import { Icon } from "./ui";
 
-export function TerminalDrawer({ threadId, onClose }: { threadId: string; onClose: () => void }) {
+// With a thread the shells belong to it (and open in its folder); without one they are free-standing shells in the home folder.
+export function TerminalDrawer({ threadId, onClose }: { threadId?: string; onClose: () => void }) {
   const s = useStore();
-  const storeTerms = s.sessions.filter((m) => m.attachedTo === threadId && m.status !== "exited").map((m) => m.id);
+  const storeTerms = s.sessions.filter((m) => (threadId ? m.attachedTo === threadId : m.transport === "pty" && !m.attachedTo) && m.status !== "exited").map((m) => m.id);
   const [ids, setIds] = useState<string[]>([]);
   const [active, setActive] = useState("");
   const ensured = useRef(false);
+  const open = (fresh: boolean) => threadId ? (fresh ? api.terminalNew(threadId) : api.terminal(threadId)) : api.spawn({ agent: "bash" });
 
   // merge any terminals the daemon already knows about for this thread
   useEffect(() => {
@@ -21,12 +23,12 @@ export function TerminalDrawer({ threadId, onClose }: { threadId: string; onClos
     if (ensured.current) return;
     ensured.current = true;
     if (storeTerms.length) { setActive(storeTerms[0]); setIds((p) => [...new Set([...p, ...storeTerms])]); }
-    else api.terminal(threadId).then((m) => { setIds((p) => [...new Set([...p, m.id])]); setActive(m.id); }).catch(() => {});
+    else open(false).then((m) => { setIds((p) => [...new Set([...p, m.id])]); setActive(m.id); }).catch(() => {});
   }, [threadId]);
 
   useEffect(() => { if (!active || !ids.includes(active)) { if (ids.length) setActive(ids[ids.length - 1]); } }, [ids, active]);
 
-  const addTerm = () => api.terminalNew(threadId).then((m) => { setIds((p) => [...new Set([...p, m.id])]); setActive(m.id); s.reload(); }).catch(() => {});
+  const addTerm = () => open(true).then((m) => { setIds((p) => [...new Set([...p, m.id])]); setActive(m.id); s.reload(); }).catch(() => {});
   const closeTerm = (id: string) => {
     setIds((p) => p.filter((x) => x !== id));
     api.kill(id).then(() => api.remove(id)).catch(() => {}).finally(() => s.reload());

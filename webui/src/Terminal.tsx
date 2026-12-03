@@ -61,9 +61,9 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
       const fit = new window.FitAddon.FitAddon();
       term.loadAddon(fit);
       term.open(mount.current);
-      try { fit.fit(); } catch { /* not sized yet */ }
       term.onData((d: string) => api.ptySend(id, d).catch(() => {}));
       term.onResize(({ cols, rows }: { cols: number; rows: number }) => api.ptyResize(id, cols, rows).catch(() => {}));
+      try { fit.fit(); } catch { /* not sized yet */ }
       const ro = new ResizeObserver(() => { try { fit.fit(); } catch { /* */ } });
       ro.observe(mount.current);
       state.current = { term, fit, ro };

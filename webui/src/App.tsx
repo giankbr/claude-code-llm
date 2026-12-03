@@ -126,8 +126,6 @@ function Sidebar() {
   );
 }
 
-function homeTilde(p?: string) { return p ? p.replace(/^\/(Users|home)\/[^/]+/, "~") : "~"; }
-
 // Far-left icon rail: the logo, the main destinations, then tools at the bottom.
 function Rail(p: { sideOn: boolean; onSide: () => void; hasSession: boolean; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void }) {
   const s = useStore();
@@ -141,7 +139,7 @@ function Rail(p: { sideOn: boolean; onSide: () => void; hasSession: boolean; pan
       <button className={"railbtn" + (p.panel === "history" ? " on" : "")} title="History" disabled={!p.hasSession} onClick={() => p.onPanel("history")}><Icon.history /></button>
       <button className="railbtn" title="Search  ⌘K" onClick={p.onSearch}><Icon.search /></button>
       <div className="grow" />
-      <button className={"railbtn" + (p.termOn ? " on" : "")} title="Terminal" disabled={!p.hasSession} onClick={p.onTerm}><Icon.terminal /></button>
+      <button className={"railbtn" + (p.termOn ? " on" : "")} title="Terminal" onClick={p.onTerm}><Icon.terminal /></button>
       <button className="railbtn" title="Settings" onClick={p.onSettings}><Icon.sliders /></button>
       <button className="railbtn" title={light ? "Dark theme" : "Light theme"} onClick={() => s.saveSettings({ theme: light ? "dark" : "light" })}><Icon.palette /></button>
     </nav>
@@ -184,34 +182,6 @@ function TabBar({ onToggleTerm, termOn }: { onToggleTerm: () => void; termOn: bo
   );
 }
 
-function StatusBar({ meta, onTerm, onSettings, onBranch }: { meta: SessionMeta | undefined; onTerm: () => void; onSettings: () => void; onBranch: () => void }) {
-  const s = useStore();
-  const vscode = s.openApps.find((a) => a.id === "vscode") || s.openApps[0];
-  const [branch, setBranch] = useState<string | undefined>(undefined);
-  const id = meta?.id;
-  useEffect(() => {
-    setBranch(undefined);
-    if (!id) return;
-    let dead = false;
-    const tick = () => api.gitStatus(id).then((g) => { if (!dead) setBranch(g.isRepo ? g.branch ?? "detached" : undefined); }).catch(() => {});
-    tick();
-    const t = window.setInterval(tick, 6000);
-    return () => { dead = true; window.clearInterval(t); };
-  }, [id]);
-  return (
-    <div className="statbar">
-      <span className="sb static"><Icon.server /> {meta ? folderName(meta) : "Home"}</span>
-      {branch && <button className="sb" onClick={onBranch} title="Branch and changes"><Icon.branch /> {branch} <Icon.chevron className="chev" /></button>}
-      {meta && <span className="sb static path"><Icon.folder /> {homeTilde(meta.git?.worktree || meta.cwd)}</span>}
-      <div className="sp" />
-      {meta && vscode && <button className="sb" onClick={() => api.open(meta.id, vscode.id)}><Icon.ext /> Open in {vscode.name}</button>}
-      <button className="sb" onClick={onTerm} title="Terminal" disabled={!meta}><Icon.monitor /></button>
-      <button className="sb" onClick={onSettings} title="Notifications"><Icon.bell /></button>
-      <button className="sb" onClick={onSettings} title="Settings"><Icon.gear /></button>
-    </div>
-  );
-}
-
 function Main() {
   const s = useStore();
   const [mini, setMini] = useState(false);
@@ -235,22 +205,25 @@ function Main() {
   const cols = `52px ${mini ? "0px" : "248px"} minmax(0,1fr)` + (showPanel ? " 400px" : "");
   // The rail and status bar open the panel on a given tab; the same button closes it again.
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
-  const toggleTerm = () => hasSession && setTerm((v) => !v);
+  const toggleTerm = () => setTerm((v) => !v);
 
   return (
     <div className="app" style={{ gridTemplateColumns: cols }}>
       <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
       <Rail sideOn={!mini} onSide={() => setMini((v) => !v)} hasSession={hasSession} panel={showPanel ? panel : null} onPanel={openPanel}
-        onSearch={() => setSearch(true)} termOn={term && hasSession} onTerm={toggleTerm} onSettings={() => setSettingsOpen(true)} />
+        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => setSettingsOpen(true)} />
       {mini ? <span /> : <Sidebar />}
       <main>
-        <TabBar onToggleTerm={toggleTerm} termOn={term && hasSession} />
+        <TabBar onToggleTerm={toggleTerm} termOn={term} />
         {tab && !tab.sessionId ? (
-          <Launch
-            agents={s.agents}
-            defaultAgent={s.settings?.defaultAgent}
-            onSend={(text, agent, cwd, worktree) => s.send(tab, { agent, cwd, text, worktree })}
-          />
+          <>
+            <Launch
+              agents={s.agents}
+              defaultAgent={s.settings?.defaultAgent}
+              onSend={(text, agent, cwd, worktree) => s.send(tab, { agent, cwd, text, worktree })}
+            />
+            {term && <TerminalDrawer key="home" onClose={() => setTerm(false)} />}
+          </>
         ) : tab ? (
           <>
             <Thread sessionId={tab.sessionId!} data={data} meta={meta} />
@@ -265,7 +238,6 @@ function Main() {
             />
           </>
         ) : null}
-        <StatusBar meta={meta} onTerm={toggleTerm} onSettings={() => setSettingsOpen(true)} onBranch={() => setPanel("changes")} />
       </main>
       {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(null)} tab={panel!} onTab={setPanel} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}

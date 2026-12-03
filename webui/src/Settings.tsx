@@ -161,7 +161,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   </div>
                 </Row>
                 <Row title="Text size"><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></Row>
-                <Row title="Status bar" hint="The bar under the chat."><Seg val={ui.statusBar} opts={[["slate", "Slate"], ["neutral", "Neutral"]]} onPick={(v) => s.saveUi({ statusBar: v as "slate" | "neutral" })} /></Row>
                 <Row title="Your messages" hint="Colour of the bubble around what you send."><Seg val={ui.bubble} opts={[["accent", "Accent tint"], ["neutral", "Grey"]]} onPick={(v) => s.saveUi({ bubble: v as "accent" | "neutral" })} /></Row>
               </>
             )}
