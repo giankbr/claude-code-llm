@@ -42,7 +42,9 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
 
   useEffect(() => {
     let dead = false;
-    loadXterm().then(() => {
+    // xterm measures its cell grid once, so the mono faces must be loaded before it opens.
+    const fonts = Promise.all([document.fonts.load('12.5px "Paper Mono"'), document.fonts.load('12.5px "Symbols Nerd Font Mono"', "")]).catch(() => {});
+    Promise.all([loadXterm(), fonts]).then(() => {
       if (dead || !mount.current) return;
       const term = new window.Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--fmono").trim() || "monospace", fontSize: 12.5, lineHeight: 1.1, cursorBlink: true, scrollback: 4000, theme: theme(), allowProposedApi: true });
       const fit = new window.FitAddon.FitAddon();

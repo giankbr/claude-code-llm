@@ -59,6 +59,8 @@ const VENDOR: Record<string, { file: string | null; type: string }> = {
   // Symbols-only Nerd Font so a Powerline/Nerd-Font shell prompt renders its glyphs
   // in the terminal instead of tofu boxes. Vendored in the repo, served as-is.
   "/vendor/symbols-nerd-font.woff2": { file: new URL("./web/vendor/SymbolsNerdFontMono-Regular.woff2", import.meta.url).pathname, type: "font/woff2" },
+  // Paper Mono (SIL OFL 1.1, see web/vendor/PaperMono-OFL.txt): the mono face for code and the terminal.
+  "/vendor/paper-mono.woff2": { file: new URL("./web/vendor/PaperMono-wght.woff2", import.meta.url).pathname, type: "font/woff2" },
 };
 
 /** An error with the HTTP status it should be answered with. */

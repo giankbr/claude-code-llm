@@ -247,15 +247,16 @@ function History({ id }: { id: string }) {
   );
 }
 
-export function DetailsPanel({ id, busy, onClose }: { id: string; busy: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState<"changes" | "files" | "checkpoints" | "history">("changes");
+export type PanelTab = "changes" | "files" | "checkpoints" | "history";
+
+export function DetailsPanel({ id, busy, onClose, tab, onTab: setTab }: { id: string; busy: boolean; onClose: () => void; tab: PanelTab; onTab: (t: PanelTab) => void }) {
   return (
     <aside style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
-      <div className="tabbar" style={{ gap: 2 }}>
-        <button className={"tab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
-        <button className={"tab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
-        <button className={"tab" + (tab === "checkpoints" ? " sel" : "")} onClick={() => setTab("checkpoints")}><Icon.retry /><span className="nm">Checkpoints</span></button>
-        <button className={"tab" + (tab === "history" ? " sel" : "")} onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
+      <div className="ptabs">
+        <button className={"ptab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
+        <button className={"ptab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
+        <button className={"ptab" + (tab === "checkpoints" ? " sel" : "")} onClick={() => setTab("checkpoints")}><Icon.retry /><span className="nm">Checkpoints</span></button>
+        <button className={"ptab" + (tab === "history" ? " sel" : "")} onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
         <div className="grow" />
         <button className="iconbtn" onClick={onClose}><Icon.x /></button>
       </div>

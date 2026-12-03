@@ -11,6 +11,8 @@ function mentionAt(text: string, caret: number): { query: string; start: number 
   return { query: m[2], start: caret - m[2].length };
 }
 
+// Composer in Troupe's shape: an outer tray holding a raised input card, with a
+// 40px foot row under it (folder / worktree on the left, actions on the right).
 export function Composer(props: {
   mode: "launch" | "thread";
   agents?: AgentInfo[];
@@ -21,6 +23,8 @@ export function Composer(props: {
   onPickFolder?: () => void;
   worktree?: boolean;
   onWorktree?: (v: boolean) => void;
+  /** Text to drop into the box (a start-screen suggestion); `n` changes on every pick. */
+  preset?: { text: string; n: number };
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
@@ -44,6 +48,12 @@ export function Composer(props: {
   }, [text]);
 
   useEffect(() => {
+    if (!props.preset) return;
+    setText(props.preset.text);
+    ta.current?.focus();
+  }, [props.preset?.n]);
+
+  useEffect(() => {
     if (!mention || !props.sessionId) { setFiles([]); return; }
     const sid = props.sessionId;
     const t = setTimeout(() => { api.files(sid, mention.query).then((r) => { setFiles(r.files); setFsel(0); }).catch(() => setFiles([])); }, 140);
@@ -57,11 +67,20 @@ export function Composer(props: {
   const pickFile = (path: string) => {
     if (!mention) return;
     const el = ta.current!;
-    const end = (el.selectionStart ?? mention.start) ;
+    const end = (el.selectionStart ?? mention.start);
     const next = text.slice(0, mention.start) + path + " " + text.slice(end);
     picked.current.add(path);
     setText(next); setMention(null); setFiles([]);
     requestAnimationFrame(() => { el.focus(); const p = mention.start + path.length + 1; el.setSelectionRange(p, p); });
+  };
+  // The paperclip starts a file mention at the caret.
+  const startMention = () => {
+    const el = ta.current; if (!el) return;
+    const at = el.selectionStart ?? text.length;
+    const lead = at > 0 && !/\s/.test(text[at - 1]) ? " @" : "@";
+    const next = text.slice(0, at) + lead + text.slice(at);
+    setText(next);
+    requestAnimationFrame(() => { el.focus(); const p = at + lead.length; el.setSelectionRange(p, p); setMention(mentionAt(next, p)); });
   };
 
   const submit = () => {
@@ -84,6 +103,12 @@ export function Composer(props: {
   const agent = props.agents?.find((a) => a.id === props.agentId);
   const configPills = (props.state?.configOptions ?? []).filter((c) => c.category === "model" || c.category === "mode" || c.category === "thought_level" || !c.category);
 
+  const sendBtn = activeTurn ? (
+    <button className="send stop" onClick={props.onStop} title="Stop"><span /></button>
+  ) : (
+    <button className="send" onClick={submit} disabled={!text.trim()} title="Send"><Icon.up /></button>
+  );
+
   return (
     <div className="foot">
       <div className="cwrap" style={{ position: "relative" }}>
@@ -96,63 +121,64 @@ export function Composer(props: {
             ))}
           </div>
         )}
-        <div className="cbox">
-          <textarea
-            ref={ta}
-            value={text}
-            onChange={(e) => { setText(e.target.value); syncMention(); }}
-            onKeyDown={onKey}
-            onKeyUp={syncMention}
-            onClick={syncMention}
-            placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : "Ask anything…  (/ for commands, @ for files)"}
-            rows={props.mode === "launch" ? 2 : 1}
-            name="composer"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            data-1p-ignore
-            data-lpignore="true"
-          />
-          <div className="ctray">
-            <button className="pill" title="Attach"><Icon.plus /></button>
-            {props.mode === "launch" && props.agents && (
-              <Dropdown
-                trigger={(o) => <button className="pill"><Icon.spark /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={o ? "flip" : ""} /></button>}
-                items={props.agents.map((a) => ({ label: a.name, sub: a.available ? undefined : (a.reason || "unavailable"), on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
-              />
-            )}
-            {props.mode === "thread" && configPills.map((c) => (
-              <Dropdown
-                key={c.id}
-                trigger={(o) => <button className="pill" title={c.name}><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={o ? "flip" : ""} /></button>}
-                items={c.options.map((x) => ({ label: x.name, sub: x.description, on: x.value === c.currentValue, onClick: () => props.sessionId && api.config(props.sessionId, c.id, x.value) }))}
-              />
-            ))}
+        <div className="ctrayx">
+          <div className="cbox">
+            <textarea
+              ref={ta}
+              value={text}
+              onChange={(e) => { setText(e.target.value); syncMention(); }}
+              onKeyDown={onKey}
+              onKeyUp={syncMention}
+              onClick={syncMention}
+              placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : "Ask anything…  (/ for commands, @ for files)"}
+              rows={props.mode === "launch" ? 3 : 1}
+              name="composer"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-1p-ignore
+              data-lpignore="true"
+            />
+            <div className="ctray">
+              {props.mode === "launch" && props.agents && (
+                <Dropdown
+                  trigger={(o) => <button className="pill"><Icon.spark className="agentmark" /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  items={props.agents.map((a) => ({ label: a.name, sub: a.available ? undefined : (a.reason || "unavailable"), on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
+                />
+              )}
+              {props.mode === "thread" && configPills.map((c) => (
+                <Dropdown
+                  key={c.id}
+                  trigger={(o) => <button className="pill" title={c.name}><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  items={c.options.map((x) => ({ label: x.name, sub: x.description, on: x.value === c.currentValue, onClick: () => props.sessionId && api.config(props.sessionId, c.id, x.value) }))}
+                />
+              ))}
+              <div className="sp" />
+              {props.mode === "thread" && props.sessionId && (
+                <button className="pill icon" title="Mention a file" onClick={startMention}><Icon.clip /></button>
+              )}
+              {sendBtn}
+            </div>
+          </div>
+          <div className="cfoot">
+            <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
             <div className="sp" />
-            {activeTurn ? (
-              <button className="send" onClick={props.onStop} title="Stop" style={{ background: "var(--muted)", color: "var(--fg)" }}>
-                <span style={{ width: 11, height: 11, background: "currentColor", borderRadius: 2 }} />
-              </button>
-            ) : (
-              <button className="send" onClick={submit} disabled={!text.trim()} title="Send"><Icon.up /></button>
+            {props.mode === "launch" && (
+              <>
+                <button className="mbtn" onClick={props.onHome}>Home folder</button>
+                <button className="mbtn" onClick={props.onPickFolder}><Icon.folder /> Choose folder</button>
+                {props.onWorktree && (
+                  <button className={"mbtn" + (props.worktree ? " on" : "")} onClick={() => props.onWorktree!(!props.worktree)} title="Start in a fresh git worktree">
+                    <Icon.branch /> Worktree
+                  </button>
+                )}
+              </>
             )}
+            {props.mode === "thread" && activeTurn && <span className="cworking"><span className="spin" /> Working…</span>}
           </div>
         </div>
       </div>
-      {props.mode === "launch" && (
-        <div className="cmeta">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Icon.folder /> {props.folderLabel ?? "Home folder"}</span>
-          <div className="sp" />
-          <button className="mbtn" onClick={props.onHome}>Home folder</button>
-          <button className="mbtn" onClick={props.onPickFolder}><Icon.folder /> Choose folder</button>
-          {props.onWorktree && (
-            <button className={"mbtn" + (props.worktree ? " on" : "")} onClick={() => props.onWorktree!(!props.worktree)} title="Start in a fresh git worktree">
-              <Icon.branch /> Worktree
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
