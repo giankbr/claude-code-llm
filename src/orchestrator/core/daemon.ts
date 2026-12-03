@@ -180,7 +180,7 @@ class Daemon {
         return ok(await this.manager.limits(req.refresh === true));
 
       case "handoff":
-        return ok((await this.manager.handoff(req.sessionId, req.agent, req.model)).meta());
+        return ok((await this.manager.handoff(req.sessionId, req.agent, req.model, req.cwd)).meta());
 
       case "terminal":
         return ok(this.manager.terminal(String(req.sessionId)).meta());

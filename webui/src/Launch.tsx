@@ -6,7 +6,7 @@ import { Mark, Icon, useOutside } from "./ui";
 
 function basename(p: string) { return p.replace(/\/+$/, "").split("/").pop() || p; }
 
-function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick: (path: string) => void }) {
+export function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick: (path: string) => void }) {
   const [cur, setCur] = useState<{ path: string; parent: string | null; home: string; repo: boolean; entries: { name: string; path: string; repo: boolean }[] } | null>(null);
   const ref = useOutside(onClose);
   const go = (path?: string) => api.browse(path).then(setCur).catch(() => {});

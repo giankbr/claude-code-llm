@@ -228,7 +228,9 @@ export function Composer(props: {
               </>
             ) : (
               <>
-                <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
+                {props.onPickFolder
+                  ? <button className="mbtn" onClick={props.onPickFolder} title="Move this thread to another folder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span> <Icon.chevron className="chev" /></button>
+                  : <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>}
                 {agent && <span className="cfolder cacct" title={`This thread runs on ${agent.name}${agent.detail ? " (" + agent.detail + ")" : ""}`}><AgentIcon agent={agent.id} /> <span>{agent.name}{agent.detail ? ` · ${agent.detail}` : ""}</span></span>}
               </>
             )}

@@ -43,6 +43,9 @@ test("the role and handoff prefaces carry the conversation, not the thoughts", (
   expect(role).not.toContain("secret");
   expect(handoffPreface("claude", items)).toContain("Agent: added in cache.ts");
   expect(handoffPreface("claude", [])).toBe("");
+  expect(handoffPreface("claude", items)).toContain("same folder");
+  expect(handoffPreface("claude", items, "/old/place")).toContain("It worked in the folder /old/place");
+  expect(handoffPreface("claude", items, "/old/place")).not.toContain("same folder");
 });
 
 test("a model is matched by value, name, then a part of either", () => {

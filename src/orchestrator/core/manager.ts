@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AgentSession } from "./session.ts";
 import { AcpSession, type TurnEnd } from "./acp-session.ts";
@@ -523,21 +523,27 @@ export class SessionManager {
   /**
    * Continue a thread with another agent: a new thread in the same folder that
    * gets the conversation with the user's next message. The old thread is
-   * stopped and archived.
+   * stopped and archived. With `cwd` the new thread works in that folder
+   * instead, which is how a thread is moved to another folder.
    */
-  async handoff(id: string, agent: unknown, model?: unknown): Promise<AcpSession> {
+  async handoff(id: string, agent: unknown, model?: unknown, cwd?: unknown): Promise<AcpSession> {
     const old = this.acp(id);
     if (typeof agent !== "string" || !agent) throw new Error("No agent given");
     if (old.task && old.task.kind !== "handoff") throw new Error("Switch the agent in the thread this session works for");
-    if (old.thread.activeTurn) throw new Error("Stop the running turn, or wait for it, before switching the agent.");
+    const moved = typeof cwd === "string" && cwd && path.resolve(cwd) !== path.resolve(old.cwd) ? path.resolve(cwd) : undefined;
+    if (old.thread.activeTurn) throw new Error(moved ? "Stop the running turn, or wait for it, before moving the thread." : "Stop the running turn, or wait for it, before switching the agent.");
+    if (moved && !(existsSync(moved) && statSync(moved).isDirectory())) throw new Error(`${moved} is not a folder.`);
     const meta = old.meta();
     const next = await this.spawnAcp(
-      { agent, cwd: old.cwd, git: old.git, name: meta.title || meta.name, transport: "acp" },
-      { task: { of: old.id, kind: "handoff" }, preface: handoffPreface(old.agent, old.thread.items), model: typeof model === "string" && model ? model : undefined }
+      // A worktree belongs to the folder it was made for: a moved thread works in the new folder as it is.
+      { agent, cwd: moved ?? old.cwd, git: moved ? undefined : old.git, name: meta.title || meta.name, transport: "acp" },
+      { task: { of: old.id, kind: "handoff" }, preface: handoffPreface(old.agent, old.thread.items, moved ? old.cwd : undefined), model: typeof model === "string" && model ? model : undefined }
     );
-    next.thread.notice("info", `Continued from ${old.agent} (${old.id}). ${next.agent} gets the conversation so far with your next message.`);
+    next.thread.notice("info", moved
+      ? `Moved here from ${old.cwd} (${old.id}). ${next.agent} gets the conversation so far with your next message.`
+      : `Continued from ${old.agent} (${old.id}). ${next.agent} gets the conversation so far with your next message.`);
     this.adopt(next);
-    old.thread.notice("info", `Continued with ${next.agent} in ${next.id}.`);
+    old.thread.notice("info", moved ? `Moved to ${moved} in ${next.id}.` : `Continued with ${next.agent} in ${next.id}.`);
     old.kill("SIGTERM");
     old.flag(undefined, true);
     return next;

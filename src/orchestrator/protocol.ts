@@ -310,7 +310,7 @@ export type Request =
    */
   | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[]; /** A role id, or "auto" to let the roles' `when` words decide. */ role?: string }
   /** Continue a thread with another agent: a new thread in the same folder that is handed the conversation. */
-  | { id: string; type: "handoff"; sessionId: string; agent: string; /** Model to select in the new thread. */ model?: string }
+  | { id: string; type: "handoff"; sessionId: string; agent: string; /** Model to select in the new thread. */ model?: string; /** Folder the new thread works in, when it is not the old one. */ cwd?: string }
   /** Plan limits of every Claude account, asked from the agents themselves. Kept for three minutes unless `refresh`. */
   | { id: string; type: "limits"; refresh?: boolean }
   /** Recent conversations of the Claude CLI on this machine. */

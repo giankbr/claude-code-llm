@@ -105,13 +105,15 @@ export function rolePreface(role: Role, mainAgent: string, items: readonly Threa
 }
 
 /** What the agent taking over a thread is told with the user's next message. */
-export function handoffPreface(fromAgent: string, items: readonly ThreadItem[]): string {
+export function handoffPreface(fromAgent: string, items: readonly ThreadItem[], movedFrom?: string): string {
   const talk = transcriptOf(items, 30, 4000);
   if (!talk) return "";
   // Keep the end of a long conversation: that is where the work stands.
   const kept = talk.length > PREFACE_MAX - 600 ? "… " + talk.slice(-(PREFACE_MAX - 600)) : talk;
   return [
-    `You are taking over this conversation from another coding agent (${fromAgent}). It worked in this same folder, so its file changes are already here.`,
+    movedFrom
+      ? `You are taking over this conversation from another coding agent (${fromAgent}). It worked in the folder ${movedFrom}. The user has moved the conversation to the folder you are in now, so paths in the conversation refer to the old folder.`
+      : `You are taking over this conversation from another coding agent (${fromAgent}). It worked in this same folder, so its file changes are already here.`,
     `The conversation so far:\n\n${kept}`,
     "Continue from there. The user's next message:",
   ].join("\n\n");

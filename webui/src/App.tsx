@@ -5,7 +5,7 @@ import type { SessionMeta } from "./api";
 import { StoreProvider, useStore } from "./store";
 import { Thread } from "./Thread";
 import { Composer } from "./Composer";
-import { Launch } from "./Launch";
+import { FolderPicker, Launch } from "./Launch";
 import { Icon, Mark, useOutside } from "./ui";
 import { AgentIcon } from "./agentIcons";
 import { SettingsModal } from "./Settings";
@@ -221,6 +221,22 @@ function Main() {
   const picked = tab?.sessionId ? roleBy[tab.sessionId] : undefined;
   const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
+  // Moving a thread: the same agent and model start in the new folder and get the conversation.
+  const [moving, setMoving] = useState(false);
+  const moveFolder = async (cwd: string) => {
+    setMoving(false);
+    if (!tab?.sessionId || !meta?.agent || cwd === meta.cwd) return;
+    try {
+      const model = data?.state?.configOptions.find((c) => c.category === "model")?.currentValue;
+      const next = await api.handoff(tab.sessionId, meta.agent, model, cwd);
+      s.retarget(tab.key, next.id);
+      s.reload();
+      s.toast(`Moved to ${cwd}. The agent gets the conversation with your next message.`);
+    } catch (err) {
+      s.toast(err instanceof Error ? err.message : "Could not move the thread.");
+    }
+  };
+
   const switchAgent = async (agent: string, model?: string) => {
     if (!tab?.sessionId || agent === s.agentFor(meta?.agent)) return;
     try {
@@ -268,6 +284,7 @@ function Main() {
               state={data?.state}
               sessionId={tab.sessionId}
               folderLabel={meta ? folderName(meta) || "Home folder" : undefined}
+              onPickFolder={isTask || !meta ? undefined : () => setMoving(true)}
               agents={s.agents}
               agentId={s.agentFor(meta?.agent)}
               onAgent={isTask ? undefined : switchAgent}
@@ -282,6 +299,7 @@ function Main() {
       </main>
       {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(null)} tab={panel!} onTab={setPanel} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {moving && <FolderPicker onClose={() => setMoving(false)} onPick={moveFolder} />}
       {search && <SearchOverlay onClose={() => setSearch(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>

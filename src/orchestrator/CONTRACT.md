@@ -490,3 +490,7 @@ at once (the page lays them out as tabs).
 
 - `GET /api/history/claude` → `{ conversations: ClaudeConversation[] }`, newest first, at most 80. Read from the Claude CLI's own logs (`~/.claude*/projects/<folder>/<session id>.jsonl`); a log is never changed. `ClaudeConversation = { sessionId, cwd, title, updatedAt, size, threadId? }`: `title` is the first user message cut to one line, `size` the log's bytes, `threadId` the thread that already holds the conversation.
 - `POST /api/history/claude/import { sessionId }` → `SessionMeta` of a sleeping thread of agent `claude` in the conversation's folder. It shows the last 400 messages and tools of the log. Its agent session id is the Claude CLI's, so the first message wakes the agent with the whole conversation. Asking again for the same conversation answers with the same thread. Errors (400): no such conversation, or its folder is gone.
+
+## Moving a thread to another folder
+
+- `POST /api/handoff` also takes `cwd`: an absolute folder. When it is not the thread's own folder, the new thread works there, without the old thread's worktree, and its agent is told the conversation came from the old folder. `agent` may be the thread's own agent. Errors: `cwd` is not a folder; a turn is running.

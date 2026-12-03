@@ -158,7 +158,7 @@ export const api = {
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),
   prompt: (id: string, text: string, files?: string[], role?: string) => req<{ ok: true; queued: boolean; routed?: { role: string; sessionId: string } }>("POST", "/api/prompt", { id, text, files, role }),
-  handoff: (id: string, agent: string, model?: string) => req<SessionMeta>("POST", "/api/handoff", { id, agent, model }),
+  handoff: (id: string, agent: string, model?: string, cwd?: string) => req<SessionMeta>("POST", "/api/handoff", { id, agent, model, cwd }),
   cancel: (id: string) => req<{ ok: true }>("POST", "/api/cancel", { id }),
   permission: (id: string, requestId: string, optionId: string | null) => req<{ ok: true }>("POST", "/api/permission", { id, requestId, optionId }),
   config: (id: string, configId: string, value: string) => req<{ ok: true }>("POST", "/api/config", { id, configId, value }),
