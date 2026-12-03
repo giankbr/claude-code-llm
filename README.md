@@ -1,4 +1,6 @@
-# Podyum
+<p align="center"><img src="desktop/app-icon.png" width="112" alt="Podyum logo" /></p>
+
+<h1 align="center">Podyum</h1>
 
 One window for all your coding agents. Podyum runs Claude Code, Codex, opencode and others side by side, keeps every conversation as a thread, and lets you hand work from one agent to another.
 
@@ -59,7 +61,7 @@ The app is not signed, so it is meant for the machine that built it.
 | `desktop/` | Tauri shell around `podyum web` ([README](desktop/README.md)) |
 | `bin/` | `podyum` command (`maestro` is the old name and still works) |
 
-State lives in `~/.maestro`. The folder and the `MAESTRO_*` environment variables keep the old name for now.
+State lives in `~/.podyum`. Podyum used to be called maestro: a `~/.maestro` folder is moved over on first start, and `MAESTRO_*` environment variables still count.
 
 ## Develop
 

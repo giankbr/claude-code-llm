@@ -4,7 +4,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-/** Resolve the remote $HOME so we can locate its ~/.maestro/daemon.sock. */
+/** Resolve the remote $HOME so we can locate its ~/.podyum/daemon.sock. */
 export function remoteHome(target: string): string {
   const out = execFileSync("ssh", ["-o", "BatchMode=yes", target, "echo $HOME"], {
     encoding: "utf8",

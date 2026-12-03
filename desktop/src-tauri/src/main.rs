@@ -66,8 +66,8 @@ fn output_with_timeout(mut cmd: Command, limit: Duration) -> Option<String> {
 /// neither `maestro`, `node` nor the agent CLIs would be found.
 #[cfg(unix)]
 fn login_shell_path() -> Option<OsString> {
-    const OPEN: &str = "__MAESTRO_PATH_OPEN__";
-    const CLOSE: &str = "__MAESTRO_PATH_CLOSE__";
+    const OPEN: &str = "__PODYUM_PATH_OPEN__";
+    const CLOSE: &str = "__PODYUM_PATH_CLOSE__";
     let shell = std::env::var_os("SHELL").unwrap_or_else(|| OsString::from("/bin/zsh"));
     let mut cmd = Command::new(shell);
     // Markers, because an interactive shell may print a banner around it.
@@ -94,25 +94,25 @@ fn find_in(path: &OsString, name: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Where `maestro` is, and the PATH to run it with.
+/// Where `podyum` is (or `maestro`, its name before the rename), and the PATH to run it with.
 fn resolve_maestro() -> Result<(PathBuf, OsString), String> {
     let own_path = std::env::var_os("PATH").unwrap_or_default();
-    if let Some(bin) = std::env::var_os("MAESTRO_BIN") {
+    if let Some(bin) = std::env::var_os("PODYUM_BIN").or_else(|| std::env::var_os("MAESTRO_BIN")) {
         let bin = PathBuf::from(bin);
         if bin.is_file() {
             return Ok((bin, login_shell_path().unwrap_or(own_path)));
         }
-        return Err(format!("MAESTRO_BIN points to {}, which does not exist.", bin.display()));
+        return Err(format!("PODYUM_BIN points to {}, which does not exist.", bin.display()));
     }
-    if let Some(bin) = find_in(&own_path, "maestro") {
+    if let Some(bin) = find_in(&own_path, "podyum").or_else(|| find_in(&own_path, "maestro")) {
         return Ok((bin, own_path));
     }
     if let Some(shell_path) = login_shell_path() {
-        if let Some(bin) = find_in(&shell_path, "maestro") {
+        if let Some(bin) = find_in(&shell_path, "podyum").or_else(|| find_in(&shell_path, "maestro")) {
             return Ok((bin, shell_path));
         }
     }
-    Err("The maestro command was not found. Install it so that `maestro` works in a terminal, then open this app again.".into())
+    Err("The podyum command was not found. Install it so that `podyum` works in a terminal, then open this app again.".into())
 }
 
 fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
@@ -191,7 +191,7 @@ fn wait_ready(port: u16, server: &Server, tail: &Arc<Mutex<String>>, on_slow: im
         };
         if exited || Instant::now() >= deadline {
             let said = tail.lock().map(|t| t.trim().to_string()).unwrap_or_default();
-            let what = if exited { "maestro stopped while starting." } else { "maestro did not start in time." };
+            let what = if exited { "Podyum stopped while starting." } else { "Podyum did not start in time." };
             return Err(if said.is_empty() { what.to_string() } else { format!("{what}\n\n{said}") });
         }
         thread::sleep(Duration::from_millis(120));

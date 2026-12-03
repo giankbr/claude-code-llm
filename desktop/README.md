@@ -5,7 +5,7 @@ the browser and this app show the same page.
 
 ## How it works
 
-1. The app finds the `maestro` command (the same program as `podyum`): `MAESTRO_BIN` if set, else its own `PATH`,
+1. The app finds the `podyum` command: `PODYUM_BIN` if set, else its own `PATH`,
    else the `PATH` of your login shell. An app opened from the Dock gets a bare
    `PATH`, so the login shell is asked; that `PATH` is also what the agents get.
 2. It starts `podyum web --port <free port>` and waits for it to answer.

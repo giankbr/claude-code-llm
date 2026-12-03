@@ -81,7 +81,7 @@ async function cmdRun(args: string[]): Promise<void> {
   // Link to the spawning agent's session unless opted out.
   const parentId = flags["no-parent"]
     ? undefined
-    : (flags.parent as string | undefined) || process.env.MAESTRO_SESSION;
+    : (flags.parent as string | undefined) || process.env.PODYUM_SESSION;
 
   const cwd = (flags.cwd as string) || process.cwd();
   const options: Record<string, unknown> = {
@@ -178,8 +178,8 @@ async function cmdKill(args: string[]): Promise<void> {
 }
 
 async function cmdReport(args: string[]): Promise<void> {
-  const from = process.env.MAESTRO_SESSION;
-  if (!from) die("podyum report must run inside an agent session (MAESTRO_SESSION unset)");
+  const from = process.env.PODYUM_SESSION;
+  if (!from) die("podyum report must run inside an agent session (PODYUM_SESSION unset)");
   const text = args.join(" ");
   if (!text) die("Usage: podyum report <text...>");
   await withClient(async (client) => {
@@ -350,7 +350,7 @@ async function cmdMachine(args: string[]): Promise<void> {
     if (!name || !target) die("Usage: podyum machine add <name> <ssh-target>  (e.g. machine add vps user@host)");
     let socket: string;
     try {
-      socket = `${remoteHome(target!)}/.maestro/daemon.sock`;
+      socket = `${remoteHome(target!)}/.podyum/daemon.sock`;
     } catch (err) {
       die(`could not reach ${target} over ssh: ${err instanceof Error ? err.message : err}`);
     }

@@ -113,12 +113,12 @@ export const systemSender: Sender = (n) => {
 };
 
 /**
- * The sender for this process: `MAESTRO_NOTIFY_LOG=<file>` appends each
+ * The sender for this process: `PODYUM_NOTIFY_LOG=<file>` appends each
  * notification to that file as a JSON line instead of showing it (tests);
- * `MAESTRO_NOTIFY=off`, or running under a test runner, shows nothing.
+ * `PODYUM_NOTIFY=off`, or running under a test runner, shows nothing.
  */
 export function senderFromEnv(env: NodeJS.ProcessEnv = process.env): Sender {
-  const file = env.MAESTRO_NOTIFY_LOG;
+  const file = env.PODYUM_NOTIFY_LOG;
   if (file) {
     return (n) => {
       try {
@@ -128,7 +128,7 @@ export function senderFromEnv(env: NodeJS.ProcessEnv = process.env): Sender {
       }
     };
   }
-  if (env.MAESTRO_NOTIFY === "off" || env.NODE_ENV === "test") return () => {};
+  if (env.PODYUM_NOTIFY === "off" || env.NODE_ENV === "test") return () => {};
   return systemSender;
 }
 

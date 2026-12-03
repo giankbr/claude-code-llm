@@ -148,17 +148,17 @@ describe("senders", () => {
     // bun sets NODE_ENV=test, and the daemons the tests start inherit it.
     expect(process.env.NODE_ENV).toBe("test");
     expect(senderFromEnv({ NODE_ENV: "test" })).not.toBe(systemSender);
-    expect(senderFromEnv({ MAESTRO_NOTIFY: "off" })).not.toBe(systemSender);
+    expect(senderFromEnv({ PODYUM_NOTIFY: "off" })).not.toBe(systemSender);
     expect(senderFromEnv({})).toBe(systemSender);
 
     const file = path.join(tmp, "log");
-    const send = senderFromEnv({ MAESTRO_NOTIFY_LOG: file });
+    const send = senderFromEnv({ PODYUM_NOTIFY_LOG: file });
     expect(send).not.toBe(systemSender);
     send({ title: "a", text: "b" });
     send({ title: 'q"', text: "c\\" });
     expect(readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l))).toEqual([{ title: "a", text: "b" }, { title: 'q"', text: "c\\" }]);
     // a log file that cannot be written is ignored
-    expect(() => senderFromEnv({ MAESTRO_NOTIFY_LOG: path.join(tmp, "no", "dir", "log") })({ title: "a", text: "b" })).not.toThrow();
+    expect(() => senderFromEnv({ PODYUM_NOTIFY_LOG: path.join(tmp, "no", "dir", "log") })({ title: "a", text: "b" })).not.toThrow();
   });
 });
 

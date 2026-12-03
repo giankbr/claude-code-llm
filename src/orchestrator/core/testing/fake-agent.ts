@@ -9,7 +9,7 @@
  *   "crash"            one chunk, then the process exits with code 3
  *   "refuse"           stops with `refusal`
  *   "fail"             the prompt request fails with an error
- *   "env"              answers with MAESTRO_SESSION from its environment
+ *   "env"              answers with PODYUM_SESSION from its environment
  *   "whoami"           answers with the ACP session id it was called with
  *   "slow"             answers after 300 ms (or stops at once on cancel)
  *   "links"            answers with the `resource_link` blocks it received, as JSON
@@ -229,7 +229,7 @@ const app = acp
       );
       await say(`images=${JSON.stringify(got)}`);
     } else if (text === "mcp") await say(`mcp=${JSON.stringify(openedWith)}`);
-    else if (text === "env") await say(`session=${process.env.MAESTRO_SESSION ?? ""}`);
+    else if (text === "env") await say(`session=${process.env.PODYUM_SESSION ?? ""}`);
     else await say(`echo: ${text}`);
     return { stopReason: "end_turn" };
   });

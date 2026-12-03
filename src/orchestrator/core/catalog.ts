@@ -183,8 +183,8 @@ export function claudeProfiles(text: string, home: string, taken: ReadonlySet<st
 }
 
 function profileEntries(taken: ReadonlySet<string>): Entry[] {
-  // `MAESTRO_CLAUDE_PROFILES=off` keeps the catalog independent of this machine's shell files (tests).
-  if (process.env.MAESTRO_CLAUDE_PROFILES === "off") return [];
+  // `PODYUM_CLAUDE_PROFILES=off` keeps the catalog independent of this machine's shell files (tests).
+  if (process.env.PODYUM_CLAUDE_PROFILES === "off") return [];
   const home = os.homedir();
   let text = "";
   for (const name of SHELL_FILES) {
@@ -249,13 +249,13 @@ const BUILT_IN: Entry[] = [
 ];
 
 /**
- * Extra or replacement ACP agents from the `MAESTRO_ACP_AGENTS` env var:
+ * Extra or replacement ACP agents from the `PODYUM_ACP_AGENTS` env var:
  * a JSON object `{ "<id>": { "command": string, "args"?: string[], "name"?: string } }`.
  * Used by tests to run a fake agent through the real daemon path, and usable
  * to try an agent that is not in the built-in list.
  */
 function overrides(): Entry[] {
-  const raw = process.env.MAESTRO_ACP_AGENTS;
+  const raw = process.env.PODYUM_ACP_AGENTS;
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as Record<string, { command?: unknown; args?: unknown; name?: unknown }>;

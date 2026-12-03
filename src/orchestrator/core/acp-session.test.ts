@@ -580,10 +580,10 @@ describe("daemon with a fake agent", () => {
       stdio: "ignore",
       env: {
         ...process.env,
-        MAESTRO_DIR: dir,
-        MAESTRO_NOTIFY: "off", // no system notification from a test
-        MAESTRO_CLAUDE_PROFILES: "off",
-        MAESTRO_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
+        PODYUM_DIR: dir,
+        PODYUM_NOTIFY: "off", // no system notification from a test
+        PODYUM_CLAUDE_PROFILES: "off",
+        PODYUM_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
       },
     });
     sock = await waitFor("daemon socket", () =>

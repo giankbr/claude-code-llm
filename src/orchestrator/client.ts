@@ -181,7 +181,7 @@ export async function ensureDaemon(): Promise<void> {
   if (remoteMode) {
     throw new Error("remote daemon not reachable — is `maestro daemon start` running there?");
   }
-  const node = process.env.MAESTRO_NODE || "node";
+  const node = process.env.PODYUM_NODE || "node";
   const child = spawn(node, [daemonEntry()], {
     detached: true,
     stdio: "ignore",

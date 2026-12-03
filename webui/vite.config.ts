@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 
 // Dev server proxies the maestro web API/SSE to a running `maestro web` instance.
 // Start one with: maestro web --port 5199
-const API_TARGET = process.env.MAESTRO_WEB || "http://127.0.0.1:5199";
+const API_TARGET = process.env.PODYUM_WEB || "http://127.0.0.1:5199";
 
 // The maestro web server refuses a request whose Origin is not its own host:port.
 // In dev the browser's Origin is the Vite dev server, so rewrite it on the proxy.

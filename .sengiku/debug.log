@@ -1,1 +1,0 @@
-{"ts":"2026-12-01T09:54:39.440Z","level":"warn","message":"tool_policy_denied","data":{"tool":"bash","reason":"Policy blocked: bash command uses a disallowed utility. Use dedicated tools instead."}}

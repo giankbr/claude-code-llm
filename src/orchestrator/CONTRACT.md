@@ -395,7 +395,7 @@ The daemon tells the user when a thread needs them or finished while they were n
 - `settings.defaultAgent` is cleared with `null` or `""`. An MCP server's `enabled` defaults to true, `args` to `[]`, `env` to `{}`.
 - A "Finished" notification is shown when a turn of 10 seconds or more ends for any reason except the user's stop, and only when no queued message starts right after it.
 - The range check of `/api/resize` is done by the web server; the daemon's `resize` request (used by `maestro attach`) takes any size.
-- Environment, for tests: `MAESTRO_NOTIFY_LOG=<file>` appends each notification to the file as a JSON line instead of showing it; `MAESTRO_NOTIFY=off` (or `NODE_ENV=test`) shows none; `MAESTRO_NOTIFY_MIN_TURN_MS` replaces the 10 seconds.
+- Environment, for tests: `PODYUM_NOTIFY_LOG=<file>` appends each notification to the file as a JSON line instead of showing it; `PODYUM_NOTIFY=off` (or `NODE_ENV=test`) shows none; `PODYUM_NOTIFY_MIN_TURN_MS` replaces the 10 seconds.
 
 ## Folder picker
 

@@ -578,8 +578,8 @@ function seed() {
 
   // 2. a worktree thread on its own branch with an open PR
   const b = makeSession({
-    agent: "codex", cwd: `${HOME}/.maestro/worktrees/claude-code-llm/fix-daemon-reconnect`, name: "Fix daemon reconnect",
-    git: { repo: REPO, branch: "maestro/fix-daemon-reconnect", worktree: `${HOME}/.maestro/worktrees/claude-code-llm/fix-daemon-reconnect`, base: "main" },
+    agent: "codex", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, name: "Fix daemon reconnect",
+    git: { repo: REPO, branch: "maestro/fix-daemon-reconnect", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, base: "main" },
     ago: 3 * 3600000,
   });
   b.git = repoGit("maestro/fix-daemon-reconnect", "main");
@@ -591,8 +591,8 @@ function seed() {
 
   // 3. a worktree thread with no PR yet and nothing sent
   const c = makeSession({
-    agent: "claude", cwd: `${HOME}/.maestro/worktrees/claude-code-llm/palette`, name: "Command palette",
-    git: { repo: REPO, branch: "maestro/palette", worktree: `${HOME}/.maestro/worktrees/claude-code-llm/palette`, base: "main" },
+    agent: "claude", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, name: "Command palette",
+    git: { repo: REPO, branch: "maestro/palette", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, base: "main" },
     ago: 9 * 60000,
   });
   c.git = repoGit("maestro/palette", "main");
@@ -1235,7 +1235,7 @@ const routes = {
     if (body.worktree) {
       if (!inRepo) throw new HttpError(400, `${cwd} is not inside a git repository, so a worktree cannot be created.`);
       const slug = (body.name || "thread").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "thread";
-      const worktree = `${HOME}/.maestro/worktrees/${cwd.split("/").pop()}/${slug}`;
+      const worktree = `${HOME}/.podyum/worktrees/${cwd.split("/").pop()}/${slug}`;
       git = { repo: cwd, branch: `maestro/${slug}`, worktree, base: "main" };
       cwd = worktree;
     }

@@ -8,7 +8,7 @@ import path from "node:path";
 import { encodeLine, type AgentInfo, type SessionMeta, type ThreadResponse } from "./protocol.ts";
 
 // The web server and its daemon run as real processes with a private state dir
-// and a fake ACP agent in the catalog, so nothing touches ~/.maestro.
+// and a fake ACP agent in the catalog, so nothing touches ~/.podyum.
 const WEB = new URL("./web.ts", import.meta.url).pathname;
 const FAKE = new URL("./core/testing/fake-agent.ts", import.meta.url).pathname;
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-w-")));
@@ -65,9 +65,9 @@ beforeAll(async () => {
     stdio: "ignore",
     env: {
       ...process.env,
-      MAESTRO_DIR: dir,
-      MAESTRO_NOTIFY: "off", // no system notification from a test
-      MAESTRO_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
+      PODYUM_DIR: dir,
+      PODYUM_NOTIFY: "off", // no system notification from a test
+      PODYUM_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
     },
   });
   await waitFor("web server", () => get("/api/list").then((r) => r.status === 200, () => false), 15000);

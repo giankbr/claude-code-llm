@@ -1102,7 +1102,7 @@ describe("pull request reasons", () => {
 
 // ---------------------------------------------------------------- save a file
 
-const leftoverTemps = (dir: string) => fs.readdirSync(dir).filter((n) => n.includes("maestro-save") || n.endsWith(".tmp"));
+const leftoverTemps = (dir: string) => fs.readdirSync(dir).filter((n) => n.includes("podyum-save") || n.endsWith(".tmp"));
 
 async function saveViaRoute(root: string, body: Record<string, unknown>, extra: Partial<SessionMeta> = {}): Promise<{ status: number; data: unknown }> {
   const r = await handleWorkspaceRoute("POST", "/api/fs/file", new URLSearchParams(), { id: "s1", ...body }, meta(root, extra));

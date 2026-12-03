@@ -46,7 +46,7 @@ Session ids are `t1`, `t2`, … (counter persists across daemon restarts).
 
 ## Agent-to-agent (lineage)
 
-Every session gets `MAESTRO_SESSION` and `podyum` on its `PATH`, so an agent can
+Every session gets `PODYUM_SESSION` and `podyum` on its `PATH`, so an agent can
 spawn and steer helpers from inside its own turn:
 
 ```bash
@@ -79,7 +79,7 @@ stripped from logs, and split-across-chunk escapes are reassembled.
 agent works in isolation without touching your checkout:
 
 ```bash
-podyum run --branch --name fix claude   # worktree under ~/.maestro/worktrees,
+podyum run --branch --name fix claude   # worktree under ~/.podyum/worktrees,
                                           # branch podyum/fix-<key> off current HEAD
 podyum diff   <id>                       # status + diffstat vs base
 podyum commit <id> -m "fix the thing"    # stage + commit in the worktree
@@ -134,7 +134,7 @@ Reach a daemon on another box over SSH — its unix socket is forwarded to a loc
 one and every command routes through it (agents keep running there):
 
 ```bash
-podyum machine add vps user@host     # resolves the remote ~/.maestro socket over ssh
+podyum machine add vps user@host     # resolves the remote ~/.podyum socket over ssh
 podyum machine ls
 podyum --machine vps run claude      # spawn on the remote daemon
 podyum --machine vps tui             # watch the remote agents
@@ -143,13 +143,13 @@ podyum --machine vps attach t3
 
 Needs key-based SSH (`BatchMode`) and `podyum` installed on the remote (its
 daemon is started best-effort via `ssh … podyum daemon start`). Machines live in
-`~/.maestro/machines.json`.
+`~/.podyum/machines.json`.
 
 ## Layout
 
 | File | Role |
 |------|------|
-| `paths.ts` | state dir (`~/.maestro`), socket/pid paths |
+| `paths.ts` | state dir (`~/.podyum`), socket/pid paths |
 | `protocol.ts` | NDJSON wire types (`Request`/`Response`/`Event`) + framing |
 | `core/session.ts` | `AgentSession`: one PTY, output ring buffer, status events |
 | `core/manager.ts` | `SessionManager`: presets, spawn, id counter, lifecycle |

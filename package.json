@@ -1,9 +1,7 @@
 {
   "name": "podyum",
   "version": "2.1.96",
-  "module": "index.ts",
   "bin": {
-    "sengiku": "./bin/sengiku",
     "podyum": "./bin/podyum",
     "maestro": "./bin/maestro",
     "mae": "./bin/mae"
@@ -24,19 +22,13 @@
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.113.0",
     "@agentclientprotocol/sdk": "2.12.0",
-    "@anthropic-ai/sdk": "^0.85.0",
-    "@types/inquirer": "^9.0.9",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-serialize": "^0.14.0",
     "@xterm/headless": "^6.0.0",
     "@xterm/xterm": "^6.0.0",
     "blessed": "^0.1.81",
     "cli-highlight": "^2.1.11",
-    "inquirer": "^13.4.1",
-    "marked": "^18.0.0",
     "node-pty": "^1.1.0",
-    "openai": "^6.33.0",
-    "ora": "^9.3.0",
     "picocolors": "^1.1.1"
   },
   "scripts": {
@@ -45,7 +37,6 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "commitlint": "commitlint --edit",
-    "eval": "bun run src/eval/index.ts",
     "daemon": "node src/orchestrator/core/daemon.ts",
     "podyum": "node src/orchestrator/cli/maestro.ts",
     "maestro": "node src/orchestrator/cli/maestro.ts",

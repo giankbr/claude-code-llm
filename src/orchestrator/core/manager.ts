@@ -45,9 +45,9 @@ export type ManagerOptions = {
   notify?: Sender;
 };
 
-/** `MAESTRO_NOTIFY_MIN_TURN_MS`: how long a turn must run to notify when it ends (tests shorten it). */
+/** `PODYUM_NOTIFY_MIN_TURN_MS`: how long a turn must run to notify when it ends (tests shorten it). */
 function minTurnMs(): number | undefined {
-  const raw = process.env.MAESTRO_NOTIFY_MIN_TURN_MS;
+  const raw = process.env.PODYUM_NOTIFY_MIN_TURN_MS;
   const n = raw ? Number(raw) : NaN;
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
@@ -231,8 +231,9 @@ export class SessionManager {
     return {
       ...process.env,
       ...(extra || {}),
-      MAESTRO_SESSION: id,
-      MAESTRO_SOCKET: SOCKET_PATH,
+      PODYUM_SESSION: id,
+      MAESTRO_SESSION: id, // the name before the rename
+      PODYUM_SOCKET: SOCKET_PATH,
       PATH: `${BIN_DIR}:${process.env.PATH || ""}`,
     };
   }

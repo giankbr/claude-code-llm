@@ -247,7 +247,7 @@ export async function saveFile(folder: string, body: Record<string, unknown>): P
   }
 
   const dir = path.dirname(where.real);
-  const tmp = path.join(dir, `.maestro-save-${process.pid}-${crypto.randomBytes(8).toString("hex")}.tmp`);
+  const tmp = path.join(dir, `.podyum-save-${process.pid}-${crypto.randomBytes(8).toString("hex")}.tmp`);
   try {
     const fh = await fs.promises.open(tmp, "wx", mode ?? 0o644);
     try {

@@ -1,6 +1,6 @@
 /**
  * Test helpers: a real daemon process on a private state dir, driven over its
- * socket, with fake agents in the catalog. Nothing here touches ~/.maestro,
+ * socket, with fake agents in the catalog. Nothing here touches ~/.podyum,
  * and a daemon started here never shows a real notification: what it would
  * show is appended to `<dir>/notify.log`.
  */
@@ -49,12 +49,12 @@ export function testEnv(dir: string, extra: Record<string, string> = {}): NodeJS
   return {
     ...process.env,
     SHELL: "/bin/sh",
-    MAESTRO_CLAUDE_PROFILES: "off",
-        MAESTRO_ACP_AGENTS: AGENTS,
-    MAESTRO_NOTIFY_LOG: path.join(dir, "notify.log"),
-    MAESTRO_NOTIFY_MIN_TURN_MS: "200",
+    PODYUM_CLAUDE_PROFILES: "off",
+        PODYUM_ACP_AGENTS: AGENTS,
+    PODYUM_NOTIFY_LOG: path.join(dir, "notify.log"),
+    PODYUM_NOTIFY_MIN_TURN_MS: "200",
     ...extra,
-    MAESTRO_DIR: dir,
+    PODYUM_DIR: dir,
   };
 }
 
