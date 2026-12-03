@@ -35,6 +35,7 @@ export const Icon: Record<string, (p: IconProps) => JSX.Element> = {
   archive: P("M3 5h18v4H3Z M5 9v10h14V9 M10 13h4"),
   trash: P("M4 7h16 M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2 M6 7l1 13h10l1-13"),
   history: P("M3 12a9 9 0 1 0 3-6.7L3 8 M3 4v4h4 M12 8v4l3 2"),
+  clock: P("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 7v5l3 2"),
   check: P("M20 6 9 17l-5-5"),
   image: P("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M3 16l5-5 4 4 3-3 6 6 M15.5 9.5a1.5 1.5 0 1 0 0-.01"),
   eye: P("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"),

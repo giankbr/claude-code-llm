@@ -61,6 +61,7 @@ export type SessionMeta = {
   resumable?: boolean;
   attachedTo?: string;
   pinned?: boolean;
+  snoozed?: number;
   mcpOff?: string[];
   prWatch?: boolean;
   archived?: boolean;
@@ -205,7 +206,7 @@ export type Request =
   | { id: string; type: "list" }
   | { id: string; type: "logs"; sessionId: string; tail?: number; follow?: boolean }
   | { id: string; type: "ptyStream"; sessionId: string }
-  | { id: string; type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean }
+  | { id: string; type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean; snoozed?: number | null }
   | { id: string; type: "mcpOff"; sessionId: string; off: string[] }
   | { id: string; type: "watchPr"; sessionId: string; on: boolean }
   | { id: string; type: "screen"; sessionId: string }

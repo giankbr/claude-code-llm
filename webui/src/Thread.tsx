@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import type { SessionMeta, ThreadItem } from "./api";
+import type { SessionMeta, ThreadItem, ToolContent } from "./api";
+import { lineDiff } from "./linediff";
 import type { ThreadData } from "./store";
 import { Markdown } from "./md";
 import { Icon } from "./icons";
@@ -9,6 +10,61 @@ import { useStore } from "./store";
 import { drafts } from "./Composer";
 
 const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
+
+function DiffBlock({ oldText, newText }: { oldText: string; newText: string }) {
+  const d = useMemo(() => lineDiff(oldText, newText), [oldText, newText]);
+  return <pre className="ldiff">{d.lines.map((l, i) => <div key={i} className={"dl " + (l.t === "+" ? "add" : l.t === "-" ? "del" : l.t === "@" ? "gap" : "")}>{l.t === "@" ? l.s : `${l.t} ${l.s}` || " "}</div>)}</pre>;
+}
+
+function ToolBody({ content }: { content: ToolContent[] }) {
+  return (
+    <div className="tool-b">
+      {content.map((c, i) => c.type === "text" ? <div key={i}>{c.text}</div> : <div key={i} className="tdiff"><div className="tdiff-p">{c.path}</div><DiffBlock oldText={c.oldText} newText={c.newText} /></div>)}
+    </div>
+  );
+}
+
+type FileChange = { path: string; added: number; removed: number; edits: { oldText: string; newText: string }[] };
+
+function turnChanges(items: ThreadItem[]): FileChange[] {
+  const by = new Map<string, FileChange>();
+  for (const it of items) {
+    if (it.kind !== "tool" || it.status === "failed") continue;
+    for (const c of it.content) {
+      if (c.type !== "diff") continue;
+      let f = by.get(c.path);
+      if (!f) by.set(c.path, (f = { path: c.path, added: 0, removed: 0, edits: [] }));
+      const d = lineDiff(c.oldText, c.newText, 0);
+      f.added += d.added; f.removed += d.removed;
+      f.edits.push({ oldText: c.oldText, newText: c.newText });
+    }
+  }
+  return [...by.values()];
+}
+
+function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const add = files.reduce((n, f) => n + f.added, 0), del = files.reduce((n, f) => n + f.removed, 0);
+  const rel = (p: string) => cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : p;
+  return (
+    <div className="msg"><div className="changes card">
+      <div className="changes-h"><Icon.edit /> {files.length === 1 ? "1 file changed" : `${files.length} files changed`}<span className="cstat"><b className="a">+{add}</b> <b className="r">-{del}</b></span></div>
+      {files.map((f) => {
+        const r = rel(f.path), cut = r.lastIndexOf("/");
+        return (
+          <div key={f.path}>
+            <button className={"changes-r" + (open === f.path ? " on" : "")} onClick={() => setOpen((v) => v === f.path ? null : f.path)} title={f.path}>
+              <span className="fn">{r.slice(cut + 1)}</span>{cut > 0 && <span className="fd">{r.slice(0, cut)}</span>}
+              <span className="cstat"><b className="a">+{f.added}</b> <b className="r">-{f.removed}</b></span>
+              <Icon.chevron className={"tchev" + (open === f.path ? " flip" : "")} />
+            </button>
+            {open === f.path && f.edits.map((e, i) => <DiffBlock key={i} oldText={e.oldText} newText={e.newText} />)}
+          </div>
+        );
+      })}
+    </div></div>
+  );
+}
 
 const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
@@ -19,7 +75,7 @@ const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind
   const dup = !!it.detail && (squash(it.title).startsWith(squash(it.detail).slice(0, 24)) || squash(it.detail).startsWith(squash(it.title).slice(0, 24)));
   const detail = dup ? "" : it.detail;
   const code = it.toolKind === "execute";
-  const body = it.content.map((c) => c.type === "text" ? c.text : `--- ${c.path}\n${c.newText}`).join("\n");
+  const body = it.content.length > 0;
   return (
     <div className={"tool" + (open ? " open" : "") + (running ? " running" : "") + (failed ? " failed" : "")}>
       <div className="tool-h" onClick={() => body && setOpen((v) => !v)} style={body ? undefined : { cursor: "default" }} title={it.title}>
@@ -30,7 +86,7 @@ const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind
         <span className="st">{failed ? "failed" : ""}</span>
         {body && <Icon.chevron className={"tchev" + (open ? " flip" : "")} />}
       </div>
-      {open && body && <div className="tool-b">{body}</div>}
+      {open && body && <ToolBody content={it.content} />}
     </div>
   );
 });
@@ -191,10 +247,34 @@ function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
 export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: string; data: ThreadData | undefined; meta: SessionMeta | undefined; tasks?: SessionMeta[] }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const items = data?.items ?? [];
-  const rows: ({ ts: number; it: ThreadItem } | { ts: number; task: SessionMeta })[] = [
-    ...items.map((it) => ({ ts: it.ts, it })),
-    ...tasks.map((task) => ({ ts: task.createdAt ?? 0, task })),
-  ];
+  const turning = !!data?.state.activeTurn;
+  const changeRows = useMemo(() => {
+    const out: { ts: number; key: string; files: FileChange[] }[] = [];
+    let turn: ThreadItem[] = [];
+    const close = (open: boolean) => {
+      const files = open ? [] : turnChanges(turn);
+      const last = turn[turn.length - 1];
+      if (files.length && last) out.push({ ts: last.ts, key: "chg-" + last.id, files });
+      turn = [];
+    };
+    for (const it of items) {
+      if (it.kind === "message" && it.role === "user") close(false);
+      else turn.push(it);
+    }
+    close(turning);
+    return out;
+  }, [items, turning]);
+  const rows: ({ ts: number; it: ThreadItem } | { ts: number; task: SessionMeta } | { ts: number; key: string; files: FileChange[] })[] = [];
+  {
+    let c = 0;
+    for (const it of items) {
+      while (c < changeRows.length && changeRows[c]!.ts < it.ts) rows.push(changeRows[c++]!);
+      if (c < changeRows.length && it.kind === "message" && it.role === "user" && changeRows[c]!.ts <= it.ts) rows.push(changeRows[c++]!);
+      rows.push({ ts: it.ts, it });
+    }
+    while (c < changeRows.length) rows.push(changeRows[c++]!);
+    for (const task of tasks) rows.push({ ts: task.createdAt ?? 0, task });
+  }
   if (tasks.length) rows.sort((a, b) => a.ts - b.ts);
   const origin = meta?.task?.kind !== "handoff" && meta?.task ? meta.task.of : undefined;
   const store = useStore();
@@ -273,7 +353,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
       )}
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
-        {rows.map((r) => "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} acts={meta?.task && meta.task.kind !== "handoff" ? undefined : acts} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {rows.map((r) => "files" in r ? <ChangesCard key={r.key} files={r.files} cwd={meta?.cwd} /> : "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} acts={meta?.task && meta.task.kind !== "handoff" ? undefined : acts} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && !items.some((it) => it.kind === "notice" && it.text === data.state.error) && <ErrorNote text={data.state.error} />}

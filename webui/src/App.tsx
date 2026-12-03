@@ -35,9 +35,25 @@ function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
 function AgentMark({ agent }: { agent?: string }) { return <AgentIcon agent={agent} />; }
 
+function snoozeTimes(): { label: string; at: number }[] {
+  const now = new Date();
+  const morning = (d: Date) => { d.setHours(9, 0, 0, 0); return d.getTime(); };
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  const monday = new Date(now); monday.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));
+  return [
+    { label: "For 1 hour", at: now.getTime() + 3600_000 },
+    { label: "For 3 hours", at: now.getTime() + 3 * 3600_000 },
+    { label: "Until tomorrow, 9:00", at: morning(tomorrow) },
+    { label: "Until Monday, 9:00", at: morning(monday) },
+  ];
+}
+
+const isSnoozed = (m: SessionMeta) => !!m.snoozed && m.snoozed > Date.now() && m.agentState !== "blocked";
+
 function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
   const s = useStore();
   const [menu, setMenu] = useState(false);
+  const [snoozing, setSnoozing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(title(m));
   const ref = useOutside(() => setMenu(false));
@@ -55,12 +71,16 @@ function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
     <div className={"trow" + (s.activeTab?.sessionId === m.id ? " sel" : "")} onClick={() => s.openSession(m.id)}>
       <span className="mark">{m.pinned ? <Icon.pin className="pinmark" /> : <AgentMark agent={m.agent} />}</span>
       <span className="nm">{title(m)}</span>
-      <span className="meta rowmeta">{grouped ? rel(m.ts) : `${folderName(m)} ${rel(m.ts)}`.trim()}</span>
+      <span className="meta rowmeta">{isSnoozed(m) ? `until ${new Date(m.snoozed!).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : grouped ? rel(m.ts) : `${folderName(m)} ${rel(m.ts)}`.trim()}</span>
       <span className="rowmenu" ref={ref as React.RefObject<HTMLSpanElement>}>
-        <button className="rowbtn" onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); }}><Icon.dots /></button>
+        <button className="rowbtn" onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); setSnoozing(false); }}><Icon.dots /></button>
         {menu && (
           <div className="menu" style={{ top: "calc(100% - 4px)", right: 0, minWidth: 160 }} onClick={(e) => e.stopPropagation()}>
             <button onClick={() => { api.flag(m.id, { pinned: !m.pinned }).then(() => s.reload()); setMenu(false); }}><Icon.pin /> {m.pinned ? "Unpin" : "Pin"}</button>
+            {isSnoozed(m)
+              ? <button onClick={() => { api.flag(m.id, { snoozed: null }).then(() => s.reload()); setMenu(false); }}><Icon.clock /> Wake now</button>
+              : <button onClick={() => setSnoozing((v) => !v)}><Icon.clock /> Snooze</button>}
+            {snoozing && snoozeTimes().map((t) => <button key={t.label} className="sub" onClick={() => { api.flag(m.id, { snoozed: t.at }).then(() => s.reload()); setMenu(false); }}>{t.label}</button>)}
             <button onClick={() => { api.flag(m.id, { archived: true }).then(() => s.reload()); setMenu(false); }}><Icon.archive /> Archive</button>
             <button onClick={() => { setEditing(true); setMenu(false); }}><Icon.edit /> Rename</button>
             <div className="sep" />
@@ -84,7 +104,9 @@ function Sidebar(p: SideProps) {
 
   const all = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo && !isRoleTask(m));
   const archived = all.filter((m) => m.archived);
-  const live = all.filter((m) => !m.archived);
+  const live = all.filter((m) => !m.archived && !isSnoozed(m));
+  const snoozed = all.filter((m) => !m.archived && isSnoozed(m)).sort((x, y) => x.snoozed! - y.snoozed!);
+  const [showSnoozed, setShowSnoozed] = useState(false);
   const filtered = q ? live.filter((m) => title(m).toLowerCase().includes(q.toLowerCase())) : live;
   const sorted = [...filtered].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
   const pinned = sorted.filter((m) => m.pinned);
@@ -127,6 +149,14 @@ function Sidebar(p: SideProps) {
               </div>
             ))}
             {sorted.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
+            {snoozed.length > 0 && (
+              <div>
+                <button className="side-group" style={{ display: "flex", alignItems: "center", gap: 6, border: 0, background: "transparent", cursor: "pointer", width: "100%" }} onClick={() => setShowSnoozed((v) => !v)}>
+                  <Icon.chevron className={showSnoozed ? "" : "flip"} style={{ width: 12, height: 12 }} /> Snoozed ({snoozed.length})
+                </button>
+                {showSnoozed && snoozed.map((m) => <ThreadRow key={m.id} m={m} />)}
+              </div>
+            )}
             {archived.length > 0 && (
               <div>
                 <button className="side-group" style={{ display: "flex", alignItems: "center", gap: 6, border: 0, background: "transparent", cursor: "pointer", width: "100%" }} onClick={() => setShowArchived((v) => !v)}>
@@ -302,14 +332,17 @@ function Main() {
   const narrow = useMedia("(max-width: 820px)");
   const tight = useMedia("(max-width: 1120px)");
   useEffect(() => { setMini(narrow); }, [narrow]);
-  const cols = `${mini ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
+  useEffect(() => { if (narrow) setMini(true); }, [narrow, tab?.key, tab?.sessionId]);
+  const cols = `${mini || narrow ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
   const toggleTerm = () => setTerm((v) => !v);
 
   return (
-    <div className={"app" + (tight ? " tight" : "")} style={{ gridTemplateColumns: cols }}>
+    <div className={"app" + (tight ? " tight" : "") + (narrow ? " narrow" : "")} style={{ gridTemplateColumns: cols }}>
       <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
-      {mini ? <span /> : <Sidebar sessionId={tab?.sessionId ?? undefined} folder={meta?.cwd} panel={showPanel ? panel : null} onPanel={openPanel}
+      {narrow && !mini && <div className="drawer-scrim" onClick={() => setMini(true)} />}
+      {(mini || narrow) && <span />}
+      {mini ? null : <Sidebar sessionId={tab?.sessionId ?? undefined} folder={meta?.cwd} panel={showPanel ? panel : null} onPanel={openPanel}
         onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); }} />}
       <main>
         <TabBar onToggleTerm={toggleTerm} termOn={term} />

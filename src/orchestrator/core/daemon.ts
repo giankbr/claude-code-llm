@@ -132,7 +132,7 @@ class Daemon {
         return ok();
 
       case "flag":
-        this.manager.flag(req.sessionId, req.pinned, req.archived);
+        this.manager.flag(req.sessionId, req.pinned, req.archived, req.snoozed);
         return ok();
 
       case "send": {

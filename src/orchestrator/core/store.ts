@@ -19,6 +19,7 @@ export type StoredMeta = {
   name?: string;
   renamed?: boolean;
   pinned?: boolean;
+  snoozed?: number;
   mcpOff?: string[];
   prWatch?: { failed: string[]; since: number };
   archived?: boolean;
@@ -80,6 +81,7 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (typeof m.name === "string" && m.name) meta.name = m.name;
   if (m.renamed === true) meta.renamed = true;
   if (m.pinned === true) meta.pinned = true;
+  if (typeof m.snoozed === "number" && Number.isFinite(m.snoozed)) meta.snoozed = m.snoozed;
   if (m.prWatch && typeof m.prWatch === "object") {
     const w = m.prWatch as Record<string, unknown>;
     meta.prWatch = { failed: Array.isArray(w.failed) ? w.failed.filter((x): x is string => typeof x === "string") : [], since: typeof w.since === "number" ? w.since : 0 };

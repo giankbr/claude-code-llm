@@ -438,13 +438,17 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (post && pathname === "/api/flag") {
       const body = await readJson(req);
-      const flag: { type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean } = {
+      const flag: { type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean; snoozed?: number | null } = {
         type: "flag",
         sessionId: str(body.id, "id"),
       };
       if (body.pinned !== undefined) {
         if (typeof body.pinned !== "boolean") throw new HttpError(400, "pinned must be true or false");
         flag.pinned = body.pinned;
+      }
+      if (body.snoozed !== undefined) {
+        if (body.snoozed !== null && (typeof body.snoozed !== "number" || !Number.isFinite(body.snoozed))) throw new HttpError(400, "snoozed must be a time in milliseconds or null");
+        flag.snoozed = body.snoozed;
       }
       if (body.archived !== undefined) {
         if (typeof body.archived !== "boolean") throw new HttpError(400, "archived must be true or false");

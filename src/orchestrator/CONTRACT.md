@@ -524,3 +524,7 @@ The web server can also listen on the local network (port 4124, all interfaces) 
 - `GET /api/share` (this machine only) → `{ on, live, port, error?, links: { label, url }[] }`. `live` is false when the port could not be opened (`error` says why). Links list Tailscale (100.64.0.0/10) first, then each local network address.
 - `POST /api/share { on?, renew? }` → the same. `renew: true` makes a new key.
 - `GET /api/share/qr?url=<one of the links>` → PNG QR code of that link, drawn by macOS (501 elsewhere).
+
+## Snoozing a thread
+
+- `POST /api/flag { id, snoozed }` with `snoozed` a time in milliseconds hides the thread from the main list until then; `null` wakes it. `SessionMeta.snoozed` reports the time while it is in the future, and it is stored with the thread. A snoozed thread that needs an answer shows in the main list again.

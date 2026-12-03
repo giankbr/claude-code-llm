@@ -11,6 +11,7 @@ export type SessionMeta = {
   cwd?: string;
   resumable?: boolean;
   pinned?: boolean;
+  snoozed?: number;
   mcpOff?: string[];
   prWatch?: boolean;
   archived?: boolean;
@@ -177,7 +178,7 @@ export const api = {
   unqueue: (id: string, queueId: string) => req<{ ok: true }>("POST", "/api/unqueue", { id, queueId }),
   watchPr: (id: string, on: boolean) => req<{ ok: true }>("POST", "/api/thread/watch", { id, on }),
   threadMcp: (id: string, off: string[]) => req<{ ok: true }>("POST", "/api/thread/mcp", { id, off }),
-  flag: (id: string, b: { pinned?: boolean; archived?: boolean }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
+  flag: (id: string, b: { pinned?: boolean; archived?: boolean; snoozed?: number | null }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
   files: (id: string, q: string) => req<{ files: string[] }>("GET", "/api/files" + qs({ id, q })),
   search: (q: string) => req<{ matches: { id: string; itemId: string; role: string; snippet: string }[] }>("GET", "/api/search" + qs({ q })),
   settings: () => req<Settings>("GET", "/api/settings"),

@@ -42,6 +42,7 @@ export type AcpSessionSpec = {
     acpSessionId?: string;
     renamed?: boolean;
     pinned?: boolean;
+    snoozed?: number;
     mcpOff?: string[];
     prWatch?: PrSeen;
     archived?: boolean;
@@ -104,6 +105,7 @@ export class AcpSession extends EventEmitter {
   exitCode?: number;
   lastDataAt?: number;
   pinned?: boolean;
+  snoozed?: number;
   mcpOff?: string[];
   prWatch?: PrSeen;
   private canRestore = false;
@@ -155,6 +157,7 @@ export class AcpSession extends EventEmitter {
       this.acpSessionId = restored.acpSessionId;
       this.renamed = !!restored.renamed;
       this.pinned = restored.pinned || undefined;
+      this.snoozed = restored.snoozed && restored.snoozed > Date.now() ? restored.snoozed : undefined;
       this.mcpOff = restored.mcpOff?.length ? [...restored.mcpOff] : undefined;
       this.prWatch = restored.prWatch;
       this.archived = restored.archived || undefined;
@@ -449,8 +452,9 @@ export class AcpSession extends EventEmitter {
     this.emit("change");
   }
 
-  flag(pinned?: boolean, archived?: boolean): void {
+  flag(pinned?: boolean, archived?: boolean, snoozed?: number | null): void {
     if (pinned !== undefined) this.pinned = pinned || undefined;
+    if (snoozed !== undefined) this.snoozed = snoozed && snoozed > Date.now() ? snoozed : undefined;
     if (archived !== undefined) this.archived = archived || undefined;
     this.emit("change");
   }
@@ -550,6 +554,7 @@ export class AcpSession extends EventEmitter {
       error: this.thread.error,
       resumable: this.resumable,
       ...(this.pinned ? { pinned: true } : {}),
+      ...(this.snoozed && this.snoozed > Date.now() ? { snoozed: this.snoozed } : {}),
       ...(this.mcpOff ? { mcpOff: this.mcpOff } : {}),
       ...(this.prWatch ? { prWatch: true } : {}),
       ...(this.archived ? { archived: true } : {}),
@@ -575,6 +580,7 @@ export class AcpSession extends EventEmitter {
     if (this.name) meta.name = this.name;
     if (this.renamed) meta.renamed = true;
     if (this.pinned) meta.pinned = true;
+    if (this.snoozed && this.snoozed > Date.now()) meta.snoozed = this.snoozed;
     if (this.mcpOff) meta.mcpOff = this.mcpOff;
     if (this.prWatch) meta.prWatch = this.prWatch;
     if (this.archived) meta.archived = true;

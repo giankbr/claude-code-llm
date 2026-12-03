@@ -118,6 +118,7 @@ export class SessionManager {
         acpSessionId: stored.acpSessionId,
         renamed: meta.renamed,
         pinned: meta.pinned,
+        snoozed: meta.snoozed,
         mcpOff: meta.mcpOff,
         prWatch: meta.prWatch,
         archived: meta.archived,
@@ -683,10 +684,11 @@ export class SessionManager {
     this.acp(id).setMcpOff(off as string[]);
   }
 
-  flag(id: string, pinned?: unknown, archived?: unknown): void {
+  flag(id: string, pinned?: unknown, archived?: unknown, snoozed?: unknown): void {
     this.need(id).flag(
       typeof pinned === "boolean" ? pinned : undefined,
-      typeof archived === "boolean" ? archived : undefined
+      typeof archived === "boolean" ? archived : undefined,
+      snoozed === null ? null : typeof snoozed === "number" && Number.isFinite(snoozed) ? snoozed : undefined
     );
   }
 

@@ -191,7 +191,7 @@ export class AgentSession extends EventEmitter {
     return { d: this.screen(), cols: this.cols, rows: this.rows };
   }
 
-  flag(pinned?: boolean, archived?: boolean): void {
+  flag(pinned?: boolean, archived?: boolean, _snoozed?: number | null): void {
     if (pinned !== undefined) this.pinned = pinned;
     if (archived !== undefined) this.archived = archived;
   }
