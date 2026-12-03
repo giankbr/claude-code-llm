@@ -277,7 +277,7 @@ fn main() {
         .setup(|app| {
             let port = free_port()?;
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("start.html".into()))
-                .title("Maestro")
+                .title("Podyum")
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(900.0, 600.0)
                 .initialization_script(LINK_SCRIPT)
@@ -327,7 +327,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to build the Maestro window");
+        .expect("failed to build the Podyum window");
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {

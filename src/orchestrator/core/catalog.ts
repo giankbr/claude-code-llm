@@ -215,7 +215,7 @@ const BUILT_IN: Entry[] = [
     name: "Claude",
     transport: "acp",
     // "Claude" is always the default account. A CLAUDE_CONFIG_DIR inherited from the
-    // shell that started Maestro would silently turn it into another profile, so it is dropped.
+    // shell that started Podyum would silently turn it into another profile, so it is dropped.
     resolve: () => {
       const r = npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION);
       if ("reason" in r || !process.env.CLAUDE_CONFIG_DIR) return r;

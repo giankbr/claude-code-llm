@@ -4,6 +4,7 @@
   "module": "index.ts",
   "bin": {
     "sengiku": "./bin/sengiku",
+    "podyum": "./bin/podyum",
     "maestro": "./bin/maestro",
     "mae": "./bin/mae"
   },

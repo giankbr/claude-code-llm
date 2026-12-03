@@ -1,4 +1,4 @@
-# Maestro Orchestrator (`maestro`)
+# Podyum Orchestrator (`podyum`, also `maestro`)
 
 Herdr/T3-style control plane for coding agents. A persistent local **daemon**
 runs each agent CLI (`claude`, `codex`, `opencode`, …) inside its own **PTY**;

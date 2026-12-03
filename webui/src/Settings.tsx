@@ -46,7 +46,7 @@ function McpEditor({ draft, onChange, onSave, onCancel, err }: { draft: Draft; o
   );
 }
 
-// Servers the agent CLIs on this machine already have: one click adds a local one to Maestro.
+// Servers the agent CLIs on this machine already have: one click adds a local one to Podyum.
 function FoundServers({ added }: { added: McpServer[] }) {
   const s = useStore();
   const [found, setFound] = useState<FoundMcp[] | null>(null);
@@ -71,7 +71,7 @@ function FoundServers({ added }: { added: McpServer[] }) {
   return (
     <>
       <div className="shead" style={{ marginTop: 18 }}><span>Found on this machine</span></div>
-      <p className="rolehint">Already set up in your agent CLIs. Each CLI keeps using its own. Add one here to give it to every agent in Maestro.</p>
+      <p className="rolehint">Already set up in your agent CLIs. Each CLI keeps using its own. Add one here to give it to every agent in Podyum.</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {groups.map(({ first: f, sources }) => {
           const has = added.some((m) => m.name === f.name);
@@ -220,7 +220,7 @@ function FontPicker({ value, mono, onPick }: { value: string; mono: boolean; onP
             ))}
             {match.length > shown.length && <div className="notice" style={{ padding: "8px 10px" }}>{match.length - shown.length} more. Type to narrow the list.</div>}
             {!fonts && !failed && <div className="notice" style={{ padding: 10 }}>Reading installed fonts…</div>}
-            {failed && <div className="notice" style={{ padding: 10 }}>Could not list the fonts. Restart Maestro and try again.</div>}
+            {failed && <div className="notice" style={{ padding: 10 }}>Could not list the fonts. Restart Podyum and try again.</div>}
             {fonts && match.length === 0 && <div className="notice" style={{ padding: 10 }}>{fonts.length ? "No font matches." : "No installed fonts were found."}</div>}
           </div>
         </div>
@@ -515,7 +515,7 @@ function SkillsSection() {
       return words.every((w) => hay.includes(w));
     });
   }, [skills, query, src]);
-  if (failed) return <div className="notice" style={{ padding: "14px 0" }}>Could not read the skills on this machine. Restart Maestro and try again.</div>;
+  if (failed) return <div className="notice" style={{ padding: "14px 0" }}>Could not read the skills on this machine. Restart Podyum and try again.</div>;
   return (
     <>
       <div className="skbar">

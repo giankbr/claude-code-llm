@@ -1,4 +1,4 @@
-# Maestro desktop
+# Podyum desktop
 
 A Tauri window around `maestro web`. There is one GUI (`src/orchestrator/web/app.html`);
 the browser and this app show the same page.
@@ -23,7 +23,7 @@ From the repository root:
 
 ```sh
 bun run desktop         # run in development
-bun run desktop:build   # build desktop/src-tauri/target/release/bundle/macos/Maestro.app
+bun run desktop:build   # build desktop/src-tauri/target/release/bundle/macos/Podyum.app
 ```
 
 Needs Rust (`cargo`) and, for the app itself, `maestro` installed so that it

@@ -1,7 +1,7 @@
 // MCP servers the agent CLIs on this machine already have configured, so the
 // settings page can offer them instead of asking the user to type them again.
 // Read-only. A found server's env values (which can be secrets) never leave
-// this module except into Maestro's own settings on import.
+// this module except into Podyum's own settings on import.
 import { readFileSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,7 +12,7 @@ export type FoundMcp = {
   name: string;
   /** The CLI it is configured for, e.g. "Claude", "Claude (.claude-akun2)", "Codex". */
   source: string;
-  /** "stdio" servers can be added to Maestro; "remote" ones (http, sse) stay with their CLI. */
+  /** "stdio" servers can be added to Podyum; "remote" ones (http, sse) stay with their CLI. */
   kind: "stdio" | "remote";
   command?: string;
   args?: string[];

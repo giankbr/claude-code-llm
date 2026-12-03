@@ -271,7 +271,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         // The old one answers until it has saved everything: only another pid is the new daemon.
         try { await daemon({ type: "ping" }); if (pidNow() && pidNow() !== before) return json(res, 200, { ok: true }); } catch { /* going down or coming up */ }
       }
-      throw new HttpError(503, "The background service did not come back. Quit and reopen Maestro.");
+      throw new HttpError(503, "The background service did not come back. Quit and reopen Podyum.");
     }
     if (get && pathname === "/api/usage/limits") {
       return json(res, 200, { accounts: await daemon<PlanUsage[]>({ type: "limits", refresh: url.searchParams.get("refresh") === "1" }) });

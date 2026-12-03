@@ -151,7 +151,7 @@ function TitleBar({ onToggleSide, onTogglePanel, panelOn, canPanel }: { onToggle
   return (
     <header className="titlebar" data-tauri-drag-region>
       <button className="iconbtn" onClick={onToggleSide} title="Toggle sidebar"><Icon.side /></button>
-      <span className="tt" data-tauri-drag-region>Maestro</span>
+      <span className="tt" data-tauri-drag-region>Podyum</span>
       <button className={"iconbtn" + (panelOn ? " on" : "")} title="Details panel" disabled={!canPanel} onClick={onTogglePanel}><Icon.panel /></button>
     </header>
   );
