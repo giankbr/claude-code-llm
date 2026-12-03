@@ -102,6 +102,9 @@ export type UsageReport = {
   models: ({ model: string } & Tokens)[]; folders: ({ folder: string } & Tokens)[]; days: ({ day: string } & Tokens)[];
   sources: string[]; partial: boolean;
 };
+export type PlanLimit = { label: string; used: number; resets?: string };
+export type PlanUsage = { agent: string; name: string; detail?: string; plan?: string; limits: PlanLimit[]; error?: string; at: number };
+export type FoundMcp = { key: string; name: string; source: string; kind: "stdio" | "remote"; command?: string; args?: string[]; url?: string };
 export type FontFamily = { family: string; mono: boolean };
 export type SkillInfo = { name: string; description: string; source: string; plugin?: string; path: string };
 
@@ -137,6 +140,9 @@ const qs = (o: Record<string, string | number | undefined>) =>
 
 export const api = {
   agents: () => req<AgentInfo[]>("GET", "/api/agents"),
+  limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
+  mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
+  mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
   usage: () => req<UsageReport>("GET", "/api/usage"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),

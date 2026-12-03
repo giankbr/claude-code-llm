@@ -170,6 +170,9 @@ class Daemon {
       case "prompt":
         return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images, req.role));
 
+      case "limits":
+        return ok(await this.manager.limits(req.refresh === true));
+
       case "handoff":
         return ok((await this.manager.handoff(req.sessionId, req.agent)).meta());
 

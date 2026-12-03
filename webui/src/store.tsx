@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { api } from "./api";
 import { uiPrefs } from "./api";
-import type { AgentInfo, SessionMeta, Settings, ThreadItem, ThreadState, UiPrefs } from "./api";
+import type { AgentInfo, PlanUsage, SessionMeta, Settings, ThreadItem, ThreadState, UiPrefs } from "./api";
 
 export type Tab = { key: string; sessionId: string | null };
 
@@ -11,6 +11,11 @@ export type ThreadData = { items: ThreadItem[]; state: ThreadState; rev: number 
 type Store = {
   agents: AgentInfo[];
   refreshAgents: () => Promise<void>;
+  /** Plan limits per Claude account; empty until first read. */
+  limits: PlanUsage[];
+  refreshLimits: (force?: boolean) => Promise<void>;
+  /** Take settings the server returned from another route. */
+  adoptSettings: (s: Settings) => void;
   sessions: SessionMeta[];
   settings: Settings | null;
   tabs: Tab[];
@@ -78,6 +83,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [threads, setThreads] = useState<Record<string, ThreadData>>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef(0);
+
+  const [limits, setLimits] = useState<PlanUsage[]>([]);
+  const refreshLimits = useCallback((force?: boolean) => api.limits(force).then((r) => setLimits(r.accounts)).catch(() => {}), []);
+  const adoptSettings = useCallback((s: Settings) => { setSettings(s); applyLook(s); }, []);
+  // The limits move slowly: read them once the page is up, then every ten minutes.
+  useEffect(() => {
+    const first = window.setTimeout(() => refreshLimits(), 4000);
+    const t = window.setInterval(() => refreshLimits(), 600_000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [refreshLimits]);
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -177,7 +192,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (r.routed) {
         const role = settingsRef.current?.roles?.find((x) => x.id === r.routed!.role);
         toast(`Sent to ${role?.name ?? r.routed.role}.`);
-      } else if (r.queued) toast("Queued — it will send when the current turn ends.");
+      } else if (r.queued) toast("Queued. It will send when the current turn ends.");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not send the message.");
     }
@@ -224,10 +239,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const value = useMemo<Store>(() => ({
-    refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
+    limits, refreshLimits, adoptSettings, refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
     thread: (id) => threads[id], send, retarget, reload, saveSettings, saveUi, saveServers, removeSession,
-  }), [refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
+  }), [limits, refreshLimits, adoptSettings, refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

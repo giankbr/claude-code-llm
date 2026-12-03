@@ -183,7 +183,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
         )}
         {data?.state.queued.map((q) => (
           <div className="msg user" key={q.id}>
-            <div className="bubble dim queued" title="Queued — click ✕ to remove">
+            <div className="bubble dim queued" title="Queued. Click ✕ to remove it.">
               {q.text}
               <button className="unqueue" title="Remove from queue" onClick={() => api.unqueue(sessionId, q.id)}><Icon.x /></button>
             </div>

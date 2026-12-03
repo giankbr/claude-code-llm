@@ -10,7 +10,9 @@ import { ThreadStore, type LoadedSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { resolvePromptFiles } from "../files.ts";
 import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
-import type { AgentInfo, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
+import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
+import os from "node:os";
+import { parseLimits } from "./limits.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 import { BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
@@ -352,6 +354,52 @@ export class SessionManager {
       mcpServers: this.mcpServers,
       checkpoint: takeCheckpoint,
     });
+  }
+
+  // ---- plan limits ---------------------------------------------------------------
+
+  private limitsCache?: { at: number; value: PlanUsage[] };
+  private limitsRun?: Promise<PlanUsage[]>;
+
+  /** The plan limits of every Claude account in the catalog. Each is asked with `/usage`, which costs no tokens. */
+  limits(refresh = false): Promise<PlanUsage[]> {
+    if (!refresh && this.limitsCache && Date.now() - this.limitsCache.at < 180_000) return Promise.resolve(this.limitsCache.value);
+    this.limitsRun ??= (async () => {
+      const agents = (await listAgents()).filter((a) => a.transport === "acp" && (a.id === "claude" || a.login !== undefined));
+      const value = await Promise.all(agents.map((a) => this.limitsOf(a)));
+      this.limitsCache = { at: Date.now(), value };
+      return value;
+    })().finally(() => { this.limitsRun = undefined; });
+    return this.limitsRun;
+  }
+
+  /** Ask one account: a short-lived session that is never listed or saved. */
+  private async limitsOf(agent: AgentInfo): Promise<PlanUsage> {
+    const base = { agent: agent.id, name: agent.name, ...(agent.detail ? { detail: agent.detail } : {}), limits: [], at: Date.now() };
+    if (!agent.available) return { ...base, error: agent.reason || "Not available" };
+    let session: AcpSession | undefined;
+    try {
+      const launch = await resolveAcpLaunch(agent.id);
+      const id = `usage-${agent.id}`;
+      session = new AcpSession({ id, agent: agent.id, command: launch.command, args: launch.args, cwd: os.homedir(), env: this.sessionEnv(id), prompt: "/usage", startTimeoutMs: 60_000 });
+      const s = session;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 75_000);
+        timer.unref();
+        const done = () => { clearTimeout(timer); resolve(); };
+        s.once("turn", done);
+        s.once("exit", done);
+      });
+      const error = session.thread.error;
+      const answer = lastAgentText(session.thread.items);
+      const parsed = parseLimits(answer);
+      if (parsed.limits.length) return { ...base, ...parsed, at: Date.now() };
+      return { ...base, ...parsed, error: error || (answer ? "This account reports no plan limits." : "Claude did not answer in time.") };
+    } catch (err) {
+      return { ...base, error: err instanceof Error ? err.message : String(err) };
+    } finally {
+      session?.kill("SIGTERM");
+    }
   }
 
   // ---- roles: several agents working on one thread --------------------------------

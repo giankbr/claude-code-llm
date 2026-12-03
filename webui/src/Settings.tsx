@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { FontFamily, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -43,6 +43,53 @@ function McpEditor({ draft, onChange, onSave, onCancel, err }: { draft: Draft; o
         <button className="send" style={{ width: "auto", padding: "0 14px", fontSize: 13 }} onClick={onSave} disabled={!draft.name.trim() || !draft.command.trim()}>Save server</button>
       </div>
     </div>
+  );
+}
+
+// Servers the agent CLIs on this machine already have: one click adds a local one to Maestro.
+function FoundServers({ added }: { added: McpServer[] }) {
+  const s = useStore();
+  const [found, setFound] = useState<FoundMcp[] | null>(null);
+  const [busy, setBusy] = useState("");
+  useEffect(() => { api.mcpFound().then((r) => setFound(r.servers)).catch(() => setFound([])); }, []);
+  // The same server is often set up for several CLIs: show it once, with where it was found.
+  const groups = useMemo(() => {
+    const by = new Map<string, { first: FoundMcp; sources: string[] }>();
+    for (const f of found ?? []) {
+      const id = f.name + "\n" + (f.command ?? f.url ?? "");
+      const g = by.get(id);
+      if (g) { if (!g.sources.includes(f.source)) g.sources.push(f.source); }
+      else by.set(id, { first: f, sources: [f.source] });
+    }
+    return [...by.values()];
+  }, [found]);
+  if (!groups.length) return null;
+  const add = (f: FoundMcp) => {
+    setBusy(f.key);
+    api.mcpImport(f.key).then((st) => { s.adoptSettings(st); s.toast(`Added ${f.name}. New and woken threads get it.`); }, (e) => s.toast(e instanceof Error ? e.message : "Could not add it.")).finally(() => setBusy(""));
+  };
+  return (
+    <>
+      <div className="shead" style={{ marginTop: 18 }}><span>Found on this machine</span></div>
+      <p className="rolehint">Already set up in your agent CLIs. Each CLI keeps using its own. Add one here to give it to every agent in Maestro.</p>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {groups.map(({ first: f, sources }) => {
+          const has = added.some((m) => m.name === f.name);
+          return (
+            <div key={f.key} className="foundmcp">
+              <Icon.server />
+              <div className="fm-t">
+                <div className="fm-n">{f.name} <span className="tag plain">{sources.join(", ")}</span></div>
+                <code>{f.kind === "remote" ? f.url : `${f.command} ${(f.args ?? []).join(" ")}`}</code>
+              </div>
+              {f.kind === "remote" ? <span className="fm-note">Remote, stays with its CLI</span>
+                : has ? <span className="fm-note">Added</span>
+                : <button className="btn sm" disabled={busy === f.key} onClick={() => add(f)}>{busy === f.key ? "Adding…" : "Add"}</button>}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -100,6 +147,7 @@ function McpSection() {
         {draft && <McpEditor draft={draft} onChange={setDraft} onSave={commitDraft} onCancel={() => setDraft(null)} err={err} />}
         {err && !draft && <div className="notice error">{err}</div>}
       </div>
+      <FoundServers added={servers} />
     </div>
   );
 }
@@ -278,10 +326,10 @@ function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isN
       <div className="rolecard-r"><span className="k">Agent</span>
         <select className="sselect" value={d.agent} onChange={(e) => set({ agent: e.target.value })}>
           {!agents.some((a) => a.id === d.agent) && <option value={d.agent}>{d.agent || "Choose an agent"}</option>}
-          {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.detail ? ` — ${a.detail}` : ""}{a.available ? "" : " (needs setup)"}</option>)}
+          {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.detail ? ` (${a.detail})` : ""}{a.available ? "" : " (needs setup)"}</option>)}
         </select>
       </div>
-      <div className="rolecard-r"><span className="k">Model</span><input className="field" value={d.model ?? ""} maxLength={80} placeholder="Agent default — or part of a model name, e.g. opus" onChange={(e) => set({ model: e.target.value })} /></div>
+      <div className="rolecard-r"><span className="k">Model</span><input className="field" value={d.model ?? ""} maxLength={80} placeholder="Agent default, or part of a model name such as opus" onChange={(e) => set({ model: e.target.value })} /></div>
       <div className="rolecard-r" style={{ alignItems: "flex-start" }}><span className="k" style={{ paddingTop: 7 }}>Instructions</span><textarea value={d.instructions ?? ""} maxLength={4000} placeholder="What this role should do, and how." onChange={(e) => set({ instructions: e.target.value })} /></div>
       <div className="rolecard-r"><span className="k">Keywords</span><input className="field" value={d.when ?? ""} maxLength={400} placeholder="For Auto: review, audit, security" onChange={(e) => set({ when: e.target.value })} /></div>
       {err && <p className="bad">{err}</p>}
@@ -440,6 +488,35 @@ const fmtTok = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ?
 // Fresh tokens: what was sent and written new. Cache reads are counted apart, they cost about a tenth.
 const fresh = (t: Tokens) => t.input + t.output + t.cacheWrite;
 
+// Plan limits per Claude account, as Claude's own /usage reports them.
+function PlanLimits() {
+  const s = useStore();
+  const [busy, setBusy] = useState(false);
+  const load = (force: boolean) => { setBusy(true); s.refreshLimits(force).finally(() => setBusy(false)); };
+  useEffect(() => { load(false); }, []);
+  return (
+    <>
+      <div className="shead" style={{ marginTop: 0 }}><span>Plan limits</span><button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Checking…" : "Refresh"}</button></div>
+      {!s.limits.length && <p className="rolehint">{busy ? "Asking each Claude account…" : "No Claude account found."}</p>}
+      <div className="plans">
+        {s.limits.map((a) => (
+          <div key={a.agent} className="plan">
+            <div className="plan-h"><AgentIcon agent={a.agent} /><b>{a.name}</b>{a.detail && <span>{a.detail}</span>}{a.plan && <span className="tag plain">{a.plan}</span>}</div>
+            {a.error && <p className="rolehint" style={{ margin: 0 }}>{a.error}</p>}
+            {a.limits.map((l) => (
+              <div key={l.label} className={"limit" + (l.used >= 90 ? " hot" : l.used >= 70 ? " warm" : "")}>
+                <div className="limit-t"><span>{l.label}</span><b>{l.used}% used</b></div>
+                <i><b style={{ width: Math.max(l.used ? 1 : 0, l.used) + "%" }} /></i>
+                {l.resets && <small>Resets {l.resets}</small>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 // Tokens the Claude CLI used on this machine, from its own session logs.
 function UsageSection() {
   const [r, setR] = useState<UsageReport | null>(null);
@@ -447,7 +524,7 @@ function UsageSection() {
   const [busy, setBusy] = useState(true);
   const load = () => { setBusy(true); api.usage().then((d) => { setR(d); setErr(""); }, (e) => setErr(e instanceof Error ? e.message : "Could not read the usage.")).finally(() => setBusy(false)); };
   useEffect(load, []);
-  if (!r) return <p className="rolehint">{err || "Reading the session logs…"}</p>;
+  if (!r) return <><PlanLimits /><p className="rolehint">{err || "Reading the session logs…"}</p></>;
   const maxDay = Math.max(1, ...r.days.map(fresh));
   const maxModel = Math.max(1, ...r.models.map(fresh));
   const maxFolder = Math.max(1, ...r.folders.map(fresh));
@@ -463,7 +540,8 @@ function UsageSection() {
   );
   return (
     <>
-      <div className="shead"><span>Claude · fresh tokens (input + output + cache writes)</span><button className="btn sm" onClick={load} disabled={busy}>{busy ? "Reading…" : "Refresh"}</button></div>
+      <PlanLimits />
+      <div className="shead" style={{ marginTop: 20 }}><span>Tokens on this machine: input + output + cache writes</span><button className="btn sm" onClick={load} disabled={busy}>{busy ? "Reading…" : "Refresh"}</button></div>
       <div className="utiles"><Tile label="Last 5 hours" t={r.last5h} /><Tile label="Today" t={r.today} /><Tile label="Last 7 days" t={r.week} /></div>
       <div className="shead"><span>Per day</span></div>
       <div className="udays">{r.days.map((d) => (
@@ -474,7 +552,7 @@ function UsageSection() {
       <div className="shead"><span>By folder · 7 days</span></div>
       <Bars rows={r.folders.map((f) => ({ name: f.folder, t: f }))} max={maxFolder} />
       <p className="rolehint" style={{ marginTop: 14 }}>
-        Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}. Counts every Claude CLI session on this machine, in Maestro or not. Profiles that share this folder are counted together, and this is not the limit your plan shows: run <code>/usage</code> in a Claude terminal for that.
+        Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}. Counts every Claude CLI session on this machine, in Maestro or not. Accounts that share this folder are counted together.
       </p>
     </>
   );

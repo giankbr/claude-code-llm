@@ -100,6 +100,11 @@ export type TaskLink = { of: string; kind: "delegate" | "review" | "handoff"; /*
 /** A `TaskLink` as listed: with what was asked and the answer so far (both shortened). */
 export type TaskInfo = TaskLink & { ask?: string; result?: string };
 
+/** One limit of a subscription: how much of it is used, in percent. */
+export type PlanLimit = { label: string; used: number; /** When it starts over, as the agent words it. */ resets?: string };
+/** The plan limits of one Claude account (catalog agent). */
+export type PlanUsage = { agent: string; name: string; /** The signed-in account. */ detail?: string; plan?: string; limits: PlanLimit[]; error?: string; at: number };
+
 /** A named job an agent does for a thread, e.g. "Reviewer" on codex. */
 export type Role = {
   /** Lowercase slug, unique; `@id` at the start of a message sends it to this role. */
@@ -301,6 +306,8 @@ export type Request =
   | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[]; /** A role id, or "auto" to let the roles' `when` words decide. */ role?: string }
   /** Continue a thread with another agent: a new thread in the same folder that is handed the conversation. */
   | { id: string; type: "handoff"; sessionId: string; agent: string }
+  /** Plan limits of every Claude account, asked from the agents themselves. Kept for three minutes unless `refresh`. */
+  | { id: string; type: "limits"; refresh?: boolean }
   /** → SessionMeta of the thread's helper terminal: the running one, else a new shell. */
   | { id: string; type: "terminal"; sessionId: string }
   /** → SessionMeta of a brand-new helper terminal for the thread (always a new shell). */

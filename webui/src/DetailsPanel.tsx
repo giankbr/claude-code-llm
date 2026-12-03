@@ -169,7 +169,7 @@ function Checkpoints({ id, busy }: { id: string; busy: boolean }) {
     setWorking(true);
     try {
       const r = await api.restoreCheckpoint(id, cp.id);
-      toast(r.ok ? `Restored — ${r.restored} changed, ${r.removed} removed` : r.message);
+      toast(r.ok ? `Restored: ${r.restored} changed, ${r.removed} removed` : r.message);
     } finally { setWorking(false); }
   };
   if (!list) return <div className="notice" style={{ padding: 14 }}>Loading…</div>;
@@ -185,7 +185,7 @@ function Checkpoints({ id, busy }: { id: string; busy: boolean }) {
           <button className="pill" style={{ background: "var(--muted)" }} disabled={working || busy} onClick={() => restore(cp)}><Icon.retry /> Restore</button>
         </div>
       ))}
-      {busy && <div className="notice" style={{ padding: 8, fontSize: 11 }}>Agent is working — restore is paused.</div>}
+      {busy && <div className="notice" style={{ padding: 8, fontSize: 11 }}>Restore is paused while the agent works.</div>}
     </div>
   );
 }

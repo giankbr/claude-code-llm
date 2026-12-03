@@ -137,6 +137,7 @@ export function Composer(props: {
   const agent = props.agents?.find((a) => a.id === props.agentId);
   const u = props.state?.usage;
   const ctx = u && u.size > 0 ? { used: u.used, size: u.size, pct: Math.round((u.used / u.size) * 100) } : null;
+  const plan = store.limits.find((l) => l.agent === props.agentId)?.limits.find((l) => l.label === "Current session");
   const roles = props.roles ?? [];
   const roleNow = roles.find((r) => r.id === props.role);
   const agentName = (id: string) => props.agents?.find((a) => a.id === id)?.name ?? id;
@@ -229,7 +230,7 @@ export function Composer(props: {
             ) : (
               <>
                 <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
-                {agent && <span className="cfolder cacct" title={`This thread runs on ${agent.name}${agent.detail ? " — " + agent.detail : ""}`}><AgentIcon agent={agent.id} /> <span>{agent.name}{agent.detail ? ` · ${agent.detail}` : ""}</span></span>}
+                {agent && <span className="cfolder cacct" title={`This thread runs on ${agent.name}${agent.detail ? " (" + agent.detail + ")" : ""}`}><AgentIcon agent={agent.id} /> <span>{agent.name}{agent.detail ? ` · ${agent.detail}` : ""}</span></span>}
               </>
             )}
             <div className="sp" />
@@ -241,6 +242,11 @@ export function Composer(props: {
                   </button>
                 )}
               </>
+            )}
+            {props.mode === "thread" && plan && (
+              <span className={"cctx" + (plan.used >= 90 ? " hot" : plan.used >= 70 ? " warm" : "")} title={`${agent?.name ?? "This account"}: ${plan.used}% of the current session limit used.${plan.resets ? " Resets " + plan.resets + "." : ""} See Settings, Usage for the week.`}>
+                <i><b style={{ width: Math.min(100, plan.used) + "%" }} /></i>{plan.used}% session
+              </span>
             )}
             {props.mode === "thread" && ctx && (
               <span className={"cctx" + (ctx.pct >= 80 ? " hot" : ctx.pct >= 60 ? " warm" : "")} title={`Context: ${ctx.used.toLocaleString()} of ${ctx.size.toLocaleString()} tokens. Every message re-reads all of it, so a full context costs more per turn. Start a new thread (or switch the agent) to reset it.`}>

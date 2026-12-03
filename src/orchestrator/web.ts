@@ -1,5 +1,6 @@
 import http from "node:http";
 import { usageReport } from "./usage.ts";
+import { foundMcpServer, foundMcpServers } from "./mcpfound.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -10,7 +11,7 @@ import { createWorktree, repoRoot } from "./git.ts";
 import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
 import { checkPromptImages, ImageInputError } from "./core/images.ts";
-import type { AgentInfo, Event, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
+import type { AgentInfo, Event, PlanUsage, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { listFonts } from "./fonts.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { readChat } from "./transcript.ts";
@@ -252,6 +253,21 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (get && pathname === "/api/fonts") {
       // Font families installed on this machine, for the settings font picker.
       return json(res, 200, { fonts: await listFonts() });
+    }
+    if (get && pathname === "/api/usage/limits") {
+      return json(res, 200, { accounts: await daemon<PlanUsage[]>({ type: "limits", refresh: url.searchParams.get("refresh") === "1" }) });
+    }
+    if (get && pathname === "/api/mcp/found") {
+      // MCP servers the agent CLIs already have configured (names and commands only).
+      return json(res, 200, { servers: foundMcpServers() });
+    }
+    if (post && pathname === "/api/mcp/import") {
+      const body = await readJson(req);
+      const found = foundMcpServer(str(body.key, "key"));
+      if (!found) throw new HttpError(404, "That server is no longer configured, or it is not a local command.");
+      const current = await daemon<Settings>({ type: "getSettings" });
+      if (current.mcpServers.some((m) => m.name === found.name)) throw new HttpError(409, `A server named "${found.name}" is already added.`);
+      return json(res, 200, await daemon<Settings>({ type: "setSettings", settings: { mcpServers: [...current.mcpServers, { ...found, enabled: true }] } }));
     }
     if (get && pathname === "/api/usage") {
       // Tokens the Claude CLI used in the last 7 days, summed from its own session logs.
