@@ -33,7 +33,7 @@ function theme() {
   const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
   return {
     background: v("--box2", "#0d0e0f"), foreground: v("--fg", "#e5e5e6"),
-    cursor: v("--primary", "#3b9eff"), selectionBackground: "rgba(59,158,255,.3)",
+    cursor: v("--primary", "#5c8bff"), selectionBackground: "rgba(47,103,246,.35)",
   };
 }
 

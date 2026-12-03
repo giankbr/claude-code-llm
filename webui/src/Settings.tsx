@@ -4,7 +4,7 @@ import type { McpServer, Settings } from "./api";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
 
-const ACCENTS = ["#0d74ce", "#7c4ddb", "#d9480f", "#2f9e44", "#e8590c", "#c2255c", "#1098ad"];
+const ACCENTS = ["#2f67f6", "#7c4ddb", "#d9480f", "#2f9e44", "#e8590c", "#c2255c", "#1098ad"];
 
 function Seg({ val, opts, onPick }: { val: string; opts: [string, string][]; onPick: (v: string) => void }) {
   return (
@@ -156,7 +156,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {ACCENTS.map((c) => (
                       <button key={c} onClick={() => s.saveSettings({ accent: c })} title={c}
-                        style={{ width: 24, height: 24, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#0d74ce") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
+                        style={{ width: 24, height: 24, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#2f67f6") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
                     ))}
                   </div>
                 </Row>

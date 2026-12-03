@@ -16,7 +16,7 @@
   --bg: #08090a; --card: #0f1011; --popover: #161718; --muted: #1d1e1f;
   --border: #242526; --field-border: #636465; --popover-edge: #3e3f40;
   --fg: #e5e5e6; --fg2: #d0d6e0; --mfg: #8a8f98; --dfg: #828283;
-  --primary: #3b9eff; --primary-fill: var(--accent, #0d74ce); --primary-fill-hover: color-mix(in srgb, var(--primary-fill) 88%, black);
+  --primary: #5c8bff; --primary-fill: var(--accent, #2f67f6); --primary-fill-hover: color-mix(in srgb, var(--primary-fill) 88%, black);
   --success: #22c55e; --warning: #eab305; --destructive: #ef4444; --diff-added: #69d390; --diff-removed: #f47f7f;
   --hover: rgba(var(--ink), .035); --hover-pop: rgba(var(--ink), .06);
   --edge: rgba(var(--ink), .09);
@@ -34,7 +34,7 @@
   --bg: #fcfcfc; --card: #fff; --popover: #fff; --muted: #ebebeb;
   --border: #ededed; --field-border: #8d8d8d; --popover-edge: #d9d9d9;
   --fg: #202020; --fg2: #474747; --mfg: #646464; --dfg: #8d8d8d;
-  --primary: #026ec6; --primary-fill: var(--accent, #026ec6);
+  --primary: #2f67f6; --primary-fill: var(--accent, #2f67f6);
   --success: #15803d; --warning: #8a5a00; --destructive: #c4262e; --diff-added: #1a7f37; --diff-removed: #cf222e;
   --hover: rgba(32, 32, 32, .04); --hover-pop: rgba(32, 32, 32, .07);
   --edge: rgba(32, 32, 32, .11);
@@ -56,7 +56,7 @@ body { background: var(--bg); color: var(--fg); font: 14px/20px var(--fsans); -w
   /* Inter character variants, as Troupe sets them. */
   font-feature-settings: "cv11", "ss01", "ss03", "cv02"; font-variant-ligatures: contextual; }
 code, pre, kbd, .xterm { font-feature-settings: normal; }
-::selection { background: rgba(59, 158, 255, .25); }
+::selection { background: rgba(47, 103, 246, .3); }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: rgba(var(--ink), .14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 *::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink), .24); background-clip: padding-box; }
