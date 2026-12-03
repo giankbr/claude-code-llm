@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import type { SessionMeta, ThreadItem } from "./api";
 import type { ThreadData } from "./store";
@@ -10,7 +10,7 @@ import { drafts } from "./Composer";
 
 const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
 
-function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
+const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
   const running = it.status === "in_progress" || it.status === "pending";
   const failed = it.status === "failed";
@@ -33,7 +33,7 @@ function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
       {open && body && <div className="tool-b">{body}</div>}
     </div>
   );
-}
+});
 
 function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) {
   const [open, setOpen] = useState(false);

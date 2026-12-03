@@ -101,7 +101,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
   }, []);
 
-  const reload = useCallback(() => { api.list().then(setSessions).catch(() => {}); }, []);
+  const listSig = useRef("");
+  const reload = useCallback(() => {
+    api.list().then((list) => {
+      const sig = JSON.stringify(list);
+      if (sig === listSig.current) return;
+      listSig.current = sig;
+      setSessions(list);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     api.agents().then(setAgents).catch(() => {});
@@ -111,8 +119,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   useEffect(() => {
-    const t = window.setInterval(reload, 1600);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(() => { if (!document.hidden) reload(); }, 1600);
+    const back = () => { if (!document.hidden) reload(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", back); };
   }, [reload]);
 
   const activeTab = tabs.find((t) => t.key === activeKey);
@@ -121,12 +131,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!activeSession) return;
     let stop = false;
+    let stateSig = "";
+    let inflight = false;
     const tick = async () => {
-      if (stop) return;
+      if (stop || inflight || document.hidden) return;
+      inflight = true;
       const cur = threadsRef.current[activeSession];
       try {
         const r = await api.thread(activeSession, cur ? cur.rev : 0);
         if (stop) return;
+        const sig = JSON.stringify(r.state);
+        if (cur && !r.items.length && sig === stateSig) return;
+        stateSig = sig;
         setThreads((prev) => {
           const old = prev[activeSession];
           const byId = new Map((old?.items ?? []).map((i) => [i.id, i]));
@@ -134,11 +150,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const items = [...byId.values()].sort((a, b) => a.ts - b.ts || a.rev - b.rev);
           return { ...prev, [activeSession]: { items, state: r.state, rev: Math.max(old?.rev ?? 0, r.rev) } };
         });
-      } catch {  }
+      } catch {  } finally { inflight = false; }
     };
     tick();
     const t = window.setInterval(tick, 900);
-    return () => { stop = true; window.clearInterval(t); };
+    const back = () => void tick();
+    document.addEventListener("visibilitychange", back);
+    return () => { stop = true; window.clearInterval(t); document.removeEventListener("visibilitychange", back); };
   }, [activeSession]);
 
   const threadsRef = useRef(threads);

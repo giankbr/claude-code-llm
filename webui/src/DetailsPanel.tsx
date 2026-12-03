@@ -16,8 +16,11 @@ function usePoll(fn: () => void, ms: number, on: boolean) {
   useEffect(() => {
     if (!on) return;
     ref.current();
-    const t = window.setInterval(() => ref.current(), ms);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(() => { if (!document.hidden && document.hasFocus()) ref.current(); }, ms);
+    const back = () => { if (!document.hidden) ref.current(); };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
   }, [ms, on]);
 }
 
@@ -80,7 +83,7 @@ function Changes({ id, busy }: { id: string; busy: boolean }) {
   const [msg, setMsg] = useState("");
   const [working, setWorking] = useState(false);
 
-  usePoll(() => { api.gitStatus(id).then(setSt).catch(() => setSt(null)); }, 2500, true);
+  usePoll(() => { api.gitStatus(id).then(setSt).catch(() => setSt(null)); }, 4000, true);
   useEffect(() => { setSel(null); setDiff(""); }, [id]);
   const openFile = (path: string) => { setSel(path); setDiff(""); api.gitDiff(id, path).then((r) => setDiff(r.diff)).catch(() => setDiff("(could not load diff)")); };
 
@@ -164,7 +167,7 @@ function Checkpoints({ id, busy }: { id: string; busy: boolean }) {
   const toast = useStore().toast;
   const [list, setList] = useState<Checkpoint[] | null>(null);
   const [working, setWorking] = useState(false);
-  usePoll(() => { api.checkpoints(id).then((r) => setList(r.checkpoints)).catch(() => setList([])); }, 4000, true);
+  usePoll(() => { api.checkpoints(id).then((r) => setList(r.checkpoints)).catch(() => setList([])); }, 10000, true);
   const restore = async (cp: Checkpoint) => {
     setWorking(true);
     try {
@@ -217,7 +220,7 @@ function History({ id }: { id: string }) {
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [pr, setPr] = useState<PrDetails | null>(null);
   const [merging, setMerging] = useState(false);
-  usePoll(() => { api.gitLog(id).then((r) => setCommits(r.commits)).catch(() => setCommits([])); api.gitPr(id).then(setPr).catch(() => setPr({ pr: null })); }, 15000, true);
+  usePoll(() => { api.gitLog(id).then((r) => setCommits(r.commits)).catch(() => setCommits([])); api.gitPr(id).then(setPr).catch(() => setPr({ pr: null })); }, 60000, true);
   const merge = async (method: "squash" | "merge" | "rebase") => {
     setMerging(true);
     try { const r = await api.prMerge(id, method); toast(r.message); if (r.ok) api.gitPr(id).then(setPr).catch(() => {}); }

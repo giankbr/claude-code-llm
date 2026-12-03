@@ -1,4 +1,4 @@
-import type { JSX } from "react";
+import { memo, type JSX } from "react";
 
 function inline(text: string, keyBase: string): (string | JSX.Element)[] {
   const out: (string | JSX.Element)[] = [];
@@ -22,7 +22,7 @@ function inline(text: string, keyBase: string): (string | JSX.Element)[] {
 const splitRow = (ln: string) => ln.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 const isTableSep = (ln: string) => /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$/.test(ln);
 
-export function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
   const blocks: JSX.Element[] = [];
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   let i = 0, key = 0;
@@ -111,4 +111,4 @@ export function Markdown({ text }: { text: string }) {
     );
   }
   return <div className="md">{blocks}</div>;
-}
+});
