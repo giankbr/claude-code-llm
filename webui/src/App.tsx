@@ -222,7 +222,7 @@ function Main() {
   const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
   const switchAgent = async (agent: string) => {
-    if (!tab?.sessionId || agent === meta?.agent) return;
+    if (!tab?.sessionId || agent === s.agentFor(meta?.agent)) return;
     try {
       const next = await api.handoff(tab.sessionId, agent);
       s.retarget(tab.key, next.id);
@@ -269,7 +269,7 @@ function Main() {
               sessionId={tab.sessionId}
               folderLabel={meta ? folderName(meta) || "Home folder" : undefined}
               agents={s.agents}
-              agentId={meta?.agent}
+              agentId={s.agentFor(meta?.agent)}
               onAgent={isTask ? undefined : switchAgent}
               roles={isTask ? undefined : roles}
               role={role}

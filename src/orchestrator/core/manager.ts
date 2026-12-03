@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AgentSession } from "./session.ts";
 import { AcpSession, type TurnEnd } from "./acp-session.ts";
-import { listAgents, resolveAcpLaunch } from "./catalog.ts";
+import { listAgents, pinClaudeAccount, resolveAcpLaunch } from "./catalog.ts";
 import { checkPromptImages } from "./images.ts";
 import { searchThreads } from "./search.ts";
 import { ThreadStore, type LoadedSession } from "./store.ts";
@@ -70,6 +70,7 @@ export class SessionManager {
       notify: () => this.settingsStore.get().notify,
       minTurnMs: minTurnMs(),
     });
+    pinClaudeAccount(this.settingsStore.get().claudeAccount);
     this.counter = this.loadCounter();
     this.store = new ThreadStore(THREADS_DIR, (id) => {
       const session = this.sessions.get(id);
@@ -365,7 +366,7 @@ export class SessionManager {
   limits(refresh = false): Promise<PlanUsage[]> {
     if (!refresh && this.limitsCache && Date.now() - this.limitsCache.at < 180_000) return Promise.resolve(this.limitsCache.value);
     this.limitsRun ??= (async () => {
-      const agents = (await listAgents()).filter((a) => a.transport === "acp" && (a.id === "claude" || a.login !== undefined));
+      const agents = (await listAgents()).filter((a) => a.transport === "acp" && (a.id === "claude" || a.login !== undefined) && !a.hidden);
       const value = await Promise.all(agents.map((a) => this.limitsOf(a)));
       this.limitsCache = { at: Date.now(), value };
       return value;
@@ -568,8 +569,11 @@ export class SessionManager {
   }
 
   /** Merge a partial `Settings`, validate and save; the new settings apply to sessions started or woken from now on. */
-  setSettings(patch: unknown): Promise<Settings> {
-    return this.settingsStore.set(patch);
+  async setSettings(patch: unknown): Promise<Settings> {
+    const next = await this.settingsStore.set(patch);
+    pinClaudeAccount(next.claudeAccount);
+    this.limitsCache = undefined;
+    return next;
   }
 
   /** A page reports whether it is in front and which thread it shows. */

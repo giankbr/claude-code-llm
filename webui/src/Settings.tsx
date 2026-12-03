@@ -254,7 +254,11 @@ function AgentsSection() {
   const st = s.settings!;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const agents = s.agents.filter((a) => a.transport === "acp");
+  const agents = s.allAgents.filter((a) => a.transport === "acp");
+  const usable = agents.filter((a) => !a.hidden);
+  const claudes = agents.filter((a) => a.id === "claude" || a.login !== undefined);
+  // One Claude account for everything, or all of them again.
+  const pin = (id: string) => s.saveSettings({ claudeAccount: id, ...(st.defaultAgent && agents.find((a) => a.id === st.defaultAgent && (a.id === "claude" || a.login !== undefined)) ? { defaultAgent: id || st.defaultAgent } : {}) }).then(() => { s.refreshAgents(); s.refreshLimits(true); });
   useEffect(() => { s.refreshAgents(); }, []);
   const recheck = () => { setBusy(true); s.refreshAgents().finally(() => setBusy(false)); };
   return (
@@ -262,9 +266,17 @@ function AgentsSection() {
       <Row title="Default agent" hint="Preselected when you start a new thread.">
         <select className="sselect" value={st.defaultAgent ?? ""} onChange={(e) => s.saveSettings({ defaultAgent: e.target.value })}>
           <option value="">First available</option>
-          {agents.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (needs setup)"}</option>)}
+          {usable.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (needs setup)"}</option>)}
         </select>
       </Row>
+      {claudes.length > 1 && (
+        <Row title="Claude account" hint="Use one account for every thread, role and limit check. The others stay signed in but are not used.">
+          <select className="sselect" value={st.claudeAccount ?? ""} onChange={(e) => pin(e.target.value)}>
+            <option value="">All accounts</option>
+            {claudes.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.detail ?? a.name}</option>)}
+          </select>
+        </Row>
+      )}
       <div className="shead"><span>Installed agents</span><button className="btn sm" onClick={recheck} disabled={busy}>{busy ? "Checking…" : "Check again"}</button></div>
       <div className="alist">
         {agents.map((a) => {
@@ -279,7 +291,7 @@ function AgentsSection() {
                 <span className="nm">{a.name}</span>
                 {a.detail && <span className="acct">{a.detail}</span>}
                 {st.defaultAgent === a.id && <span className="tag">Default</span>}
-                <span className={"state " + (a.available ? "ok" : "warn")}><i />{a.available ? "Ready" : "Needs setup"}</span>
+                {a.hidden ? <span className="state"><i />Not used</span> : <span className={"state " + (a.available ? "ok" : "warn")}><i />{a.available ? "Ready" : "Needs setup"}</span>}
                 <Icon.chevron className={"chev" + (shown ? " flip" : "")} />
               </button>
               {shown && (
@@ -292,7 +304,7 @@ function AgentsSection() {
                       <p className="hint">Run these in a terminal, then press Check again.</p>
                     </>
                   ) : <p className="hint">No setup steps are known for this agent.</p>}
-                  {a.available && st.defaultAgent !== a.id && <button className="btn sm" onClick={() => s.saveSettings({ defaultAgent: a.id })}>Make default</button>}
+                  {a.available && !a.hidden && st.defaultAgent !== a.id && <button className="btn sm" onClick={() => s.saveSettings({ defaultAgent: a.id })}>Make default</button>}
                 </div>
               )}
             </div>

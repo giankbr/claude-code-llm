@@ -282,12 +282,29 @@ function entries(): Entry[] {
   return [...base.slice(0, at), ...profileEntries(taken), ...base.slice(at), ...extra];
 }
 
+let onlyClaude: string | undefined;
+/** Use one Claude account for everything (its agent id), or every account found when undefined. */
+export function pinClaudeAccount(id?: string): void {
+  onlyClaude = id || undefined;
+}
+const isClaude = (e: Entry): boolean => e.id === "claude" || e.login !== undefined;
+/** The one Claude account in use, when the pinned id names an account that exists. */
+function pinnedClaude(list: Entry[]): Entry | undefined {
+  return onlyClaude ? list.find((e) => e.id === onlyClaude && isClaude(e)) : undefined;
+}
+
 /** The catalog with availability, for `GET /api/agents`. */
 export async function listAgents(): Promise<AgentInfo[]> {
+  const all = entries();
+  const pin = pinnedClaude(all);
   return Promise.all(
-    entries().map(async (e): Promise<AgentInfo> => {
+    all.map(async (e): Promise<AgentInfo> => {
       const r = await e.resolve();
       const info: AgentInfo = { id: e.id, name: e.name, transport: e.transport, available: "launch" in r };
+      if (pin && isClaude(e) && e !== pin) {
+        info.hidden = true;
+        info.use = pin.id;
+      }
       const detail = e.detail?.();
       if (detail) info.detail = detail;
       if (e.login) info.login = e.login;
@@ -306,8 +323,12 @@ export async function listAgents(): Promise<AgentInfo[]> {
 
 /** Launch command of an ACP agent. Throws with a message for the user when it cannot be started. */
 export async function resolveAcpLaunch(id: string): Promise<Launch> {
-  const entry = entries().find((e) => e.id === id);
+  const all = entries();
+  let entry = all.find((e) => e.id === id);
   if (!entry) throw new Error(`Unknown agent "${id}"`);
+  // With one account pinned, a thread or role of another Claude account runs on the pinned one.
+  const pin = pinnedClaude(all);
+  if (pin && isClaude(entry)) entry = pin;
   if (entry.transport !== "acp") throw new Error(`${entry.name} does not support structured sessions`);
   const r = await entry.resolve();
   if ("reason" in r) throw new Error(r.reason);

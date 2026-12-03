@@ -20,6 +20,9 @@ export type AgentInfo = {
   detail?: string;
   /** Terminal command that signs this entry in, when it differs from the agent's usual one. */
   login?: string;
+  /** A Claude account that is not used because `Settings.claudeAccount` names another; `use` is that one's id. */
+  hidden?: boolean;
+  use?: string;
 };
 
 /** Per-session git worktree + branch (T3 "every thread on its own branch"). */
@@ -219,6 +222,8 @@ export type Settings = {
   accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
+  /** Agent id of the only Claude account to use (e.g. "claude2"). Absent: every account found is offered. */
+  claudeAccount?: string;
   /** Absent when there are none. */
   roles?: Role[];
   team?: Team;

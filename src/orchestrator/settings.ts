@@ -212,6 +212,16 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   };
   if (current.defaultAgent) next.defaultAgent = current.defaultAgent;
   if (current.accent) next.accent = current.accent;
+  if (current.claudeAccount) next.claudeAccount = current.claudeAccount;
+  if ("claudeAccount" in patch) {
+    const v = patch.claudeAccount;
+    if (v === null || v === undefined || v === "") delete next.claudeAccount;
+    else {
+      const id = text(v, "claudeAccount").trim();
+      if (id.length < 1 || id.length > AGENT_ID_MAX) throw new SettingsError(`claudeAccount must be 1 to ${AGENT_ID_MAX} characters.`);
+      next.claudeAccount = id;
+    }
+  }
 
   if ("accent" in patch) {
     const v = patch.accent;

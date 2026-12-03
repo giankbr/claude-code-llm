@@ -9,7 +9,12 @@ export type Tab = { key: string; sessionId: string | null };
 export type ThreadData = { items: ThreadItem[]; state: ThreadState; rev: number };
 
 type Store = {
+  /** The agents offered: without the Claude accounts that are not used. */
   agents: AgentInfo[];
+  /** Every agent found, unused Claude accounts included. */
+  allAgents: AgentInfo[];
+  /** The agent a thread really runs on: an unused Claude account stands for the one in use. */
+  agentFor: (id: string | undefined) => string | undefined;
   refreshAgents: () => Promise<void>;
   /** Plan limits per Claude account; empty until first read. */
   limits: PlanUsage[];
@@ -76,7 +81,9 @@ function applyLook(s: Settings) {
 let tabSeq = 1;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [allAgents, setAgents] = useState<AgentInfo[]>([]);
+  const agents = useMemo(() => allAgents.filter((a) => !a.hidden), [allAgents]);
+  const agentFor = useCallback((id: string | undefined) => (id ? allAgents.find((a) => a.id === id)?.use ?? id : id), [allAgents]);
   const [sessions, setSessions] = useState<SessionMeta[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [openApps, setOpenApps] = useState<{ id: string; name: string }[]>([]);
@@ -242,10 +249,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const value = useMemo<Store>(() => ({
-    limits, limitsError, refreshLimits, adoptSettings, refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
+    allAgents, agentFor, limits, limitsError, refreshLimits, adoptSettings, refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
     thread: (id) => threads[id], send, retarget, reload, saveSettings, saveUi, saveServers, removeSession,
-  }), [limits, limitsError, refreshLimits, adoptSettings, refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
+  }), [allAgents, agentFor, limits, limitsError, refreshLimits, adoptSettings, refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
