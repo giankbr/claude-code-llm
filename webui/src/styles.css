@@ -118,8 +118,13 @@ a { color: inherit; }
 
 /* a thread row */
 .trow { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fg2); cursor: pointer; width: 100%; text-align: left; font-size: 13.5px; }
-.trow:hover { background: var(--hover); }
-.trow.sel { background: var(--muted); color: var(--fg); box-shadow: inset 2px 0 0 var(--mfg); }
+.trow { transition: background .12s, color .12s; }
+.trow:hover { background: rgba(var(--ink), .05); color: var(--fg); }
+/* The open thread: an accent-tinted row with a short accent bar that floats inside the rounded corner. */
+.trow.sel { background: color-mix(in srgb, var(--focus) 13%, transparent); color: var(--fg); font-weight: 500; }
+.trow.sel:hover { background: color-mix(in srgb, var(--focus) 17%, transparent); }
+.trow.sel::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 0 3px 3px 0; background: var(--focus); }
+.trow.sel .meta { color: color-mix(in srgb, var(--focus) 45%, var(--mfg)); font-weight: 400; }
 .trow .mark { width: 16px; height: 16px; flex: 0 0 auto; display: grid; place-items: center; }
 .trow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trow .meta { color: var(--mfg); font-size: 11.5px; flex: 0 0 auto; }

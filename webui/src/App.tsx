@@ -32,7 +32,8 @@ function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
 function AgentMark({ agent }: { agent?: string }) { return <AgentIcon agent={agent} />; }
 
-function ThreadRow({ m }: { m: SessionMeta }) {
+// `grouped`: the row sits under its folder heading, so the folder is not repeated.
+function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
   const s = useStore();
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -52,7 +53,7 @@ function ThreadRow({ m }: { m: SessionMeta }) {
     <div className={"trow" + (s.activeTab?.sessionId === m.id ? " sel" : "")} onClick={() => s.openSession(m.id)}>
       <span className="mark">{m.pinned ? <Icon.pin className="pinmark" /> : <AgentMark agent={m.agent} />}</span>
       <span className="nm">{title(m)}</span>
-      <span className="meta rowmeta">{folderName(m)} {rel(m.ts)}</span>
+      <span className="meta rowmeta">{grouped ? rel(m.ts) : `${folderName(m)} ${rel(m.ts)}`.trim()}</span>
       <span className="rowmenu" ref={ref as React.RefObject<HTMLSpanElement>}>
         <button className="rowbtn" onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); }}><Icon.dots /></button>
         {menu && (
@@ -108,7 +109,7 @@ function Sidebar() {
         {groups.map(([g, list]) => (
           <div key={g}>
             <div className="side-group">{g}</div>
-            {list.map((m) => <ThreadRow key={m.id} m={m} />)}
+            {list.map((m) => <ThreadRow key={m.id} m={m} grouped={tab === "projects" && g !== "Pinned"} />)}
           </div>
         ))}
         {sorted.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
