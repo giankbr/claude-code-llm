@@ -51,11 +51,12 @@ function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) 
   );
 }
 
-function Item({ it, sessionId }: { it: ThreadItem; sessionId: string }) {
+function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live: boolean }) {
   if (it.kind === "message") {
     if (it.role === "user") return <div className="msg user"><div className="bubble">{it.text}</div></div>;
-    if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming} />;
-    return <div className="msg"><Markdown text={it.text} />{it.streaming && <span className="spin" style={{ marginTop: 4 }} />}</div>;
+    if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
+    // The working line under the thread already says a turn is running; no second spinner here.
+    return <div className="msg"><Markdown text={it.text} /></div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (
@@ -174,7 +175,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
     <div className="body" ref={bodyRef} onScroll={onScroll}>
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
-        {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} live={busy} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && <div className="notice error">{data.state.error}</div>}
