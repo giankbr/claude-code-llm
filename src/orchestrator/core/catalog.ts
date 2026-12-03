@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { AgentInfo, Transport } from "../protocol.ts";
 
@@ -66,12 +66,16 @@ const geminiHelp = new Map<string, Promise<string>>();
 async function resolveGemini(): Promise<Resolved> {
   const bin = which("gemini");
   if (!bin) return { reason: "gemini is not installed" };
-  let help = geminiHelp.get(bin);
+  // Keyed by the real file and its mtime, so an upgraded CLI is noticed without a daemon restart.
+  let key = bin;
+  try { const real = realpathSync(bin); key = `${real}:${statSync(real).mtimeMs}`; } catch { /* keep the path */ }
+  let help = geminiHelp.get(key);
   if (!help) {
     help = new Promise<string>((resolve) => {
       execFile(bin, ["--help"], { timeout: 10_000 }, (_err, stdout, stderr) => resolve(`${stdout}\n${stderr}`));
     });
-    geminiHelp.set(bin, help);
+    geminiHelp.clear();
+    geminiHelp.set(key, help);
   }
   const text = await help;
   if (/--acp\b/.test(text)) return { launch: { command: bin, args: ["--acp"] } };
