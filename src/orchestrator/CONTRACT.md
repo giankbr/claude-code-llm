@@ -1,4 +1,4 @@
-# maestro: structured agent sessions (ACP) — contract
+# podyum: structured agent sessions (ACP) — contract
 
 This file is the single source for the shapes shared by the daemon, the local
 web server and the web GUI. If code and this file disagree, fix the code or
@@ -7,9 +7,9 @@ change this file in the same commit.
 ## Why
 
 A PTY gives a terminal screen. The Agent Client Protocol (ACP) gives messages,
-tool calls, permission requests, plans and model lists as data. maestro mirrors
+tool calls, permission requests, plans and model lists as data. podyum mirrors
 Troupe's design: one ACP client in the daemon, agents launched as stdio
-subprocesses. PTY sessions stay for shells, the TUI and `maestro attach`.
+subprocesses. PTY sessions stay for shells, the TUI and `podyum attach`.
 
 ## Transports
 
@@ -394,7 +394,7 @@ The daemon tells the user when a thread needs them or finished while they were n
 - The 40 MB body cap applies to `POST /api/prompt` only; every other route keeps 2 MB (413 "The request is too large" above either). On that route the text is limited to 1,000,000 characters ("The message is too long (at most 1,000,000 characters).").
 - `settings.defaultAgent` is cleared with `null` or `""`. An MCP server's `enabled` defaults to true, `args` to `[]`, `env` to `{}`.
 - A "Finished" notification is shown when a turn of 10 seconds or more ends for any reason except the user's stop, and only when no queued message starts right after it.
-- The range check of `/api/resize` is done by the web server; the daemon's `resize` request (used by `maestro attach`) takes any size.
+- The range check of `/api/resize` is done by the web server; the daemon's `resize` request (used by `podyum attach`) takes any size.
 - Environment, for tests: `PODYUM_NOTIFY_LOG=<file>` appends each notification to the file as a JSON line instead of showing it; `PODYUM_NOTIFY=off` (or `NODE_ENV=test`) shows none; `PODYUM_NOTIFY_MIN_TURN_MS` replaces the 10 seconds.
 
 ## Folder picker

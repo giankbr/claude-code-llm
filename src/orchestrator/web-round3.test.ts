@@ -11,7 +11,7 @@ import { alive, notifications, sleep, testEnv, waitFor } from "./core/testing/ha
 // The web server and its daemon as real processes on a private state dir, with
 // the fake agents in the catalog ("fake" takes images, "plain" does not).
 const WEB = new URL("./web.ts", import.meta.url).pathname;
-const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-w3-")));
+const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w3-")));
 const repo = path.join(dir, "repo");
 let web: ChildProcess;
 let base = "";

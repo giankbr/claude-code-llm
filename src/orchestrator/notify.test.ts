@@ -20,7 +20,7 @@ import {
   type NotifyEvent,
 } from "./notify.ts";
 
-const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-not-")));
+const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-not-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const HOSTILE = [
@@ -43,7 +43,7 @@ describe("decideNotification", () => {
   test("a thread that waits for a permission, with nobody looking", () => {
     expect(decideNotification(needs, ctx())).toEqual({ title: "Fix the build", text: "Needs you: Run rm" });
     expect(decideNotification({ ...needs, toolTitle: "" }, ctx())?.text).toBe("Needs you: a permission");
-    expect(decideNotification({ ...needs, name: "" }, ctx())?.title).toBe("maestro");
+    expect(decideNotification({ ...needs, name: "" }, ctx())?.title).toBe("Podyum");
   });
 
   test("a turn notifies only when it ran for 10 seconds or more", () => {

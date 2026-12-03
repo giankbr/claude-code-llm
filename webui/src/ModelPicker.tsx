@@ -7,8 +7,8 @@ type Model = { agent: string; value: string; name: string };
 
 // What each agent offered the last time one of its threads was open, so the
 // picker can list another agent's models before a thread of it exists here.
-const KNOWN_KEY = "maestro.models";
-const FAV_KEY = "maestro.favModels";
+const KNOWN_KEY = "podyum.models";
+const FAV_KEY = "podyum.favModels";
 function load<T>(key: string, fallback: T): T {
   try { const v = JSON.parse(localStorage.getItem(key) ?? ""); return v ?? fallback; } catch { return fallback; }
 }

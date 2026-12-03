@@ -11,7 +11,7 @@ import { sleep, testEnv, waitFor } from "./core/testing/harness.ts";
 // The web server and its daemon as real processes on a private state dir, with
 // the fake agents in the catalog. `bash` is a built-in PTY agent, always there.
 const WEB = new URL("./web.ts", import.meta.url).pathname;
-const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-w4-")));
+const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w4-")));
 const repo = path.join(dir, "repo");
 let web: ChildProcess;
 let base = "";

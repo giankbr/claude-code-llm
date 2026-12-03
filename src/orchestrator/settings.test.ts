@@ -5,7 +5,7 @@ import path from "node:path";
 import type { McpServer } from "./protocol.ts";
 import { defaultSettings, mergeSettings, resolveMcpServers, SettingsError, SettingsStore } from "./settings.ts";
 
-const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-set-")));
+const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-set-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const bad = (patch: unknown): string => {

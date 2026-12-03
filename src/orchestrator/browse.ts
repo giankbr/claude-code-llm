@@ -73,7 +73,7 @@ export async function listFolders(where: unknown, options: { hidden?: boolean; h
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ENOTDIR") throw new BrowseError(400, `That is a file, not a folder: ${real}`);
-    if (code === "EACCES" || code === "EPERM") throw new BrowseError(403, `maestro is not allowed to read ${real}.`);
+    if (code === "EACCES" || code === "EPERM") throw new BrowseError(403, `podyum is not allowed to read ${real}.`);
     throw new BrowseError(404, `Folder not found: ${real}`);
   }
 

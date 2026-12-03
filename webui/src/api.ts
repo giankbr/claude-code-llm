@@ -1,4 +1,4 @@
-// Typed client for the maestro web API (see src/orchestrator/CONTRACT.md).
+// Typed client for the podyum web API (see src/orchestrator/CONTRACT.md).
 // Every route is 127.0.0.1-only and same-origin; the React app is served by the
 // same server, so plain fetch to a relative path works.
 

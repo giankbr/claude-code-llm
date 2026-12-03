@@ -5,7 +5,7 @@ import path from "node:path";
 import { readStored, STORE_VERSION, ThreadStore, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 
-const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-store-")));
+const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-store-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 let n = 0;
@@ -156,7 +156,7 @@ describe("ThreadStore", () => {
     writeFileSync(path.join(dir, "t10.json"), JSON.stringify(record("t10")));
     writeFileSync(path.join(dir, "t3.json"), good.slice(0, good.length / 2)); // half-written
     writeFileSync(path.join(dir, "t4.json"), ""); // empty
-    writeFileSync(path.join(dir, "t5.json"), JSON.stringify({ ...record("t5"), version: 2 })); // from a newer maestro
+    writeFileSync(path.join(dir, "t5.json"), JSON.stringify({ ...record("t5"), version: 2 })); // from a newer podyum
     writeFileSync(path.join(dir, "t6.json"), JSON.stringify(record("t9"))); // wrong id inside
     writeFileSync(path.join(dir, "t8.json"), JSON.stringify({ version: 1, meta: { id: "t8" } })); // no agent, no thread
     writeFileSync(path.join(dir, "notes.json"), "{}");

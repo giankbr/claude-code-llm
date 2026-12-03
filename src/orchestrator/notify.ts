@@ -66,7 +66,7 @@ export function decideNotification(event: NotifyEvent, ctx: NotifyContext): Noti
   if (isVisible(event.sessionId, ctx.presence, ctx.now)) return null;
   if (ctx.lastSentAt !== undefined && ctx.now - ctx.lastSentAt < THREAD_LIMIT_MS) return null;
   const text = event.kind === "needsYou" ? `Needs you: ${event.toolTitle || "a permission"}` : "Finished";
-  return { title: cleanText(event.name || "maestro"), text: cleanText(text) };
+  return { title: cleanText(event.name || "Podyum"), text: cleanText(text) };
 }
 
 // ---- sending -------------------------------------------------------------------

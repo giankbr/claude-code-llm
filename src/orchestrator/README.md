@@ -1,4 +1,4 @@
-# Podyum Orchestrator (`podyum`, also `maestro`)
+# Podyum Orchestrator (`podyum`, also `podyum`)
 
 Herdr/T3-style control plane for coding agents. A persistent local **daemon**
 runs each agent CLI (`claude`, `codex`, `opencode`, …) inside its own **PTY**;
@@ -51,12 +51,12 @@ spawn and steer helpers from inside its own turn:
 
 ```bash
 podyum run --name reviewer claude     # child auto-links to the current session as parent
-podyum report "done: diff looks good" # child → parent's input: <maestro from="t4 reviewer">…</maestro>
+podyum report "done: diff looks good" # child → parent's input: <podyum from="t4 reviewer">…</podyum>
 ```
 
 - A child links to its parent automatically (`--no-parent` opts out, `--parent <id>` overrides).
 - `podyum report` and automatic child-exit notices land in the **parent's PTY input**,
-  framed as `<maestro from="t4 reviewer">…</maestro>` (hc-style).
+  framed as `<podyum from="t4 reviewer">…</podyum>` (hc-style).
 - `podyum ls` renders the parent→child forest (T3 "lineage").
 
 ## Status protocol (OSC 7501)
@@ -157,7 +157,7 @@ daemon is started best-effort via `ssh … podyum daemon start`). Machines live 
 | `client.ts` | `OrchestratorClient`, `isDaemonRunning`, `ensureDaemon` (auto-start) |
 | `git.ts` | per-session worktree/branch helpers (client-side) |
 | `tui.ts` | blessed multi-pane dashboard |
-| `cli/maestro.ts` | the `maestro` command |
+| `cli/podyum.ts` | the `podyum` command |
 
 ## Roadmap
 

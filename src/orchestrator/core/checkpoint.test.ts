@@ -6,7 +6,7 @@ import { AcpSession, type TurnEnd } from "./acp-session.ts";
 import { FAKE, waitFor } from "./testing/harness.ts";
 
 // The session with a spy in place of the workspace module's takeCheckpoint.
-const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-cp-")));
+const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-cp-")));
 type Call = { cwd: string; sessionId: string; turn: number; label: string; itemsThen: number; activeThen: boolean };
 
 const open: AcpSession[] = [];

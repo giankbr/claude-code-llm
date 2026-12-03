@@ -44,10 +44,10 @@ const GIT_SAFE = ["-c", "core.fsmonitor=false", "-c", "core.splitIndex=false", "
 
 /** The checkpoint commits never depend on the user's git identity. */
 const IDENTITY = {
-  GIT_AUTHOR_NAME: "maestro",
-  GIT_AUTHOR_EMAIL: "maestro@localhost",
-  GIT_COMMITTER_NAME: "maestro",
-  GIT_COMMITTER_EMAIL: "maestro@localhost",
+  GIT_AUTHOR_NAME: "podyum",
+  GIT_AUTHOR_EMAIL: "podyum@localhost",
+  GIT_COMMITTER_NAME: "podyum",
+  GIT_COMMITTER_EMAIL: "podyum@localhost",
 };
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
@@ -89,7 +89,7 @@ function why(prefix: string, r: Run): string {
 
 /** Run `fn` with a throwaway index file; the folder that holds it is removed afterwards, also on failure. */
 async function withTempIndex<T>(fn: (indexFile: string) => Promise<T>): Promise<T> {
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "maestro-index-"));
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "podyum-index-"));
   try {
     return await fn(path.join(dir, "index"));
   } finally {

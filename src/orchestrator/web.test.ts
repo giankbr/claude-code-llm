@@ -11,7 +11,7 @@ import { encodeLine, type AgentInfo, type SessionMeta, type ThreadResponse } fro
 // and a fake ACP agent in the catalog, so nothing touches ~/.podyum.
 const WEB = new URL("./web.ts", import.meta.url).pathname;
 const FAKE = new URL("./core/testing/fake-agent.ts", import.meta.url).pathname;
-const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-w-")));
+const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w-")));
 const repo = path.join(dir, "repo");
 let web: ChildProcess;
 let base = "";
@@ -281,7 +281,7 @@ describe("web API", () => {
     expect(r.status).toBe(200);
     const git = r.data.git!;
     expect(git.repo).toBe(repo);
-    expect(git.branch).toMatch(/^maestro\/my-task-[a-z0-9]+$/);
+    expect(git.branch).toMatch(/^podyum\/my-task-[a-z0-9]+$/);
     expect(git.worktree.startsWith(path.join(dir, "worktrees"))).toBe(true);
     expect(r.data.cwd).toBe(git.worktree);
     expect(readFileSync(path.join(git.worktree, "a.txt"), "utf8")).toBe("a\n");

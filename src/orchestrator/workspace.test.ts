@@ -25,7 +25,7 @@ const ENV = {
 };
 
 beforeAll(() => {
-  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "maestro-workspace-")));
+  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "podyum-workspace-")));
   // Keep the user's git config out of the throwaway repos, and the module's temp files inside `tmp`.
   for (const k of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "TMPDIR"]) savedEnv[k] = process.env[k];
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
@@ -556,7 +556,7 @@ function fingerprint(root: string): Record<string, string> {
 
 const cpRefs = (root: string, sid = "s1") => git(root, "for-each-ref", "--format=%(refname)", `refs/maestro/checkpoints/${sid}/`).split("\n").filter(Boolean);
 const treeOf = (root: string, ref: string) => git(root, "ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
-const tempLeft = () => fs.readdirSync(path.join(tmp, "systmp")).filter((n) => n.startsWith("maestro-index-"));
+const tempLeft = () => fs.readdirSync(path.join(tmp, "systmp")).filter((n) => n.startsWith("podyum-index-"));
 
 /** A repository with a commit and with staged, unstaged, untracked and ignored changes on top. */
 function busyRepo(name: string): string {
@@ -613,7 +613,7 @@ describe("checkpoints: snapshot", () => {
     expect(git(root, "show", `${ref}:b.txt`)).toBe("b3 after stash\n");
     expect(git(root, "ls-tree", ref, "link", "run.sh")).toMatch(/^120000 blob [0-9a-f]+\tlink\n100755 blob [0-9a-f]+\trun\.sh\n$/);
     expect(git(root, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%P", ref).trim()).toBe(
-      `maestro <maestro@localhost>|maestro <maestro@localhost>|${git(root, "rev-parse", "HEAD").trim()}`
+      `podyum <podyum@localhost>|podyum <podyum@localhost>|${git(root, "rev-parse", "HEAD").trim()}`
     );
     // Not reachable from any branch.
     expect(git(root, "branch", "--contains", ref).trim()).toBe("");
@@ -1083,7 +1083,7 @@ describe("handleWorkspaceRoute", () => {
 
 describe("pull request reasons", () => {
   test("a repository whose remote is not GitHub is not reported as signed out", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "maestro-ws-gh-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "podyum-ws-gh-"));
     try {
       const run = (args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
       run(["init", "-q", "-b", "main"]);

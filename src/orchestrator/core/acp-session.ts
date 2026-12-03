@@ -276,7 +276,7 @@ export class AcpSession extends EventEmitter {
       Readable.toWeb(child.stdout!) as unknown as ReadableStream<Uint8Array>
     );
     const app = acp
-      .client({ name: "maestro" })
+      .client({ name: "podyum" })
       .onNotification(acp.methods.client.session.update, ({ params }) => {
         if (run.over) return;
         if (run.sessionId && params.sessionId !== run.sessionId) return;
@@ -319,11 +319,11 @@ export class AcpSession extends EventEmitter {
 
     const init = await agent.request(acp.methods.agent.initialize, {
       protocolVersion: acp.PROTOCOL_VERSION,
-      clientInfo: { name: "maestro", version: "0.1.0" },
+      clientInfo: { name: "podyum", version: "0.1.0" },
       clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
     });
     if (init.protocolVersion !== acp.PROTOCOL_VERSION) {
-      throw new Error(`it speaks ACP version ${init.protocolVersion}, maestro needs ${acp.PROTOCOL_VERSION}`);
+      throw new Error(`it speaks ACP version ${init.protocolVersion}, podyum needs ${acp.PROTOCOL_VERSION}`);
     }
 
     this.thread.setPromptImage(init.agentCapabilities?.promptCapabilities?.image === true);
@@ -579,7 +579,7 @@ export class AcpSession extends EventEmitter {
     this.stop(this.run, signal);
   }
 
-  /** Plain-text view of the thread, so `maestro logs` and the TUI preview show something. */
+  /** Plain-text view of the thread, so `podyum logs` and the TUI preview show something. */
   transcript(): string {
     const out: string[] = [];
     for (const item of this.thread.items) {

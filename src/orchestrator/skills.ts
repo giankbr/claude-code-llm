@@ -223,7 +223,7 @@ export async function installSkills(input: string, target: SkillTarget, home = o
     if (!isDir(source.dir)) throw new SkillInstallError("That folder does not exist.");
     return copySkills(source.dir, target, home);
   }
-  const tmp = mkdtempSync(path.join(os.tmpdir(), "maestro-skill-"));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "podyum-skill-"));
   try {
     const args = ["clone", "--depth", "1", "--single-branch", "--no-tags"];
     if (source.branch) args.push("--branch", source.branch);

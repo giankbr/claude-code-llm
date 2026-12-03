@@ -1,4 +1,4 @@
-/** Wire protocol between the `maestro` client and the daemon (NDJSON over a unix socket). */
+/** Wire protocol between the `podyum` client and the daemon (NDJSON over a unix socket). */
 
 export type SessionStatus = "starting" | "running" | "exited";
 
@@ -34,7 +34,7 @@ export type GitInfo = {
 };
 
 export type SpawnOptions = {
-  /** Preset name (claude, codex, opencode, bash, maestro) OR omitted when `command` is given. */
+  /** Preset name (claude, codex, opencode, bash, podyum) OR omitted when `command` is given. */
   agent?: string;
   /** Raw command; overrides preset. */
   command?: string;

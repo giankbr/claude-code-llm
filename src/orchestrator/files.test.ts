@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { FileInputError, findFiles, rankFiles, resolvePromptFiles, walkFiles } from "./files.ts";
 
-const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-files-")));
+const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-files-")));
 const repo = path.join(root, "repo");
 const plain = path.join(root, "plain");
 const outside = path.join(root, "outside");

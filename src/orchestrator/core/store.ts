@@ -164,7 +164,7 @@ export class ThreadStore {
       mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       names = readdirSync(this.dir);
     } catch (err) {
-      this.log(`[maestro] cannot read ${this.dir}: ${err instanceof Error ? err.message : err}`);
+      this.log(`[podyum] cannot read ${this.dir}: ${err instanceof Error ? err.message : err}`);
       return [];
     }
     const out: LoadedSession[] = [];
@@ -181,7 +181,7 @@ export class ThreadStore {
         this.highestId = Math.max(this.highestId, idNumber(id));
         out.push(readStored(JSON.parse(readFileSync(file, "utf8")), id));
       } catch (err) {
-        this.log(`[maestro] skipped thread file ${file}: ${err instanceof Error ? err.message : err}`);
+        this.log(`[podyum] skipped thread file ${file}: ${err instanceof Error ? err.message : err}`);
       }
     }
     return out.sort((a, b) => idNumber(a.meta.id) - idNumber(b.meta.id));
@@ -238,7 +238,7 @@ export class ThreadStore {
 
   private chain(id: string, job: () => Promise<void>): Promise<void> {
     const next = (this.chains.get(id) ?? Promise.resolve()).then(job).catch((err) => {
-      this.log(`[maestro] could not save thread ${id}: ${err instanceof Error ? err.message : err}`);
+      this.log(`[podyum] could not save thread ${id}: ${err instanceof Error ? err.message : err}`);
     });
     this.chains.set(id, next);
     void next.then(() => {
@@ -277,7 +277,7 @@ export class ThreadStore {
       this.indexWritten = text;
     };
     this.indexChain = this.indexChain.then(job).catch((err) => {
-      this.log(`[maestro] could not save the thread index: ${err instanceof Error ? err.message : err}`);
+      this.log(`[podyum] could not save the thread index: ${err instanceof Error ? err.message : err}`);
     });
     return this.indexChain;
   }

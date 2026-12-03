@@ -1,9 +1,9 @@
-// Desktop window for maestro.
+// Desktop window for podyum.
 //
-// The app is a thin shell: it starts `maestro web` on a free local port, waits
+// The app is a thin shell: it starts `podyum web` on a free local port, waits
 // for it to answer, and shows that page in a window. The page is the same one
 // the browser gets, so there is one GUI to maintain. The web server belongs to
-// this app and stops with it; the maestro daemon is a separate process and
+// this app and stops with it; the podyum daemon is a separate process and
 // keeps running, so threads survive closing the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -18,14 +18,14 @@ use std::time::{Duration, Instant};
 
 use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
-/// How long a start may take while maestro is still running. The first launch of a new
+/// How long a start may take while podyum is still running. The first launch of a new
 /// build can sit behind a macOS check or a permission prompt for well over half a minute.
 const START_TIMEOUT: Duration = Duration::from_secs(300);
 /// After this long the start screen says that it is taking a while, and what to look for.
 const SLOW_AFTER: Duration = Duration::from_secs(12);
 const STDERR_KEEP: usize = 4000;
 
-/// The `maestro web` process this app started.
+/// The `podyum web` process this app started.
 struct Server(Mutex<Option<Child>>);
 
 fn free_port() -> std::io::Result<u16> {
@@ -63,7 +63,7 @@ fn output_with_timeout(mut cmd: Command, limit: Duration) -> Option<String> {
 
 /// PATH as the user's login shell sees it. An app started from the Dock or
 /// Finder gets a bare PATH without Homebrew, `~/.local/bin` and the like, so
-/// neither `maestro`, `node` nor the agent CLIs would be found.
+/// neither `podyum`, `node` nor the agent CLIs would be found.
 #[cfg(unix)]
 fn login_shell_path() -> Option<OsString> {
     const OPEN: &str = "__PODYUM_PATH_OPEN__";
@@ -95,7 +95,7 @@ fn find_in(path: &OsString, name: &str) -> Option<PathBuf> {
 }
 
 /// Where `podyum` is (or `maestro`, its name before the rename), and the PATH to run it with.
-fn resolve_maestro() -> Result<(PathBuf, OsString), String> {
+fn resolve_podyum() -> Result<(PathBuf, OsString), String> {
     let own_path = std::env::var_os("PATH").unwrap_or_default();
     if let Some(bin) = std::env::var_os("PODYUM_BIN").or_else(|| std::env::var_os("MAESTRO_BIN")) {
         let bin = PathBuf::from(bin);
@@ -116,7 +116,7 @@ fn resolve_maestro() -> Result<(PathBuf, OsString), String> {
 }
 
 fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
-    let (bin, path) = resolve_maestro()?;
+    let (bin, path) = resolve_podyum()?;
     let mut cmd = Command::new(&bin);
     cmd.args(["web", "--port", &port.to_string()])
         .env("PATH", path)
@@ -245,7 +245,7 @@ fn open_external(url: &Url) {
     let _ = cmd.arg(url.as_str()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
 }
 
-/// The window may show the bundled start page and maestro's own page; every
+/// The window may show the bundled start page and podyum's own page; every
 /// other address belongs in the browser.
 fn is_own_page(url: &Url, port: u16) -> bool {
     match url.scheme() {
@@ -307,7 +307,7 @@ fn main() {
                     }
                     let slow = window.clone();
                     wait_ready(port, &server, &tail, move || {
-                        let _ = slow.eval("window.maestroStillStarting && window.maestroStillStarting()");
+                        let _ = slow.eval("window.podyumStillStarting && window.podyumStillStarting()");
                     })
                 });
                 match started {
@@ -320,7 +320,7 @@ fn main() {
                         stop_server(&server);
                         // JSON-encoded, so the text cannot break out of the call.
                         let arg = serde_json::to_string(&message).unwrap_or_else(|_| "\"\"".into());
-                        let _ = window.eval(&format!("window.maestroStartFailed({arg})"));
+                        let _ = window.eval(&format!("window.podyumStartFailed({arg})"));
                     }
                 }
             });

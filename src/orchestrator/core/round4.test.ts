@@ -12,7 +12,7 @@ const running: TestDaemon[] = [];
 const dirs: string[] = [];
 function daemonOn(dir?: string): TestDaemon {
   if (!dir) {
-    dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-4-")));
+    dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-4-")));
     dirs.push(dir);
   }
   const d = new TestDaemon(dir);

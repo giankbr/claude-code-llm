@@ -37,11 +37,11 @@ function slug(s: string): string {
 
 /**
  * Create a dedicated worktree + branch for a session and return its git info.
- * Branch: maestro/<name?>-<id>. Base: the repo's current ref.
+ * Branch: podyum/<name?>-<id>. Base: the repo's current ref.
  */
 export function createWorktree(repo: string, id: string, name?: string): GitInfo {
   const base = currentRef(repo);
-  const branch = `maestro/${name ? `${slug(name)}-${id}` : id}`;
+  const branch = `podyum/${name ? `${slug(name)}-${id}` : id}`;
   const worktree = path.join(WORKTREE_DIR, `${path.basename(repo)}-${id}`);
   const r = git(repo, ["worktree", "add", "-b", branch, worktree, base]);
   if (!r.ok) throw new Error(`git worktree add failed: ${r.err || r.out}`);
@@ -67,7 +67,7 @@ export function diffSummary(info: GitInfo): string {
 export function commitAll(info: GitInfo, message?: string): GitResult {
   const add = git(info.worktree, ["add", "-A"]);
   if (!add.ok) return add;
-  const msg = message || `maestro: changes on ${info.branch.replace(/^maestro\//, "")}`;
+  const msg = message || `podyum: changes on ${info.branch.replace(/^(podyum|maestro)\//, "")}`;
   return git(info.worktree, ["commit", "-m", msg]);
 }
 

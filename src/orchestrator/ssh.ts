@@ -15,10 +15,10 @@ export function remoteHome(target: string): string {
   return home;
 }
 
-/** Best-effort: make sure the remote daemon is up (needs maestro on its PATH). */
+/** Best-effort: make sure the remote daemon is up (needs podyum on its PATH). */
 export function ensureRemoteDaemon(target: string): void {
   try {
-    execFileSync("ssh", ["-o", "BatchMode=yes", target, "maestro daemon start"], {
+    execFileSync("ssh", ["-o", "BatchMode=yes", target, "podyum daemon start"], {
       stdio: "ignore",
       timeout: 10000,
     });
@@ -34,7 +34,7 @@ export type Tunnel = { localSocket: string; close: () => void };
  * resolve once the local socket accepts connections.
  */
 export function openTunnel(target: string, remoteSocket: string): Promise<Tunnel> {
-  const localSocket = path.join(os.tmpdir(), `maestro-${process.pid}-${Date.now()}.sock`);
+  const localSocket = path.join(os.tmpdir(), `podyum-${process.pid}-${Date.now()}.sock`);
   rmSync(localSocket, { force: true });
 
   const ssh: ChildProcess = spawn(

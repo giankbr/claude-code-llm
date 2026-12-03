@@ -318,14 +318,14 @@ export class SettingsStore {
       raw = readFileSync(this.file, "utf8");
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-        this.log(`[maestro] cannot read ${this.file}, using default settings: ${err instanceof Error ? err.message : err}`);
+        this.log(`[podyum] cannot read ${this.file}, using default settings: ${err instanceof Error ? err.message : err}`);
       }
       return defaultSettings();
     }
     try {
       return mergeSettings(defaultSettings(), JSON.parse(raw));
     } catch (err) {
-      this.log(`[maestro] ${this.file} is not usable, using default settings: ${err instanceof Error ? err.message : err}`);
+      this.log(`[podyum] ${this.file} is not usable, using default settings: ${err instanceof Error ? err.message : err}`);
       return defaultSettings();
     }
   }

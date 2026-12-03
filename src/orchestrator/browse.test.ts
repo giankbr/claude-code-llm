@@ -7,7 +7,7 @@ import { BROWSE_LIMIT, BrowseError, listFolders } from "./browse.ts";
 let root = "";
 
 beforeAll(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "maestro-browse-")));
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "podyum-browse-")));
   for (const dir of ["beta", "Alpha", "repo/.git", "repo/src", ".hidden", "many"]) fs.mkdirSync(path.join(root, dir), { recursive: true });
   fs.writeFileSync(path.join(root, "notes.txt"), "a file, never listed");
   fs.symlinkSync(path.join(root, "beta"), path.join(root, "link-to-beta"));

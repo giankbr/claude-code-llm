@@ -38,8 +38,8 @@
     "test": "bun test",
     "commitlint": "commitlint --edit",
     "daemon": "node src/orchestrator/core/daemon.ts",
-    "podyum": "node src/orchestrator/cli/maestro.ts",
-    "maestro": "node src/orchestrator/cli/maestro.ts",
+    "podyum": "node src/orchestrator/cli/podyum.ts",
+    "maestro": "node src/orchestrator/cli/podyum.ts",
     "desktop": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"
   }

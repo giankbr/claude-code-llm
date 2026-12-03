@@ -21,7 +21,7 @@ import {
 import type { SessionMeta } from "./protocol.ts";
 
 /** A gh that does not exist: no test ever reaches GitHub. */
-const NO_GH = { gh: path.join(os.tmpdir(), "maestro-no-such-gh-binary") };
+const NO_GH = { gh: path.join(os.tmpdir(), "podyum-no-such-gh-binary") };
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};
@@ -31,7 +31,7 @@ beforeAll(() => {
   for (const k of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"]) savedEnv[k] = process.env[k];
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_NOSYSTEM = "1";
-  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "maestro-gitapi-")));
+  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "podyum-gitapi-")));
 });
 
 afterAll(() => {

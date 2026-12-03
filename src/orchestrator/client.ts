@@ -179,7 +179,7 @@ export async function ensureDaemon(): Promise<void> {
   if (await isDaemonRunning()) return;
   // Never spawn a local daemon for a remote machine — the tunnel must reach one.
   if (remoteMode) {
-    throw new Error("remote daemon not reachable — is `maestro daemon start` running there?");
+    throw new Error("remote daemon not reachable — is `podyum daemon start` running there?");
   }
   const node = process.env.PODYUM_NODE || "node";
   const child = spawn(node, [daemonEntry()], {

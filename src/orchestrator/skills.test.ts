@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { copySkills, findSkillDirs, listSkills, parseSkillHead, parseSkillSource, SkillInstallError } from "./skills.ts";
 
-const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-skills-")));
+const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-skills-")));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function skill(dir: string, name: string, description = "Does a thing."): void {

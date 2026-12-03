@@ -5,7 +5,7 @@ import path from "node:path";
 import { claudeSignedOut } from "./catalog.ts";
 
 // Stand-ins for the `claude` CLI: the real one is never asked to do anything here.
-const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-cat-")));
+const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-cat-")));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 let n = 0;

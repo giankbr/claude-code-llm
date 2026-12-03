@@ -256,16 +256,16 @@ class Daemon {
     // must not end every other session with it.
     process.on("unhandledRejection", (err) => {
       // eslint-disable-next-line no-console
-      console.error("[maestro] unhandled rejection:", err);
+      console.error("[podyum] unhandled rejection:", err);
     });
     process.on("uncaughtException", (err) => {
       // eslint-disable-next-line no-console
-      console.error("[maestro] uncaught exception:", err);
+      console.error("[podyum] uncaught exception:", err);
     });
     process.on("SIGINT", () => void this.shutdown());
     process.on("SIGTERM", () => void this.shutdown());
     // eslint-disable-next-line no-console
-    console.log(`[maestro] listening on ${SOCKET_PATH} (pid ${process.pid})`);
+    console.log(`[podyum] listening on ${SOCKET_PATH} (pid ${process.pid})`);
   }
 
   /** If a stale socket exists, remove it; if a live daemon answers, refuse to start. */
@@ -301,7 +301,7 @@ class Daemon {
 if (import.meta.main) {
   new Daemon().start().catch((err) => {
     // eslint-disable-next-line no-console
-    console.error(`[maestro] failed: ${err instanceof Error ? err.message : err}`);
+    console.error(`[podyum] failed: ${err instanceof Error ? err.message : err}`);
     process.exit(1);
   });
 }

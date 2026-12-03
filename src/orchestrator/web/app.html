@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>maestro</title>
+<title>podyum</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -950,7 +950,7 @@
 <div class="app" id="body">
   <aside>
     <div class="shead" data-tauri-drag-region>
-      <span class="mark" title="maestro" id="s-mark"></span>
+      <span class="mark" title="podyum" id="s-mark"></span>
       <span class="sp" data-tauri-drag-region></span>
       <button class="iconbtn" id="s-toggle" aria-label="Collapse sidebar" title="Collapse sidebar"></button>
     </div>
@@ -1046,8 +1046,8 @@ function gitOf(id){let g=gits.get(id);if(!g){g={status:null,loaded:false,err:"",
 let launching=false, launchCwd="", launchAgent="", launchWorktree=false, launchBusy=false, agents=null, agentsErr="";
 // what this browser remembers: folded projects, open tabs, unseen activity, the rail and the details panel
 const store={
-  get(k,d){try{const v=localStorage.getItem("maestro."+k);return v==null?d:JSON.parse(v)}catch{return d}},
-  set(k,v){try{localStorage.setItem("maestro."+k,JSON.stringify(v))}catch{}}};
+  get(k,d){try{const v=localStorage.getItem("podyum."+k);return v==null?d:JSON.parse(v)}catch{return d}},
+  set(k,v){try{localStorage.setItem("podyum."+k,JSON.stringify(v))}catch{}}};
 const asList=(v)=>Array.isArray(v)?v.filter(x=>typeof x==="string"):[];
 let showSettled=false, showArchived=false;
 const expanded=new Set(); const LIMIT=5;
@@ -1088,7 +1088,7 @@ applyLook(store.get("theme","dark"),store.get("textSize","normal"));
 async function api(path,body){
   let r;
   try{r=await fetch(path,body===undefined?undefined:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
-  catch{const e=new Error("Cannot reach maestro. Check that it is still running.");e.offline=true;throw e}
+  catch{const e=new Error("Cannot reach podyum. Check that it is still running.");e.offline=true;throw e}
   let data=null;try{data=await r.json()}catch{}
   if(!r.ok)throw new Error(data&&typeof data.error==="string"&&data.error?data.error:`The request failed (${r.status}).`);
   return data;
@@ -1373,7 +1373,7 @@ function repoName(s){const p=(s.git&&s.git.repo)||s.cwd||"";
   if(/^\/(Users|home)\/[^/]+\/?$/.test(p)||p==="/root")return "Home";
   return p.split("/").filter(Boolean).pop()||(p.startsWith("/")?"Computer":"No folder")}
 function shortCwd(p){return(p||"").replace(/^\/Users\/[^/]+/,"~")}
-function branchShort(b){return(b||"").replace(/^maestro\//,"")}
+function branchShort(b){return(b||"").replace(/^podyum\//,"")}
 /* the user's own name for a thread wins over the agent's title (the list has no field that says which is newer) */
 // the server drops `title` once the user renamed the thread, so this order is enough
 const titleOf=(s)=>s.title||s.name||s.agent;
@@ -1506,7 +1506,7 @@ function renderThreads(){
   const el=$("#threads");
   const live=sessions.filter(s=>!isEnded(s)&&!s.archived), settled=sessions.filter(s=>isEnded(s)&&!s.archived&&!s.pinned);
   const needs=live.filter(s=>status(s)==="needs").length;
-  document.title=needs?`(${needs}) Needs you · maestro`:"maestro";
+  document.title=needs?`(${needs}) Needs you · podyum`:"podyum";
   if(!listLoaded){setHtml(el,online?`<div class="rail-empty worked">${SPIN}Loading threads</div>`:`<div class="rail-empty">Threads will show here once the daemon answers.</div>`);return}
   if(!sessions.length){setHtml(el,'<div class="rail-empty">No threads yet.</div>');return}
   if(sideTab==="chats"){renderChatList(el);return}
@@ -2211,7 +2211,7 @@ function renderCtx(){
         <button class="btn secondary xs block danger" id="x-del">${icon("trash")}<span id="x-del-l">Delete thread</span></button>
         <div class="hint" id="x-hint"></div>
       </div>
-      ${isAcp(s)?"":`<div class="hint">For the full terminal, run <kbd>maestro attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`}`;
+      ${isAcp(s)?"":`<div class="hint">For the full terminal, run <kbd>podyum attach ${esc(s.id)}</kbd>. Press <kbd>Ctrl-]</kbd> to detach.</div>`}`;
   }
   if(seg==="explorer")renderExplorer(s.id);
   else if(seg==="changes")renderGit();
@@ -2335,7 +2335,7 @@ function renderExplorer(id){
 
 function copyAttach(){
   const s=cur();if(!s)return;
-  copyText(`maestro attach ${s.id}`).then(ok=>{const l=$("#x-attach-l");if(ok&&l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}});
+  copyText(`podyum attach ${s.id}`).then(ok=>{const l=$("#x-attach-l");if(ok&&l){l.textContent="Copied";setTimeout(()=>{const n=$("#x-attach-l");if(n)n.textContent="Copy attach command"},1200)}});
 }
 async function killSession(){
   const s=cur();if(!s)return;
@@ -2817,7 +2817,7 @@ function paintSettings(){
       <div style="display:flex;align-items:center;gap:12px">${mcpEdit?"":`<button type="button" class="btn secondary xs" data-set="mcp-add" data-k="mcp-add"${st.mcpServers.length>=30?' disabled title="At most 30 servers"':""}>${icon("plus")}Add server</button>`}${sstat("mcp")}</div></section>
     <section class="sets" aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><div class="scard"><div class="keys">${KEYS.map(([a,b])=>`<div>${esc(a)}</div><div><kbd>${esc(b)}</kbd></div>`).join("")}</div></div></section>
     <section class="sets" aria-label="About"><h2>About</h2><div class="scard">
-      <div class="srow"><span class="sl">maestro<small>Run several coding agents side by side. This page talks only to the maestro server on this machine.</small></span><span class="state">${lamp(online?"success":"destructive")}${online?"Daemon connected":"Daemon unreachable"}</span></div>
+      <div class="srow"><span class="sl">podyum<small>Run several coding agents side by side. This page talks only to the podyum server on this machine.</small></span><span class="state">${lamp(online?"success":"destructive")}${online?"Daemon connected":"Daemon unreachable"}</span></div>
       <div class="srow"><span class="sl" style="font-size:12px;color:var(--mfg)">The layout follows Troupe and t3code, both MIT licensed.</span></div></div></section>`);
 }
 function mcpForm(){
@@ -2828,7 +2828,7 @@ function mcpForm(){
     <label for="m-args">Arguments</label><textarea class="gin" id="m-args" data-m="args" data-k="m-args" placeholder="One argument per line" spellcheck="false" style="height:${Math.max(2,Math.min(6,m.args.split("\n").length))*20+14}px">${esc(m.args)}</textarea>
     <label>Environment</label><div class="envs">${m.env.map((e,i)=>`<div class="env"><input class="gin" data-m="ek" data-i="${i}" data-k="m-ek${i}" value="${esc(e[0])}" placeholder="NAME" aria-label="Variable name" autocomplete="off" spellcheck="false" /><input class="gin" data-m="ev" data-i="${i}" data-k="m-ev${i}" value="${esc(e[1])}" placeholder="value" aria-label="Value of ${esc(e[0]||"the variable")}" autocomplete="off" spellcheck="false" /><button type="button" class="iconbtn" data-set="env-del" data-v="${i}" data-k="m-ed${i}" aria-label="Remove this variable" title="Remove this variable">${icon("x")}</button></div>`).join("")}
       <div><button type="button" class="btn ghost xs" data-set="env-add" data-k="m-ea">${icon("plus")}Add variable</button></div></div>
-    <div class="mwarn">${icon("alert")}<span>Values are stored as plain text in maestro's settings file on this machine. Do not put a secret here that you would not keep in a file.</span></div>
+    <div class="mwarn">${icon("alert")}<span>Values are stored as plain text in podyum's settings file on this machine. Do not put a secret here that you would not keep in a file.</span></div>
     <div class="mact"><button type="button" class="btn primary xs" data-set="mcp-save" data-k="m-save">Save server</button><button type="button" class="btn ghost xs" data-set="mcp-cancel" data-k="m-cancel">Cancel</button>${m.err?`<span class="sstat bad" role="alert">${icon("alert","i12")}<span>${esc(m.err)}</span></span>`:""}</div>
   </div></div>`;
 }
@@ -3282,7 +3282,7 @@ function paintThread(){
       const key="boot:"+online;
       if(painted!==key){painted=key;tb.classList.remove("start");tb.innerHTML=online
         ?`<div class="empty"><div class="worked">${SPIN}Loading threads</div></div>`
-        :`<div class="empty"><div class="big">Cannot reach the maestro daemon</div>Trying again every few seconds. Check that <kbd>maestro web</kbd> is still running.</div>`}
+        :`<div class="empty"><div class="big">Cannot reach the podyum daemon</div>Trying again every few seconds. Check that <kbd>podyum web</kbd> is still running.</div>`}
       return}
     // no open thread: the launcher is the screen
     if(painted!=="launcher"){painted="launcher";tb.classList.add("start");renderLauncher()}

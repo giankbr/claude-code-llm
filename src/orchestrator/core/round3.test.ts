@@ -11,7 +11,7 @@ const running: TestDaemon[] = [];
 const dirs: string[] = [];
 function daemonOn(dir?: string): TestDaemon {
   if (!dir) {
-    dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-3-")));
+    dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-3-")));
     dirs.push(dir);
   }
   const d = new TestDaemon(dir);
@@ -277,6 +277,6 @@ describe("terminal for a thread", () => {
       const r = await d.thread(parent.id);
       return r.items.some((i) => i.kind === "message" && i.role === "user") && r;
     });
-    expect((t.items.find((i) => i.kind === "message" && i.role === "user") as Item<"message">).text).toContain(`<maestro from="${child.id} kid" event="exit"`);
+    expect((t.items.find((i) => i.kind === "message" && i.role === "user") as Item<"message">).text).toContain(`<podyum from="${child.id} kid" event="exit"`);
   }, 30000);
 });

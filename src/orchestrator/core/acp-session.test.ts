@@ -10,7 +10,7 @@ import { Thread } from "./thread.ts";
 
 const FAKE = new URL("./testing/fake-agent.ts", import.meta.url).pathname;
 const DAEMON = new URL("./daemon.ts", import.meta.url).pathname;
-const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-acp-")));
+const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-acp-")));
 
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 
@@ -550,7 +550,7 @@ describe("waking up", () => {
 });
 
 describe("daemon with a fake agent", () => {
-  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "maestro-d-")));
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-d-")));
   const sockPath = path.join(dir, "daemon.sock");
   let daemon: ChildProcess | undefined;
   let sock: net.Socket | undefined;

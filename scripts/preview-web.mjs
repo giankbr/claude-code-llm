@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Preview server for the maestro web GUI. No dependencies, no daemon.
+// Preview server for the podyum web GUI. No dependencies, no daemon.
 // Serves src/orchestrator/web/app.html at / and implements every HTTP route of
 // src/orchestrator/CONTRACT.md with in-memory fake data that behaves: prompts
 // stream, tools change status, a permission blocks the turn, cancel stops it.
@@ -15,7 +15,7 @@
 //   more than 20 queued messages → "The queue is full"
 //   an @path that is not in the fake file list → "File not found: <path>"
 // Round 2 of the contract is implemented too: threads that are not running
-// but can continue ("Rename sg to maestro", "Document the contract", and
+// but can continue ("Rename sg to podyum", "Document the contract", and
 // "Tidy the SSH helper", whose agent cannot restore its memory), the queue,
 // slash commands, file search, message search, rename and remove.
 // The seed also shows: a thread that needs you, one that keeps working, one
@@ -579,10 +579,10 @@ function seed() {
   // 2. a worktree thread on its own branch with an open PR
   const b = makeSession({
     agent: "codex", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, name: "Fix daemon reconnect",
-    git: { repo: REPO, branch: "maestro/fix-daemon-reconnect", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, base: "main" },
+    git: { repo: REPO, branch: "podyum/fix-daemon-reconnect", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, base: "main" },
     ago: 3 * 3600000,
   });
-  b.git = repoGit("maestro/fix-daemon-reconnect", "main");
+  b.git = repoGit("podyum/fix-daemon-reconnect", "main");
   b.git.ahead = 2;
   b.git.behind = 1;
   b.git.pr = { url: "https://github.com/example/claude-code-llm/pull/41", number: 41, state: "open" };
@@ -592,15 +592,15 @@ function seed() {
   // 3. a worktree thread with no PR yet and nothing sent
   const c = makeSession({
     agent: "claude", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, name: "Command palette",
-    git: { repo: REPO, branch: "maestro/palette", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, base: "main" },
+    git: { repo: REPO, branch: "podyum/palette", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, base: "main" },
     ago: 9 * 60000,
   });
-  c.git = repoGit("maestro/palette", "main");
+  c.git = repoGit("podyum/palette", "main");
   c.git.hasUpstream = false;
 
   // 4. more threads in the same project, to fill "Show N more". The first three are
   // dormant, as every thread is after a daemon restart: not running, can continue.
-  //   "Rename sg to maestro"   wakes fine
+  //   "Rename sg to podyum"   wakes fine
   //   "Document the contract"  wakes fine, unless the message contains "fail" (true for any wake)
   //   "Tidy the SSH helper"    wakes, but the agent could not restore its memory
   const ANSWERS = [
@@ -609,7 +609,7 @@ function seed() {
     "The helper now reuses one control socket per host, so repeated commands do not reconnect.",
     "The transcript parser handles tool results split across lines. Two edge cases remain around ANSI resets.",
   ];
-  for (const [i, n] of ["Rename sg to maestro", "Document the contract", "Tidy the SSH helper", "Review transcript parser"].entries()) {
+  for (const [i, n] of ["Rename sg to podyum", "Document the contract", "Tidy the SSH helper", "Review transcript parser"].entries()) {
     const x = makeSession({ agent: i % 2 ? "gemini" : "claude", cwd: REPO, name: n, ago: (5 + i) * 3600000 });
     x.git = repoGit("main");
     delete x.git.base;
@@ -748,7 +748,7 @@ const LOGO = png(320, 200, (x, y) => {
   const bar = Math.abs((x - 160) + (y - 100) * 0.35) % 64 < 22 && y > 50 && y < 150 && x > 70 && x < 250;
   return bar ? [229, 229, 230] : [13 + Math.round(x / 8), 40 + Math.round(y / 4), 110 + Math.round((x + y) / 6)];
 });
-const README = `# maestro
+const README = `# podyum
 
 Run several coding agents side by side, each in its own thread, and keep an eye on all of them from one window.
 
@@ -757,7 +757,7 @@ Run several coding agents side by side, each in its own thread, and keep an eye 
 \`\`\`sh
 bun install
 bun run build
-maestro web --port 4123
+podyum web --port 4123
 \`\`\`
 
 The web GUI is one file, \`src/orchestrator/web/app.html\`. It needs no build step.
@@ -772,13 +772,13 @@ A thread is one conversation with one agent in one folder. Threads survive a dae
 
 A thread can work in its own git worktree, on its own branch. Nothing it does touches your checkout until you merge.
 
-- \`maestro spawn --worktree\` creates the worktree and the branch.
-- The branch is named \`maestro/<slug>\`.
+- \`podyum spawn --worktree\` creates the worktree and the branch.
+- The branch is named \`podyum/<slug>\`.
 - Deleting a thread never deletes its worktree.
 
 ### Checkpoints
 
-Before every turn maestro takes a snapshot of the working tree. **Restore** puts the files back as they were before a message.
+Before every turn podyum takes a snapshot of the working tree. **Restore** puts the files back as they were before a message.
 
 ## Agents
 
@@ -797,7 +797,7 @@ Before every turn maestro takes a snapshot of the working tree. **Restore** puts
 
 ## Contributing
 
-Read the [contract](https://example.com/maestro/contract) first. It is the single source for the shapes shared by the daemon, the server and the GUI.
+Read the [contract](https://example.com/podyum/contract) first. It is the single source for the shapes shared by the daemon, the server and the GUI.
 
 ### Tests
 
@@ -889,11 +889,11 @@ function fileContent(path) {
   else if (path === "src/orchestrator/render.ts") text = RENDER_TS;
   else if (path === "docs/big-log.txt") text = Array.from({ length: 600 }, (_, i) => `2026-12-01T10:${String(i % 60).padStart(2, "0")}:00Z daemon tick ${i} sessions=3 rss=${180 + (i % 40)}MB`).join("\n");
   else if (ext === "md") text = `# ${name.replace(/\.md$/, "")}\n\nNotes for \`${path}\`.\n\n## Background\n\nWhy this exists and what it replaces.\n\n## Decisions\n\n- Keep the daemon small.\n- One socket, one protocol.\n\n### Open questions\n\nNone right now.\n\n## Next\n\n1. Write it down.\n2. Ship it.\n`;
-  else if (ext === "json") text = JSON.stringify({ name: "maestro", version: "0.9.0", private: true, scripts: { build: "bun build src/index.ts --outdir dist", test: "bun test" }, dependencies: { "node-pty": "^1.0.0" } }, null, 2) + "\n";
+  else if (ext === "json") text = JSON.stringify({ name: "podyum", version: "0.9.0", private: true, scripts: { build: "bun build src/index.ts --outdir dist", test: "bun test" }, dependencies: { "node-pty": "^1.0.0" } }, null, 2) + "\n";
   else if (ext === "ts" || ext === "mjs" || ext === "js") text = `// ${path}\nimport { join } from "node:path";\n\nexport const NAME = "${name}";\n\nexport function describe(root: string): string {\n  const full = join(root, NAME);\n  if (!full) throw new Error("no path");\n  return \`\${NAME} lives at \${full}\`;\n}\n\nexport default describe;\n`;
   else if (ext === "rs") text = `// ${path}\nuse std::path::PathBuf;\n\nfn main() {\n    let root = PathBuf::from(".");\n    println!("{}", root.display());\n}\n`;
   else if (ext === "py") text = `# ${path}\nimport sys\n\ndef main(argv):\n    print("sync", len(argv))\n    return 0\n\nif __name__ == "__main__":\n    sys.exit(main(sys.argv))\n`;
-  else if (ext === "html") text = `<!doctype html>\n<html lang="en">\n<head><title>maestro</title></head>\n<body><script>alert("this is file content, it must never run")</script></body>\n</html>\n`;
+  else if (ext === "html") text = `<!doctype html>\n<html lang="en">\n<head><title>podyum</title></head>\n<body><script>alert("this is file content, it must never run")</script></body>\n</html>\n`;
   else if (ext === "css") text = `:root {\n  --bg: #08090a;\n  --fg: #e5e5e6;\n}\n\nbody {\n  background: var(--bg);\n  color: var(--fg);\n}\n`;
   else if (ext === "yml" || ext === "toml") text = `name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: bun test\n`;
   else if (ext === "sh") text = `#!/bin/sh\nset -eu\nbun test\nbun run build\necho "released"\n`;
@@ -926,7 +926,7 @@ const SUBJECTS = [
   "fix(web): refuse requests from other origins",
   "feat: worktree per thread",
   "fix(pty): type the first prompt after the program printed",
-  "feat: maestro attach",
+  "feat: podyum attach",
   "initial commit <script>alert(1)</script>",
 ];
 function commitLog() {
@@ -1207,7 +1207,7 @@ function browse(q) {
   if (rel && !(rel in BROWSE_TREE) && !Object.values(BROWSE_TREE).some((kids, i) => kids.includes(rel.split("/").pop()) && (Object.keys(BROWSE_TREE)[i] ? Object.keys(BROWSE_TREE)[i] + "/" : "") + rel.split("/").pop() === rel)) {
     throw new HttpError(404, `Folder not found: ${wanted}`);
   }
-  const names = (BROWSE_TREE[rel] || []).concat(q.get("hidden") === "1" && !rel ? [".config", ".maestro"] : []).sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
+  const names = (BROWSE_TREE[rel] || []).concat(q.get("hidden") === "1" && !rel ? [".config", ".podyum"] : []).sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
   return { path: wanted, parent: wanted === "/" ? null : wanted.slice(0, wanted.lastIndexOf("/")) || "/", home: HOME, repo: BROWSE_REPOS.has(rel),
     entries: names.map((name) => ({ name, path: wanted + "/" + name, repo: BROWSE_REPOS.has((rel ? rel + "/" : "") + name) })), truncated: false };
 }
@@ -1236,7 +1236,7 @@ const routes = {
       if (!inRepo) throw new HttpError(400, `${cwd} is not inside a git repository, so a worktree cannot be created.`);
       const slug = (body.name || "thread").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "thread";
       const worktree = `${HOME}/.podyum/worktrees/${cwd.split("/").pop()}/${slug}`;
-      git = { repo: cwd, branch: `maestro/${slug}`, worktree, base: "main" };
+      git = { repo: cwd, branch: `podyum/${slug}`, worktree, base: "main" };
       cwd = worktree;
     }
     const sess = makeSession({ agent: info.id, cwd, name: body.name, git });
@@ -1650,5 +1650,5 @@ server.on("error", (err) => {
   process.exit(1);
 });
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`maestro web preview (fake data) → http://127.0.0.1:${PORT}`);
+  console.log(`podyum web preview (fake data) → http://127.0.0.1:${PORT}`);
 });

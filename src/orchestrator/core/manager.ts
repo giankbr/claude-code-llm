@@ -23,7 +23,7 @@ export const NAME_MAX = 120;
 /** Frame a child's message the way it lands in the parent's input (hc-style). */
 function frameReport(from: Session, text: string): string {
   const label = from.name ? `${from.id} ${from.name}` : from.id;
-  return `\n<maestro from="${label}">\n${text}\n</maestro>\n`;
+  return `\n<podyum from="${label}">\n${text}\n</podyum>\n`;
 }
 
 /** A session of either transport. */
@@ -86,7 +86,7 @@ export class SessionManager {
         this.adopt(this.restore(stored));
       } catch (err) {
         // eslint-disable-next-line no-console
-        console.error(`[maestro] skipped stored thread ${stored.meta.id}: ${err instanceof Error ? err.message : err}`);
+        console.error(`[podyum] skipped stored thread ${stored.meta.id}: ${err instanceof Error ? err.message : err}`);
       }
     }
     // The counter file can be lost or older than the threads; an id in use is never handed out again.
@@ -163,7 +163,7 @@ export class SessionManager {
       session.on("exit", (code: number) => {
         if (this.sessions.get(session.id) !== session) return; // removed
         const label = session.name ? `${session.id} ${session.name}` : session.id;
-        this.deliver(session.parentId!, `\n<maestro from="${label}" event="exit" code="${code}"/>\n`, true);
+        this.deliver(session.parentId!, `\n<podyum from="${label}" event="exit" code="${code}"/>\n`, true);
       });
     }
   }
