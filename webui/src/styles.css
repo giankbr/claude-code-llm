@@ -62,6 +62,16 @@ code, pre, kbd, .xterm { font-feature-settings: normal; }
 *::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink), .24); background-clip: padding-box; }
 button, select, input, textarea { font: inherit; color: inherit; outline: none; }
 :focus-visible { outline: 2px solid rgba(var(--ink), .55); outline-offset: 2px; }
+:root { --focus: var(--accent, var(--primary)); }
+/* Text fields never draw the keyboard ring: a bordered field tints its border, a borderless one lights its wrapper. */
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, textarea:focus, select:focus { border-color: var(--focus) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+.side-search input:focus, .ovlbox .search input:focus, .cbox textarea:focus { box-shadow: none !important; }
+.side-search { box-shadow: inset 0 0 0 1px transparent; transition: box-shadow .15s, background .15s; }
+.side-search:focus-within { box-shadow: inset 0 0 0 1px var(--focus); color: var(--fg); }
+.side-search input, .ovlbox .search input { min-width: 0; }
+.side-search svg, .ovlbox .search svg { flex: none; }
+.ovlbox .search:focus-within svg { color: var(--fg); }
 a { color: inherit; }
 
 /* ---------- app shell ---------- */
