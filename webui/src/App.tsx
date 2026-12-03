@@ -325,6 +325,9 @@ function Main() {
               folderLabel={meta ? folderName(meta) || "Home folder" : undefined}
               onPickFolder={isTask || !meta ? undefined : () => setMoving(true)}
               recall={recall}
+              mcp={isTask ? undefined : (s.settings?.mcpServers ?? []).filter((m) => m.enabled).map((m) => ({ id: m.id, name: m.name }))}
+              mcpOff={meta?.mcpOff}
+              onMcp={(off) => { if (tab.sessionId) api.threadMcp(tab.sessionId, off).then(() => { s.reload(); s.toast("MCP servers changed. They apply when the agent next starts."); }, (e) => s.toast(e instanceof Error ? e.message : "Could not change the MCP servers.")); }}
               agents={s.agents}
               agentId={s.agentFor(meta?.agent)}
               onAgent={isTask ? undefined : switchAgent}

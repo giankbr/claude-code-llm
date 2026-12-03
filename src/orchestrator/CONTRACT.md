@@ -498,3 +498,7 @@ at once (the page lays them out as tabs).
 ## Forking a thread
 
 - `POST /api/fork { id, model? }` → `SessionMeta` of a new thread with the same agent and folder, named "<title> (fork)". It gets the conversation with the user's next message, like a handoff, but the first thread is neither stopped nor archived and the new one has no `task` link and no worktree of its own. Allowed while a turn runs. Error: the session is a role's.
+
+## MCP servers per thread
+
+- `POST /api/thread/mcp { id, off: string[] }` → `{ ok: true }`. `off` holds the ids of the user's MCP servers this thread goes without; it replaces the list. `SessionMeta.mcpOff` reports it and it is stored with the thread. An agent gets its servers when it starts: an idle running agent is stopped at once and the next message starts it again in the same conversation; during a turn the change waits for the next start and the thread says so.

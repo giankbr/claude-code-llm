@@ -124,6 +124,7 @@ export class SessionManager {
         acpSessionId: stored.acpSessionId,
         renamed: meta.renamed,
         pinned: meta.pinned,
+        mcpOff: meta.mcpOff,
         archived: meta.archived,
       },
     });
@@ -661,6 +662,12 @@ export class SessionManager {
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) throw new Error(`The name must be 1 to ${NAME_MAX} characters`);
     if (session instanceof AcpSession) session.rename(trimmed);
     else session.name = trimmed;
+  }
+
+  /** Choose which of the user's MCP servers a thread goes without. */
+  mcpOff(id: string, off: unknown): void {
+    if (!Array.isArray(off) || off.some((x) => typeof x !== "string") || off.length > 100) throw new Error("off must be a list of server ids");
+    this.acp(id).setMcpOff(off as string[]);
   }
 
   /** Set a thread's pin/archive flags (ACP: stored; PTY: for the life of the session). */

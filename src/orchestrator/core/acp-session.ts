@@ -67,6 +67,7 @@ export type AcpSessionSpec = {
     renamed?: boolean;
     /** The user pinned/archived this thread. */
     pinned?: boolean;
+    mcpOff?: string[];
     archived?: boolean;
   };
 };
@@ -149,6 +150,10 @@ export class AcpSession extends EventEmitter {
   lastDataAt?: number;
   /** The user pinned/archived this thread; stored with the thread, so it survives a restart. */
   pinned?: boolean;
+  /** Ids of the user's MCP servers this thread does not get. */
+  mcpOff?: string[];
+  /** The running agent can open its session again in a new process. */
+  private canRestore = false;
   archived?: boolean;
 
   private readonly env: NodeJS.ProcessEnv;
@@ -201,6 +206,7 @@ export class AcpSession extends EventEmitter {
       this.acpSessionId = restored.acpSessionId;
       this.renamed = !!restored.renamed;
       this.pinned = restored.pinned || undefined;
+      this.mcpOff = restored.mcpOff?.length ? [...restored.mcpOff] : undefined;
       this.archived = restored.archived || undefined;
       this.run.over = true;
       return;
@@ -336,6 +342,7 @@ export class AcpSession extends EventEmitter {
     if (run.over || this.status !== "starting") return; // killed or failed meanwhile
 
     this.acpSessionId = run.sessionId;
+    this.canRestore = !!(init.agentCapabilities?.sessionCapabilities?.resume || init.agentCapabilities?.loadSession);
     this.thread.setConfigOptions(opened.configOptions);
     this.thread.setModes(opened.modes);
     this.status = "running";
@@ -411,7 +418,7 @@ export class AcpSession extends EventEmitter {
   /** The user's enabled MCP servers for this start; one that cannot be found is skipped with a notice. */
   private mcpServers(): acp.McpServer[] {
     try {
-      const { servers, skipped } = resolveMcpServers(this.mcpSource?.() ?? [], this.cwd, this.env.PATH ?? "");
+      const { servers, skipped } = resolveMcpServers((this.mcpSource?.() ?? []).filter((s) => !this.mcpOff?.includes(s.id)), this.cwd, this.env.PATH ?? "");
       for (const s of skipped) {
         this.thread.notice("info", `The MCP server "${s.name}" was skipped: ${s.command} was not found.`);
       }
@@ -518,6 +525,20 @@ export class AcpSession extends EventEmitter {
   }
 
   /** Set the pin/archive flags (undefined leaves one as it is). Stored with the thread. */
+  /**
+   * Choose which of the user's MCP servers this thread goes without. An agent
+   * gets its servers when it starts, so an idle one is stopped here: the next
+   * message starts it again, in the same conversation, with the new set.
+   */
+  setMcpOff(ids: readonly string[]): void {
+    const next = [...new Set(ids)].sort();
+    if (next.join("\n") === (this.mcpOff ?? []).join("\n")) return;
+    this.mcpOff = next.length ? next : undefined;
+    if (this.status === "running" && !this.thread.activeTurn && this.canRestore && this.acpSessionId !== undefined) this.kill("SIGTERM");
+    else if (this.status === "running") this.thread.notice("info", "The MCP servers of this thread change the next time its agent starts.");
+    this.emit("change");
+  }
+
   flag(pinned?: boolean, archived?: boolean): void {
     if (pinned !== undefined) this.pinned = pinned || undefined;
     if (archived !== undefined) this.archived = archived || undefined;
@@ -624,6 +645,7 @@ export class AcpSession extends EventEmitter {
       error: this.thread.error,
       resumable: this.resumable,
       ...(this.pinned ? { pinned: true } : {}),
+      ...(this.mcpOff ? { mcpOff: this.mcpOff } : {}),
       ...(this.archived ? { archived: true } : {}),
       ...(this.task ? { task: this.taskInfo(this.task) } : {}),
     };
@@ -648,6 +670,7 @@ export class AcpSession extends EventEmitter {
     if (this.name) meta.name = this.name;
     if (this.renamed) meta.renamed = true;
     if (this.pinned) meta.pinned = true;
+    if (this.mcpOff) meta.mcpOff = this.mcpOff;
     if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;
     if (this.git) meta.git = this.git;

@@ -27,6 +27,10 @@ export function Composer(props: {
   role?: string;
   onRole?: (id: string) => void;
   folderLabel?: string;
+  /** Thread mode: the user's enabled MCP servers, which of them this thread goes without, and the switch. */
+  mcp?: { id: string; name: string }[];
+  mcpOff?: string[];
+  onMcp?: (off: string[]) => void;
   /** Thread mode: what the user sent before, oldest first, for recall with the up arrow. */
   recall?: string[];
   onHome?: () => void;
@@ -246,6 +250,14 @@ export function Composer(props: {
                 {props.onPickFolder
                   ? <button className="mbtn" onClick={props.onPickFolder} title="Move this thread to another folder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span> <Icon.chevron className="chev" /></button>
                   : <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>}
+                {props.onMcp && props.mcp && props.mcp.length > 0 && (() => {
+                  const off = props.mcpOff ?? [];
+                  const on = props.mcp.filter((m) => !off.includes(m.id)).length;
+                  return (
+                    <Dropdown width={230} trigger={() => <button className="mbtn" title="MCP servers of this thread. Fewer servers leave more room in the context."><Icon.server /> <span>{on} of {props.mcp!.length} MCP</span></button>}
+                      items={props.mcp.map((m) => ({ label: m.name, on: !off.includes(m.id), onClick: () => props.onMcp!(off.includes(m.id) ? off.filter((x) => x !== m.id) : [...off, m.id]) }))} />
+                  );
+                })()}
                 {agent && <span className="cfolder cacct" title={`This thread runs on ${agent.name}${agent.detail ? " (" + agent.detail + ")" : ""}`}><AgentIcon agent={agent.id} /> <span>{agent.name}{agent.detail ? ` · ${agent.detail}` : ""}</span></span>}
               </>
             )}

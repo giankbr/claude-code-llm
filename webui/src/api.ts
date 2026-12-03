@@ -15,6 +15,7 @@ export type SessionMeta = {
   cwd?: string;
   resumable?: boolean;
   pinned?: boolean;
+  mcpOff?: string[];
   archived?: boolean;
   attachedTo?: string;
   activeTurn?: boolean;
@@ -168,6 +169,7 @@ export const api = {
   remove: (id: string) => req<{ ok: true }>("POST", "/api/remove", { id }),
   rename: (id: string, name: string) => req<{ ok: true }>("POST", "/api/rename", { id, name }),
   unqueue: (id: string, queueId: string) => req<{ ok: true }>("POST", "/api/unqueue", { id, queueId }),
+  threadMcp: (id: string, off: string[]) => req<{ ok: true }>("POST", "/api/thread/mcp", { id, off }),
   flag: (id: string, b: { pinned?: boolean; archived?: boolean }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
   files: (id: string, q: string) => req<{ files: string[] }>("GET", "/api/files" + qs({ id, q })),
   search: (q: string) => req<{ matches: { id: string; itemId: string; role: string; snippet: string }[] }>("GET", "/api/search" + qs({ q })),

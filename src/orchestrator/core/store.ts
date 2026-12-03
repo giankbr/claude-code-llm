@@ -35,6 +35,8 @@ export type StoredMeta = {
   renamed?: boolean;
   /** The user pinned/archived the thread. */
   pinned?: boolean;
+  /** Ids of the user's MCP servers this thread does not get. */
+  mcpOff?: string[];
   archived?: boolean;
   parentId?: string;
   git?: GitInfo;
@@ -100,6 +102,7 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (typeof m.name === "string" && m.name) meta.name = m.name;
   if (m.renamed === true) meta.renamed = true;
   if (m.pinned === true) meta.pinned = true;
+  if (Array.isArray(m.mcpOff)) { const off = m.mcpOff.filter((x): x is string => typeof x === "string" && !!x); if (off.length) meta.mcpOff = off; }
   if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;
   const git = readGit(m.git);

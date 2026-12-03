@@ -136,6 +136,10 @@ class Daemon {
         return;
       }
 
+      case "mcpOff":
+        this.manager.mcpOff(req.sessionId, req.off);
+        return ok();
+
       case "flag":
         this.manager.flag(req.sessionId, req.pinned, req.archived);
         return ok();
