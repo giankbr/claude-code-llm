@@ -159,12 +159,13 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .md a { color: var(--primary); text-decoration: none; }
 .md a:hover { text-decoration: underline; }
-.md-table-wrap { overflow-x: auto; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; }
-.md-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.md-table th, .md-table td { text-align: left; padding: 7px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.md-table thead th { background: var(--box); color: var(--fg2); font-weight: 600; font-size: 12px; }
-.md-table tr:last-child td { border-bottom: 0; }
-.md-table tbody tr:hover { background: rgba(var(--ink), .03); }
+.md-table-wrap { overflow-x: auto; margin: 4px 0 14px; }
+.md-table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.md-table th, .md-table td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.md-table th:last-child, .md-table td:last-child { padding-right: 0; }
+.md-table thead th { color: var(--fg); font-weight: 650; border-bottom-color: var(--fg2); }
+.md-table tbody td { color: var(--fg2); }
+.md-table tbody tr:last-child td { border-bottom: 0; }
 .rowacts { display: flex; gap: 2px; color: var(--mfg); }
 .exited { display: flex; align-items: center; gap: 8px; color: var(--mfg); font-size: 13px; }
 
@@ -184,6 +185,13 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .tool.card .tool-h { border-radius: 0; }
 .tool.card .tool-h:hover { background: transparent; }
 .tool.card .tool-b { margin: 0; border-left: 0; border-top: 1px solid var(--border); padding: 8px 11px; color: inherit; }
+/* reasoning / thought disclosure */
+.thought-h { display: inline-flex; align-items: center; gap: 7px; padding: 3px 7px; border-radius: 7px; color: var(--mfg); font-size: 12.5px; font-style: italic; cursor: pointer; }
+.thought-h:hover { background: var(--hover); }
+.thought-h svg { width: 13px; height: 13px; }
+.thought-h .tchev { transition: transform .15s var(--ease-out); }
+.thought-b { margin: 2px 0 2px 16px; border-left: 1px solid var(--border); padding: 2px 0 2px 12px; }
+.thought-b .md { color: var(--fg2); font-style: italic; font-size: 13px; }
 .notice { font-size: 13px; color: var(--mfg); padding: 2px 2px; }
 .notice.error { color: var(--destructive); }
 

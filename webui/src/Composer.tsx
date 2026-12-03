@@ -125,7 +125,7 @@ export function Composer(props: {
             {props.mode === "thread" && configPills.map((c) => (
               <Dropdown
                 key={c.id}
-                trigger={(o) => <button className="pill"><span className="k">{c.name}:</span><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={o ? "flip" : ""} /></button>}
+                trigger={(o) => <button className="pill" title={c.name}><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={o ? "flip" : ""} /></button>}
                 items={c.options.map((x) => ({ label: x.name, sub: x.description, on: x.value === c.currentValue, onClick: () => props.sessionId && api.config(props.sessionId, c.id, x.value) }))}
               />
             ))}

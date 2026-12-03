@@ -24,10 +24,27 @@ function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   );
 }
 
+function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) {
+  const [open, setOpen] = useState(false);
+  const lines = text.trim().split("\n").filter((l) => l.trim()).length;
+  return (
+    <div className="thought">
+      <div className="thought-h" onClick={() => setOpen((v) => !v)}>
+        <Icon.spark />
+        <span>{streaming ? "Thinking" : "Thought"}{lines > 1 ? ` · ${lines} lines` : ""}</span>
+        {streaming && <span className="spin" />}
+        <Icon.chevron className={"tchev" + (open ? " flip" : "")} />
+      </div>
+      {open && <div className="thought-b"><Markdown text={text} /></div>}
+    </div>
+  );
+}
+
 function Item({ it, sessionId }: { it: ThreadItem; sessionId: string }) {
   if (it.kind === "message") {
     if (it.role === "user") return <div className="msg user"><div className="bubble">{it.text}</div></div>;
-    return <div className={"msg" + (it.role === "thought" ? " dim" : "")}><Markdown text={it.text} />{it.streaming && <span className="spin" style={{ marginTop: 4 }} />}</div>;
+    if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming} />;
+    return <div className="msg"><Markdown text={it.text} />{it.streaming && <span className="spin" style={{ marginTop: 4 }} />}</div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (
