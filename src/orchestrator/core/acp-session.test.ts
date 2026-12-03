@@ -89,7 +89,6 @@ describe("AcpSession with a fake agent", () => {
     expect(tool.diffStat).toEqual({ added: 1, removed: 0 });
     expect(permission.resolved).toBe("yes");
     expect(done).toMatchObject({ role: "agent", text: "Done.", streaming: false });
-    // The agent wrote and read the file through the client's fs handlers.
     expect(readFileSync(file, "utf8")).toBe("one\ntwo\n");
 
     const later = s.snapshot(seen);
@@ -97,7 +96,6 @@ describe("AcpSession with a fake agent", () => {
     expect(later.state).toMatchObject({ activeTurn: false, usage: { used: 1200, size: 200000 } });
     expect(s.meta()).toMatchObject({ status: "running", agentState: "idle", activeTurn: false, title: "Edit a file" });
 
-    // A second turn works on the same session.
     s.prompt("hello");
     await idle(s);
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "message", role: "agent", text: "echo: hello" });
@@ -133,7 +131,7 @@ describe("AcpSession with a fake agent", () => {
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", level: "info", text: "Stopped." });
     expect(s.meta()).toMatchObject({ status: "running", agentState: "idle" });
     expect(() => s.permission(perm.id, "yes")).toThrow();
-    s.cancel(); // no turn: nothing happens
+    s.cancel();
     s.prompt("after");
     await idle(s);
     expect(s.thread.items.at(-1)).toMatchObject({ text: "echo: after" });
@@ -171,7 +169,6 @@ describe("AcpSession with a fake agent", () => {
     expect(s.snapshot().state.error).toBe(meta.error!);
     expect(s.thread.items.find((i) => i.kind === "message" && i.role === "agent")).toMatchObject({ streaming: false });
     expect(codes).toEqual([1]);
-    // A crashed session can be started again (see "waking up" below).
     expect(meta.resumable).toBe(true);
   });
 
@@ -180,7 +177,6 @@ describe("AcpSession with a fake agent", () => {
     await exited(s);
     expect(s.meta()).toMatchObject({ status: "exited", exitCode: 1, resumable: false });
     expect(s.meta().error).toContain("was not found");
-    // It never ran, so there is nothing to wake.
     expect(() => s.prompt("hello")).toThrow("was not found");
     expect(() => s.wake()).toThrow("was not found");
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", level: "error" });
@@ -318,7 +314,6 @@ describe("queue, slash commands, files", () => {
       { name: "review", description: "Review the changes", hint: "what to look at" },
       { name: "compact", description: "Summarise the conversation" },
     ]);
-    // A command is an ordinary prompt.
     s.prompt("/review src");
     await idle(s);
     expect(texts(s)).toEqual(["user:/review src", "agent:echo: /review src"]);
@@ -336,7 +331,6 @@ describe("queue, slash commands, files", () => {
       { name: "sub/b c.txt", uri: `file://${tmp}/sub/b%20c.txt` },
     ]);
 
-    // Queued messages keep their files.
     s.prompt("slow");
     s.prompt("links again", ["a.txt"]);
     await waitFor("queued links", () => !s.thread.activeTurn && s.thread.queue.length === 0 && texts(s).at(-1)!.startsWith("agent:links="));
@@ -390,11 +384,9 @@ describe("waking up", () => {
     expect(s.thread.items).toHaveLength(before);
     expect(texts(s).join("\n")).not.toContain("replayed");
     expect(s.thread.get("replayed-call")).toBeUndefined();
-    // Session-wide state from the replay is still taken.
     expect(s.meta().title).toBe("Loaded title");
     expect(await ask(s, "whoami")).toBe(`acp=${acpId}`);
     expect(notices(s)).toEqual([]);
-    // Updates after the load are live again.
     expect(texts(s)).toEqual(["user:whoami", `agent:acp=${acpId}`, "user:whoami", `agent:acp=${acpId}`]);
   });
 
@@ -440,7 +432,7 @@ describe("waking up", () => {
     await waitFor("queue sent", () => s.status === "running" && !s.thread.activeTurn && texts(s).at(-1) === "agent:echo: left in the queue");
     expect(s.snapshot().state).toMatchObject({ queued: [], activeTurn: false });
     expect(s.snapshot().state.error).toBeUndefined();
-    expect(s.thread.items.filter((i) => i.kind === "notice")).toHaveLength(1); // the crash stays in the history
+    expect(s.thread.items.filter((i) => i.kind === "notice")).toHaveLength(1);
   });
 
   test("a wake-up that fails leaves a readable thread, an error notice and a session that can be tried again", async () => {
@@ -462,9 +454,8 @@ describe("waking up", () => {
     expect(s.meta()).toMatchObject({ status: "exited", exitCode: 1, resumable: true, error: "Could not start fake: fake is not installed" });
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", level: "error", text: "Could not start fake: fake is not installed" });
     expect(texts(s)).toEqual(["user:one", "agent:echo: one"]);
-    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["two"]); // the message is not lost
+    expect(s.snapshot().state.queued.map((q) => q.text)).toEqual(["two"]);
 
-    // The launch command is gone: same outcome.
     broken = false;
     s.command = "x";
     const gone = start({ relaunch: async () => ({ command: "definitely-not-a-real-acp-agent", args: [] }) });
@@ -476,7 +467,6 @@ describe("waking up", () => {
     expect(gone.meta()).toMatchObject({ resumable: true });
     expect(gone.meta().error).toContain("was not found");
 
-    // Once the agent is back, trying again works and the waiting message goes out.
     s.resume();
     await waitFor("second try", () => s.status === "running" && !s.thread.activeTurn && texts(s).at(-1) === "agent:echo: two");
     expect(s.meta()).toMatchObject({ error: undefined, command: "node" });
@@ -502,7 +492,7 @@ describe("waking up", () => {
   test("kill while waking ends it without an error; resume on a running session is harmless", async () => {
     const s = start({}, { FAKE_ACP_RESTORE: "resume" });
     await ready(s);
-    s.resume(); // running: nothing to do
+    s.resume();
     expect(s.status).toBe("running");
     s.kill();
     await exited(s);
@@ -538,7 +528,6 @@ describe("waking up", () => {
     expect(texts(dormant)).toEqual(["user:whoami", `agent:acp=${acpId}`]);
     expect(await ask(dormant, "whoami")).toBe(`acp=${acpId}`);
 
-    // Without an agent session id there is nothing to wake.
     const never = new AcpSession({
       id: "never", agent: "fake", command: "node", args: [FAKE], cwd: tmp, env: process.env,
       restored: { thread: Thread.restore({ items: [], error: "Could not start fake: x" }), createdAt: 1 },
@@ -581,7 +570,7 @@ describe("daemon with a fake agent", () => {
       env: {
         ...process.env,
         PODYUM_DIR: dir,
-        PODYUM_NOTIFY: "off", // no system notification from a test
+        PODYUM_NOTIFY: "off",
         PODYUM_CLAUDE_PROFILES: "off",
         PODYUM_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
       },
@@ -618,7 +607,6 @@ describe("daemon with a fake agent", () => {
     const thread = (since?: number) => request<ThreadResponse>({ type: "thread", sessionId: id, since });
     await waitFor("running", async () => (await getMeta()).status === "running");
 
-    // Sessions get the orchestrator env.
     await request({ type: "prompt", sessionId: id, text: "env" });
     await waitFor("env turn", async () => !(await thread()).state.activeTurn);
     expect((await thread()).items.at(-1)).toMatchObject({ kind: "message", text: `session=${id}` });
@@ -651,7 +639,6 @@ describe("daemon with a fake agent", () => {
     await waitFor("cancelled", async () => !(await thread()).state.activeTurn);
     expect((await thread()).items.at(-1)).toMatchObject({ kind: "notice", text: "Stopped." });
 
-    // PTY sessions still work next to it, and the two kinds reject each other's requests.
     const shell = await request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: dir } });
     expect(shell).toMatchObject({ transport: "pty", status: "running" });
     await expect(request({ type: "thread", sessionId: shell.id })).rejects.toThrow("Not a structured session");
@@ -661,7 +648,6 @@ describe("daemon with a fake agent", () => {
     expect(await request<string>({ type: "screen", sessionId: id })).toContain("> env");
     await request({ type: "send", sessionId: shell.id, data: "hello", enter: true });
 
-    // A crashing agent and a missing binary do not take the daemon down.
     await request({ type: "prompt", sessionId: id, text: "crash" });
     const crashed = await waitFor("crash", async () => {
       const m = await getMeta();
@@ -679,7 +665,6 @@ describe("daemon with a fake agent", () => {
     expect(gone.error).toContain("was not found");
     await expect(request({ type: "spawn", options: { transport: "acp", agent: "nope" } })).rejects.toThrow('Unknown agent "nope"');
 
-    // kill works for both kinds.
     const second = await request<SessionMeta>({ type: "spawn", options: { agent: "fake", transport: "acp", cwd: dir, prompt: "hi" } });
     await waitFor("first prompt answered", async () => {
       const t = await request<ThreadResponse>({ type: "thread", sessionId: second.id });

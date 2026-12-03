@@ -1,12 +1,3 @@
-/**
- * The user's settings: one file `<state dir>/settings.json`, written
- * atomically and readable only by the user (see CONTRACT.md, "Settings and MCP
- * servers"). The daemon owns the file; the web server asks the daemon.
- *
- * `mergeSettings` is the only way a value gets in: it takes the current
- * settings and a partial object, ignores unknown keys and throws a
- * `SettingsError` naming the field for a bad value.
- */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
@@ -22,7 +13,6 @@ const ARGS_MAX = 100;
 const ENV_MAX = 100;
 const VALUE_MAX = 8000;
 
-/** A value the user sent that cannot be stored. The message names the field. */
 export class SettingsError extends Error {}
 
 export function defaultSettings(): Settings {
@@ -116,7 +106,6 @@ function readServers(raw: unknown): McpServer[] {
   return servers;
 }
 
-/** `current` with the known keys of `patch` applied; a key set to null goes back to its default. */
 function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefined {
   if (patch === null) return undefined;
   if (!isObj(patch)) throw new SettingsError("ui must be an object.");
@@ -133,7 +122,6 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
   put("sendKey", (v) => oneOf(v, ["enter", "mod-enter"] as const, "ui.sendKey"));
   put("font", (v) => oneOf(v, ["inter", "system", "mono", "custom"] as const, "ui.font"));
   put("monoFont", (v) => oneOf(v, ["paper", "system", "jetbrains", "custom"] as const, "ui.monoFont"));
-  // A family name goes into CSS, so only the characters real family names use are allowed.
   const family = (field: string) => (v: unknown): string => {
     if (typeof v !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._+&()-]{0,79}$/u.test(v.trim())) throw new SettingsError(`${field} must be a font family name.`);
     return v.trim();
@@ -147,16 +135,9 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
   return Object.keys(next).length ? (next as UiPrefs) : undefined;
 }
 
-/**
- * `current` with the known keys of `patch` applied. Unknown keys are ignored;
- * `mcpServers` is replaced as a whole; `notify` and `ui` are merged key by key;
- * `defaultAgent: null` (or "") clears it. Throws `SettingsError` naming the
- * first bad field. Neither argument is changed.
- */
 export const ROLES_MAX = 12;
 const ROLE_ID = /^[a-z0-9][a-z0-9_-]{0,29}$/;
 
-/** A role id from a name: lowercase words joined by "-". */
 export function roleSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
 }
@@ -252,9 +233,8 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   const roles = patch.roles !== undefined ? readRoles(patch.roles) : current.roles ?? [];
   if (roles.length) next.roles = roles;
   const team = patch.team !== undefined ? mergeTeam(current.team, patch.team) : { ...(current.team ?? {}) };
-  // A review role that no longer exists reviews nothing.
   if (team.review && !roles.some((r) => r.id === team.review)) delete team.review;
-  if (team.sendBack === true) delete team.sendBack; // the default
+  if (team.sendBack === true) delete team.sendBack;
   if (team.auto === false) delete team.auto;
   if (Object.keys(team).length) next.team = team;
   const ui = patch.ui !== undefined ? mergeUi(current.ui, patch.ui) : current.ui;
@@ -262,15 +242,8 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   return next;
 }
 
-/** A stdio MCP server in the shape ACP wants. */
 export type AcpStdioServer = { name: string; command: string; args: string[]; env: { name: string; value: string }[] };
 
-/**
- * The enabled servers ready to hand to an agent. A command that is not an
- * absolute path is looked up (a bare name on `envPath`, a relative path against
- * `cwd`, `~` as the home folder); a server whose command is not an executable
- * file lands in `skipped`.
- */
 export function resolveMcpServers(
   servers: readonly McpServer[],
   cwd: string,
@@ -297,7 +270,6 @@ export function resolveMcpServers(
   return { servers: out, skipped };
 }
 
-/** The settings file. Reads once (synchronously, at start); every change is written before `set` resolves. */
 export class SettingsStore {
   private readonly file: string;
   private readonly log: (line: string) => void;
@@ -311,7 +283,6 @@ export class SettingsStore {
     this.current = this.read();
   }
 
-  /** A missing file means defaults; a file that cannot be used means defaults and a log line. */
   private read(): Settings {
     let raw: string;
     try {
@@ -334,7 +305,6 @@ export class SettingsStore {
     return this.current;
   }
 
-  /** Merge, validate and save. Throws `SettingsError` for a bad value and a plain error when the file cannot be written. */
   set(patch: unknown): Promise<Settings> {
     const job = this.writes.then(async () => {
       const next = mergeSettings(this.current, patch);

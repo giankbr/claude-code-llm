@@ -1,8 +1,3 @@
-// Token usage of the Claude CLI on this machine, read from its own session
-// logs (`<config dir>/projects/**/*.jsonl`). Read-only, no network, no
-// credentials: every assistant message in a log carries the tokens it cost.
-// Profiles that share one `projects` folder cannot be told apart, so the
-// numbers are per folder of logs, not per account.
 import { createReadStream } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import os from "node:os";
@@ -12,19 +7,13 @@ import { createInterface } from "node:readline";
 export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number; messages: number };
 export type UsageReport = {
   at: number;
-  /** The last 5 hours, today (local time) and the last 7 days. */
   last5h: Tokens;
   today: Tokens;
   week: Tokens;
-  /** Last 7 days by model, largest first. */
   models: ({ model: string } & Tokens)[];
-  /** Last 7 days by working folder, largest first, at most 12. */
   folders: ({ folder: string } & Tokens)[];
-  /** One entry per day of the last 7, oldest first; `day` is YYYY-MM-DD local. */
   days: ({ day: string } & Tokens)[];
-  /** The log folders read, with "~" for the home folder. */
   sources: string[];
-  /** True when not every recent log could be read in time. */
   partial: boolean;
 };
 
@@ -42,7 +31,6 @@ export type UsageLine = { key: string; ts: number; model: string; folder: string
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 
-/** The usage one log line records, or undefined when it is not an assistant message with usage. */
 export function parseUsageLine(line: string): UsageLine | undefined {
   if (!line.includes('"usage"') || !line.includes('"assistant"')) return undefined;
   let d: Record<string, unknown>;
@@ -56,7 +44,6 @@ export function parseUsageLine(line: string): UsageLine | undefined {
   const model = typeof m.model === "string" && m.model ? m.model : "unknown";
   if (model === "<synthetic>") return undefined;
   return {
-    // A message is written once per content block; the same id and request count once.
     key: `${typeof m.id === "string" ? m.id : ""}:${typeof d.requestId === "string" ? d.requestId : ""}`,
     ts,
     model,
@@ -70,7 +57,6 @@ const dayOf = (ts: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Sum usage lines into a report. `now` and the lines are given so this can be tested. */
 export function summarise(lines: Iterable<UsageLine>, now: number, home = os.homedir()): Omit<UsageReport, "sources" | "partial"> {
   const seen = new Set<string>();
   const last5h = zero(), today = zero(), week = zero();
@@ -104,14 +90,13 @@ export function summarise(lines: Iterable<UsageLine>, now: number, home = os.hom
   };
 }
 
-/** Every Claude config folder's `projects`, by real path (profiles often link to one shared folder). */
 export async function logRoots(home: string): Promise<string[]> {
   const roots = new Set<string>();
   let names: string[] = [];
-  try { names = await readdir(home); } catch { /* unreadable home */ }
+  try { names = await readdir(home); } catch {  }
   for (const name of names) {
     if (name !== ".claude" && !name.startsWith(".claude-")) continue;
-    try { roots.add(await realpath(path.join(home, name, "projects"))); } catch { /* no logs there */ }
+    try { roots.add(await realpath(path.join(home, name, "projects"))); } catch {  }
   }
   return [...roots];
 }
@@ -125,7 +110,7 @@ async function recentLogs(root: string, since: number): Promise<string[]> {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 4) await walk(full, depth + 1); continue; }
       if (!e.name.endsWith(".jsonl")) continue;
-      try { if ((await stat(full)).mtimeMs >= since) out.push(full); } catch { /* gone */ }
+      try { if ((await stat(full)).mtimeMs >= since) out.push(full); } catch {  }
     }
   };
   await walk(root, 0);
@@ -141,7 +126,7 @@ async function readLog(file: string, since: number, into: UsageLine[], deadline:
       const u = parseUsageLine(line);
       if (u && u.ts >= since) into.push(u);
     }
-  } catch { /* a log being written, or unreadable: what was read counts */ }
+  } catch {  }
   finally { rl.close(); }
   return true;
 }
@@ -149,7 +134,6 @@ async function readLog(file: string, since: number, into: UsageLine[], deadline:
 let cached: { at: number; report: UsageReport } | undefined;
 let running: Promise<UsageReport> | undefined;
 
-/** The usage of the last 7 days. Reading the logs can take seconds, so the result is kept for two minutes. */
 export function usageReport(home = os.homedir()): Promise<UsageReport> {
   if (cached && Date.now() - cached.at < CACHE_MS) return Promise.resolve(cached.report);
   running ??= (async () => {

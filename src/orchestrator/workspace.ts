@@ -1,10 +1,3 @@
-/**
- * Workspace routes of the web GUI: files, history, pull request, checkpoints
- * (see CONTRACT.md, "Workspace routes").
- *
- * The work is in `fsapi.ts` (tree, file), `gitlog.ts` (log, pull request) and
- * `checkpoints.ts`; this file is the HTTP glue and the module's public face.
- */
 import { GitFailure, GitInputError } from "./gitapi.ts";
 import { listBranches, switchBranch } from "./branches.ts";
 import { listCheckpoints, restoreCheckpoint } from "./checkpoints.ts";
@@ -48,7 +41,6 @@ export const MSG_TURN_SWITCH = "Stop the agent before switching branches.";
 
 type RouteResult = { status: number; data: unknown };
 
-/** `handleWorkspaceRoute` with the binaries to run (tests pass fakes). */
 export async function handleWorkspaceRouteWith(
   deps: WorkspaceDeps,
   method: string,
@@ -62,7 +54,6 @@ export async function handleWorkspaceRouteWith(
   const fail = (status: number, error: string): RouteResult => ({ status, data: { error } });
   if (!methods.includes(method.toUpperCase() as "GET" | "POST")) return fail(405, "Method not allowed.");
 
-  // Listing the installed apps needs no session.
   if (pathname === "/api/open/apps") return { status: 200, data: { apps: await listOpenApps(deps.open ?? {}) } };
   if (!meta) return fail(404, "Thread not found.");
 
@@ -100,7 +91,6 @@ export async function handleWorkspaceRouteWith(
       case "/api/git/branches":
         return { status: 200, data: await listBranches(folder, deps) };
       default: {
-        // "/api/git/switch"
         if (meta.activeTurn) return { status: 200, data: { ok: false, message: MSG_TURN_SWITCH } };
         if (typeof b.branch !== "string" || !b.branch) return fail(400, "A branch name is required.");
         return { status: 200, data: await switchBranch(folder, b.branch, b.create === true, deps) };
@@ -115,14 +105,6 @@ export async function handleWorkspaceRouteWith(
   }
 }
 
-/**
- * Handle the workspace routes (`/api/fs/*`, `/api/git/log`, `/api/git/pr`,
- * `/api/git/pr/merge`, `/api/checkpoints`, `/api/checkpoints/restore`,
- * `/api/open`, `/api/open/apps`, `/api/scripts`, `/api/git/branches`,
- * `/api/git/switch`). Returns null for any other path so the caller can continue
- * routing; 404 "Thread not found." without `meta` (except `/api/open/apps`, which
- * needs no session); 405 for a wrong method. Never throws.
- */
 export async function handleWorkspaceRoute(
   method: string,
   pathname: string,

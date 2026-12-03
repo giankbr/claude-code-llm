@@ -6,7 +6,6 @@ import type { SessionMeta } from "./protocol.ts";
 
 type Item = { s: SessionMeta; depth: number };
 
-/** Herdr-style status dot: filled for active states, hollow for idle. */
 function dot(s: SessionMeta): string {
   if (s.status === "exited") return s.exitCode ? "{red-fg}✗{/}" : "{gray-fg}·{/}";
   switch (s.agentState) {
@@ -28,13 +27,11 @@ function stateWord(s: SessionMeta): string {
   return s.agentState ?? "running";
 }
 
-/** Parent→child forest order (lineage). */
 function forest(list: SessionMeta[]): Item[] {
   const byId = new Map(list.map((s) => [s.id, s]));
   const kids = new Map<string, SessionMeta[]>();
   const roots: SessionMeta[] = [];
   for (const s of list) {
-    // A helper terminal is listed under its thread, like a child.
     const above = s.attachedTo ?? s.parentId;
     if (above && byId.has(above)) {
       const arr = kids.get(above) ?? [];
@@ -55,11 +52,6 @@ function groupKey(s: SessionMeta): string {
   return path.basename(s.git?.repo ?? s.cwd);
 }
 
-/**
- * Build the Herdr-style sidebar: sessions grouped by repo, each a two-line entry
- * (dot + name, then "state · agent"), with the selected row marked. Pure so it
- * can be tested without a TTY. Returns blessed-tag lines + the selected line idx.
- */
 export function buildSidebarLines(items: Item[], selIdx: number): { lines: string[]; selLine: number } {
   const lines: string[] = [];
   let selLine = 0;
@@ -92,9 +84,7 @@ export async function runTui(): Promise<void> {
 
   const screen = blessed.screen({ smartCSR: true, title: "podyum", fullUnicode: true });
 
-  // T3 Code language on the terminal: black base, hairline grey borders, one
-  // electric-blue accent on the focused pane and selected row.
-  const LINE = "#303036"; // hairline, ≈ white/8% on black
+  const LINE = "#303036";
   const ACCENT = "#4f8cff";
   const paneStyle = {
     bg: "black" as const,
@@ -165,7 +155,6 @@ export async function runTui(): Promise<void> {
 
   const selectedId = (): string | null => items[selIdx]?.s.id ?? null;
 
-  // Poll the emulator-rendered screen of the selected session (faithful preview).
   const renderScreen = async () => {
     const id = currentId;
     if (!id) {
@@ -182,7 +171,6 @@ export async function runTui(): Promise<void> {
       logBox.setContent(screenToDisplay(raw));
       logBox.setScrollPerc(100);
     } catch {
-      // session may be gone
     }
     screen.render();
   };
@@ -210,7 +198,6 @@ export async function runTui(): Promise<void> {
       const id = selectedId();
       if (id && id !== currentId) select(id);
     } catch {
-      // daemon may have gone away
     }
   };
 
@@ -252,5 +239,5 @@ export async function runTui(): Promise<void> {
   sidebar.focus();
   await refresh();
   setInterval(refresh, 1000);
-  setInterval(renderScreen, 400); // faithful live preview of the selected session
+  setInterval(renderScreen, 400);
 }

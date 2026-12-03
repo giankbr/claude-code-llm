@@ -18,7 +18,6 @@ test("a new failure and a new comment are news once", () => {
   expect(first.news?.feedback.map((f) => f.body)).toEqual(["add a test"]);
   seen = first.seen;
   expect(prNews(p, seen).news).toBeNull();
-  // Fixed, then failing again: news again.
   const fixed = prNews(pr([{ name: "test", status: "pass" }], p.feedback), seen);
   expect(fixed.news).toBeNull();
   expect(prNews(p, fixed.seen).news?.failed.map((c) => c.name)).toEqual(["test"]);

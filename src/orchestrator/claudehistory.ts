@@ -1,6 +1,3 @@
-// Conversations of the Claude CLI on this machine, read from its own logs
-// (`<config dir>/projects/<folder>/<session id>.jsonl`), so one can be brought
-// into Podyum as a thread and continued. Read-only: a log is never changed.
 import { createReadStream } from "node:fs";
 import { open, readdir, stat } from "node:fs/promises";
 import os from "node:os";
@@ -12,22 +9,16 @@ import { logRoots } from "./usage.ts";
 
 export type ClaudeConversation = {
   sessionId: string;
-  /** The folder the conversation ran in, with "~" for the home folder. */
   cwd: string;
-  /** The first thing the user said, cut to one line. */
   title: string;
-  /** When the log last changed. */
   updatedAt: number;
-  /** Size of the log in bytes: a rough measure of how long the conversation is. */
   size: number;
-  /** The thread that already holds this conversation, if any. */
   threadId?: string;
 };
 
 export const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEAD_BYTES = 256 * 1024;
 const TITLE_MAX = 90;
-/** The most items an imported thread shows; the agent itself still has the whole conversation. */
 export const IMPORT_MAX_ITEMS = 400;
 const TEXT_MAX = 40_000;
 const DETAIL_MAX = 160;
@@ -40,7 +31,6 @@ const oneLine = (s: string, max: number): string => {
   return flat.length > max ? flat.slice(0, max - 1) + "…" : flat;
 };
 
-/** What the user typed in one log entry: injected text and tool results are not it. */
 function userTexts(e: Entry): string[] {
   if (e.type !== "user" || e.isSidechain || e.isMeta) return [];
   const content = e.message?.content;
@@ -48,13 +38,12 @@ function userTexts(e: Entry): string[] {
   return texts.map((t) => t.trim()).filter((t) => t && !isInjected(t));
 }
 
-/** The folder and the first user message found in the start of a log. */
 export function parseHead(text: string): { cwd: string; title: string } {
   let cwd = "", title = "";
   for (const line of text.split("\n")) {
     if (!line) continue;
     let e: Entry;
-    try { e = JSON.parse(line) as Entry; } catch { continue; } // the cut-off last line
+    try { e = JSON.parse(line) as Entry; } catch { continue; }
     if (!cwd && typeof e.cwd === "string") cwd = e.cwd;
     if (!title) title = oneLine(userTexts(e)[0] ?? "", TITLE_MAX);
     if (cwd && title) break;
@@ -77,14 +66,12 @@ function toolDetail(input: Record<string, unknown> | undefined): string {
 
 export type ParsedLog = { cwd: string; title: string; firstAt: number; lastAt: number; items: ThreadItem[]; dropped: number };
 
-/** Turn the lines of a log into thread items. Only the last `max` are kept; `dropped` says how many were left out. */
 export function parseLog(lines: Iterable<string>, max = IMPORT_MAX_ITEMS): ParsedLog {
   const p = logParser(max);
   for (const line of lines) p.feed(line);
   return p.done();
 }
 
-/** The same, one line at a time, so a log of hundreds of megabytes is never held in memory. */
 function logParser(max: number): { feed(line: string): void; done(): ParsedLog } {
   let items: ThreadItem[] = [];
   let dropped = 0;
@@ -116,7 +103,6 @@ function logParser(max: number): { feed(line: string): void; done(): ParsedLog }
         if (b.type === "text" && b.text?.trim()) {
           items.push({ ...base(), kind: "message", role: "agent", text: clip(b.text.trim()), streaming: false });
         } else if (b.type === "tool_use" && b.name) {
-          // A tool with no result in the log was cut off: it did not finish.
           const tool: Extract<ThreadItem, { kind: "tool" }> = { ...base(), kind: "tool", title: b.name, toolKind: TOOL_KIND[b.name] ?? "other", status: "failed", detail: toolDetail(b.input), content: [] };
           items.push(tool);
           if (b.id) toolById.set(b.id, tool);
@@ -134,7 +120,6 @@ function logParser(max: number): { feed(line: string): void; done(): ParsedLog }
 
 type LogFile = { file: string; sessionId: string; mtimeMs: number; size: number };
 
-/** Every conversation log under the Claude config folders, newest first. */
 async function logFiles(home: string): Promise<LogFile[]> {
   const out = new Map<string, LogFile>();
   for (const root of await logRoots(home)) {
@@ -151,7 +136,7 @@ async function logFiles(home: string): Promise<LogFile[]> {
           const st = await stat(file);
           const had = out.get(sessionId);
           if (st.isFile() && st.size > 0 && (!had || st.mtimeMs > had.mtimeMs)) out.set(sessionId, { file, sessionId, mtimeMs: st.mtimeMs, size: st.size });
-        } catch { /* gone */ }
+        } catch {  }
       }
     }
   }
@@ -167,7 +152,6 @@ async function readHead(file: string): Promise<string> {
   } finally { await fh.close(); }
 }
 
-/** The most recent conversations, newest first. One with no message from the user is left out. */
 export async function listClaudeConversations(limit = 80, home = os.homedir()): Promise<ClaudeConversation[]> {
   const tilde = (p: string) => (p === home || p.startsWith(home + path.sep) ? "~" + p.slice(home.length) : p);
   const out: ClaudeConversation[] = [];
@@ -176,13 +160,12 @@ export async function listClaudeConversations(limit = 80, home = os.homedir()): 
     let head: { cwd: string; title: string };
     try { head = parseHead(await readHead(f.file)); } catch { continue; }
     if (!head.title || !head.cwd) continue;
-    if (/^You are (working as "|taking over this conversation)/.test(head.title)) continue; // a role or handoff session Podyum started itself
+    if (/^You are (working as "|taking over this conversation)/.test(head.title)) continue;
     out.push({ sessionId: f.sessionId, cwd: tilde(head.cwd), title: head.title, updatedAt: Math.round(f.mtimeMs), size: f.size });
   }
   return out;
 }
 
-/** Read one conversation in full. Undefined when no log has that id. */
 export async function readClaudeConversation(sessionId: string, home = os.homedir()): Promise<ParsedLog | undefined> {
   if (!SESSION_ID.test(sessionId)) return undefined;
   const found = (await logFiles(home)).find((f) => f.sessionId === sessionId);

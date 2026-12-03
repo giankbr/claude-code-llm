@@ -6,7 +6,6 @@ import type { SessionMeta, ThreadResponse } from "../protocol.ts";
 import { which } from "./catalog.ts";
 import { alive, notifications, sleep, TestDaemon, waitFor, type Item } from "./testing/harness.ts";
 
-// Real daemon processes on a private state dir (see testing/harness.ts).
 const running: TestDaemon[] = [];
 const dirs: string[] = [];
 function daemonOn(dir?: string): TestDaemon {
@@ -91,7 +90,6 @@ describe("MCP servers reach the agent", () => {
       const skipped = 'The MCP server "missing" was skipped: no-such-mcp-server-xyz was not found.';
       expect(notices(await first.thread(id))).toEqual([skipped]);
 
-      // A change applies to sessions started or woken after it, not to the running one.
       await first.setSettings({
         mcpServers: [
           { name: "good", command: "node", args: ["one", "two words"], env: { KEY: "value", OTHER: "x y" } },
@@ -121,18 +119,15 @@ describe("notifications", () => {
     await d.start();
     const blocked = async (id: string) => waitFor("blocked", async () => (await d.meta(id))?.agentState === "blocked");
 
-    // Nobody is looking: the permission notifies, with the tool's title.
     const a = await d.spawn("fake", { name: "Thread A" });
     await d.prompt(a.id, "hang");
     await blocked(a.id);
     await waitFor("needs-you notification", () => by(d.dir, "Thread A").length === 1);
     expect(by(d.dir, "Thread A")).toEqual(["Needs you: Run rm"]);
-    // The stop that follows is the user's own doing, and within 5 seconds anyway: nothing more.
     await sleep(300);
     await d.request({ type: "cancel", sessionId: a.id });
     await waitFor("stopped", async () => !(await d.thread(a.id)).state.activeTurn);
 
-    // A page shows thread B in front: nothing, for the permission and for the long turn.
     const b = await d.spawn("fake", { name: "Thread B" });
     await d.request({ type: "presence", visible: true, sessionId: b.id, page: "p1" });
     await d.prompt(b.id, "hang");
@@ -141,23 +136,19 @@ describe("notifications", () => {
     await waitFor("stopped", async () => !(await d.thread(b.id)).state.activeTurn);
     expect(await d.ask(b.id, "slow")).toBe("slow done");
 
-    // The page shows B, so thread C is not being looked at: its long turn notifies, its short one does not.
     const c = await d.spawn("fake", { name: 'Thread "C" \\ & \'co\'\n$(id)' });
     expect(await d.ask(c.id, "quick")).toBe("echo: quick");
     expect(await d.ask(c.id, "slow")).toBe("slow done");
     const titleC = `Thread "C" \\ & 'co' $(id)`;
     await waitFor("finished notification", () => by(d.dir, titleC).length === 1);
     expect(by(d.dir, titleC)).toEqual(["Finished"]);
-    // Again within 5 seconds: the per-thread limit holds it back.
     expect(await d.ask(c.id, "slow")).toBe("slow done");
 
-    // A hidden page is not looking, whatever thread it shows.
     const e = await d.spawn("fake", { name: "Thread E" });
     await d.request({ type: "presence", visible: false, sessionId: e.id, page: "p2" });
     expect(await d.ask(e.id, "slow")).toBe("slow done");
     await waitFor("finished notification", () => by(d.dir, "Thread E").length === 1);
 
-    // A long turn followed at once by a queued message is not finished yet: one notification, at the end.
     const q = await d.spawn("fake", { name: "Thread Q" });
     await d.prompt(q.id, "slow");
     expect(await d.prompt(q.id, "slow")).toEqual({ queued: true });
@@ -167,14 +158,12 @@ describe("notifications", () => {
     });
     await waitFor("finished notification", () => by(d.dir, "Thread Q").length === 1);
 
-    // Switched off in the settings.
     await d.setSettings({ notify: { needsYou: false, done: false } });
     const f = await d.spawn("fake", { name: "Thread F" });
     expect(await d.ask(f.id, "slow")).toBe("slow done");
     await d.prompt(f.id, "hang");
     await blocked(f.id);
     await d.request({ type: "cancel", sessionId: f.id });
-    // Only "done" back on.
     await d.setSettings({ notify: { done: true } });
     const g = await d.spawn("fake", { name: "Thread G" });
     await d.prompt(g.id, "hang");
@@ -213,20 +202,16 @@ describe("terminal for a thread", () => {
     expect(term.id).not.toBe(id);
     expect((await d.request<SessionMeta>({ type: "terminal", sessionId: id })).id).toBe(term.id);
     expect((await d.list()).filter((s) => s.attachedTo === id).map((s) => s.id)).toEqual([term.id]);
-    // The thread itself is not marked, and a plain terminal is not attached to anything.
     expect((await d.meta(id))!.attachedTo).toBeUndefined();
 
-    // It is a shell in the thread's folder.
     await d.request({ type: "send", sessionId: term.id, data: "echo here-$(basename \"$PWD\")-$((40+2))", enter: true });
     await waitFor("shell output", async () => (await d.request<string>({ type: "screen", sessionId: term.id })).includes("here-work-42"));
 
-    // A terminal is not a thread: it cannot have a terminal of its own or take thread requests.
     await expect(d.request({ type: "terminal", sessionId: term.id })).rejects.toThrow("That is a terminal, not a thread");
     await expect(d.request({ type: "terminal", sessionId: "t999" })).rejects.toThrow("No session t999");
     await expect(d.request({ type: "spawn", options: { agent: "fake", transport: "acp", attachedTo: id } })).rejects.toThrow("Only a terminal can be attached to a thread");
     await expect(d.request({ type: "spawn", options: { agent: "bash", attachedTo: "t999" } })).rejects.toThrow("No session t999");
 
-    // It ends: the thread hears nothing of it (no exit notice, no new turn).
     await d.request({ type: "send", sessionId: term.id, data: "exit 3", enter: true });
     await waitFor("terminal exit", async () => (await d.meta(term.id))?.status === "exited");
     await sleep(300);
@@ -235,13 +220,11 @@ describe("terminal for a thread", () => {
     expect(after.state.activeTurn).toBe(false);
     expect(after.state.queued).toEqual([]);
 
-    // The next request gets a new shell; the ended one is gone from the list.
     const next = await d.request<SessionMeta>({ type: "terminal", sessionId: id });
     expect(next.id).not.toBe(term.id);
     expect(next).toMatchObject({ attachedTo: id, status: "running" });
     expect((await d.list()).filter((s) => s.attachedTo === id).map((s) => s.id)).toEqual([next.id]);
 
-    // A terminal spawned with a parent as well still tells no one when it ends.
     const withParent = await d.request<SessionMeta>({ type: "spawn", options: { command: "/bin/sh", attachedTo: id, parentId: id, cwd: "/" } });
     expect(withParent).toMatchObject({ attachedTo: id, cwd: work });
     expect(withParent.parentId).toBeUndefined();
@@ -250,7 +233,6 @@ describe("terminal for a thread", () => {
     await sleep(300);
     expect((await d.thread(id)).items).toEqual(before.items);
 
-    // Ending the thread's agent leaves its terminal; removing the thread ends it.
     await d.request({ type: "kill", sessionId: id });
     await waitFor("agent exit", async () => (await d.meta(id))?.status === "exited");
     expect((await d.meta(next.id))?.status).toBe("running");
@@ -271,7 +253,6 @@ describe("terminal for a thread", () => {
     await waitFor("terminal exit", async () => (await d.meta(term.id))?.status === "exited");
     await sleep(200);
     expect((await d.thread(parent.id)).items.filter((i) => i.kind === "message")).toEqual([]);
-    // The lineage notice of round one is untouched: the child's own exit is delivered.
     await d.request({ type: "kill", sessionId: child.id, signal: "SIGKILL" });
     const t = await waitFor("exit notice", async () => {
       const r = await d.thread(parent.id);

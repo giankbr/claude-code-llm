@@ -23,7 +23,7 @@ describe("buildSidebarLines", () => {
     ];
     const { lines } = buildSidebarLines(items, 0);
     const text = lines.join("\n");
-    expect(text).toContain("herdr"); // group header
+    expect(text).toContain("herdr");
     expect(text).toContain("boss");
     expect(text).toContain("working · bash");
     expect(text).toContain("idle · bash");
@@ -36,7 +36,7 @@ describe("buildSidebarLines", () => {
     ];
     const { lines, selLine } = buildSidebarLines(items, 1);
     expect(lines[selLine]).toContain("b");
-    expect(lines[selLine]).toContain("▎"); // selection bar
+    expect(lines[selLine]).toContain("▎");
   });
 
   test("shows exit state for finished sessions", () => {

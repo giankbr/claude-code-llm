@@ -11,15 +11,8 @@ import {
 } from "../protocol.ts";
 import { PID_PATH, SOCKET_PATH, STATE_DIR } from "../paths.ts";
 
-/** Per-connection state: the function that removes this follow's listeners from the session. */
 type Follow = { off: () => void };
 
-/**
- * Forward a session's `data` and `exit` to `sink`; returns the function that
- * removes both listeners again, so a follow never leaks a listener on the
- * session (the daemon calls it when the connection closes). Shared by `logs`
- * and `ptyStream`, and unit-tested through this export.
- */
 export function followSession(session: Session, sink: (msg: Event) => void): () => void {
   const onData = (c: string) => sink({ event: "data", sessionId: session.id, chunk: c });
   const onExit = (code: number) => sink({ event: "exit", sessionId: session.id, exitCode: code });
@@ -56,8 +49,6 @@ class Daemon {
       follows.delete(sessionId);
     };
 
-    // A request with images is one line of many megabytes arriving in small
-    // chunks: collect the chunks and only join them once the line is complete.
     const parts: string[] = [];
     sock.on("data", (chunk: string) => {
       if (!chunk.includes("\n")) {
@@ -111,7 +102,6 @@ class Daemon {
           ok(session.snapshot(req.tail));
         }
         if (req.follow) {
-          // Structured sessions have no byte stream; followers still get the exit.
           unfollow(session.id);
           follows.set(session.id, { off: followSession(session, (m) => send(sock, m)) });
         }
@@ -126,12 +116,9 @@ class Daemon {
       case "ptyStream": {
         const session = this.need(req.sessionId);
         if (session instanceof AcpSession) throw new Error("Not a terminal session");
-        // Snapshot the screen and attach the listeners in the same tick: no byte
-        // between the snapshot and the first `data` event is lost or duplicated.
         ok(session.streamSnapshot());
         unfollow(session.id);
         follows.set(session.id, { off: followSession(session, (m) => send(sock, m)) });
-        // Already ended before the stream opened: tell the page so it closes the stream.
         if (session.status === "exited") send(sock, { event: "exit", sessionId: session.id, exitCode: session.exitCode ?? 0 });
         return;
       }
@@ -151,7 +138,6 @@ class Daemon {
       case "send": {
         const session = this.need(req.sessionId);
         if (session instanceof AcpSession) {
-          // A whole line is a message for the agent; raw keystrokes have no meaning here.
           if (!req.enter) throw new Error("Not a terminal session");
           session.prompt(req.data);
         } else {
@@ -282,23 +268,17 @@ class Daemon {
     });
 
     writeFileSync(PID_PATH, String(process.pid));
-    // One misbehaving agent (a broken pipe, a rejected request nobody awaited)
-    // must not end every other session with it.
     process.on("unhandledRejection", (err) => {
-      // eslint-disable-next-line no-console
       console.error("[podyum] unhandled rejection:", err);
     });
     process.on("uncaughtException", (err) => {
-      // eslint-disable-next-line no-console
       console.error("[podyum] uncaught exception:", err);
     });
     process.on("SIGINT", () => void this.shutdown());
     process.on("SIGTERM", () => void this.shutdown());
-    // eslint-disable-next-line no-console
     console.log(`[podyum] listening on ${SOCKET_PATH} (pid ${process.pid})`);
   }
 
-  /** If a stale socket exists, remove it; if a live daemon answers, refuse to start. */
   private async ensureSingleInstance(): Promise<void> {
     if (!existsSync(SOCKET_PATH)) return;
     const alive = await new Promise<boolean>((resolve) => {
@@ -318,7 +298,6 @@ class Daemon {
     this.closing = true;
     this.manager.killAll();
     this.server.close();
-    // Threads go to disk before the process ends; a stuck disk must not keep the daemon alive.
     await Promise.race([this.manager.flush().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 5000))]);
     rmSync(SOCKET_PATH, { force: true });
     rmSync(PID_PATH, { force: true });
@@ -326,11 +305,8 @@ class Daemon {
   }
 }
 
-// Only start a daemon when run as the entrypoint (`node daemon.ts`); importing
-// this module (e.g. a test using `followSession`) must not start one.
 if (import.meta.main) {
   new Daemon().start().catch((err) => {
-    // eslint-disable-next-line no-console
     console.error(`[podyum] failed: ${err instanceof Error ? err.message : err}`);
     process.exit(1);
   });

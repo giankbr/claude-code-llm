@@ -28,9 +28,9 @@ beforeAll(() => {
   put(repo, ".gitignore", "ignored/\n*.log\n");
   git("add", "-A");
   git("commit", "-q", "--no-verify", "-m", "init");
-  put(repo, "src/new.ts"); // untracked
-  put(repo, "ignored/big.bin"); // ignored
-  put(repo, "debug.log"); // ignored
+  put(repo, "src/new.ts");
+  put(repo, "ignored/big.bin");
+  put(repo, "debug.log");
   symlinkSync(outside, path.join(repo, "link-out"));
   symlinkSync(path.join(outside, "secret.txt"), path.join(repo, "secret-link.txt"));
   symlinkSync(path.join(repo, "README.md"), path.join(repo, "readme-link.md"));
@@ -50,11 +50,11 @@ describe("rankFiles", () => {
 
   test("a match in the file name ranks above a match in the folder part; shorter paths first", () => {
     expect(rankFiles(files, "app")).toEqual([
-      "src/app.ts", // name, 10
-      "lib/App.tsx", // name, 11 (case-insensitive)
-      "docs/application-notes.md", // name, 25
-      "app/readme.md", // folder, 13
-      "src/app/util.ts", // folder, 15
+      "src/app.ts",
+      "lib/App.tsx",
+      "docs/application-notes.md",
+      "app/readme.md",
+      "src/app/util.ts",
     ]);
   });
 
@@ -84,7 +84,6 @@ describe("findFiles", () => {
     expect(all).toContain(".gitignore");
     expect(all.some((f) => f.startsWith("ignored/") || f.endsWith(".log"))).toBe(false);
     expect(all.some((f) => f.startsWith(".git/"))).toBe(false);
-    // a symlink is listed as itself; nothing below a linked folder shows up
     expect(all.some((f) => f.includes("secret.txt"))).toBe(false);
     expect(await findFiles(repo, "APP")).toEqual(["src/app.ts", "src/app/util.ts"]);
   });
@@ -96,7 +95,6 @@ describe("findFiles", () => {
   test("outside git: a walk that skips .git, node_modules and hidden folders and follows no symlink", async () => {
     expect(await findFiles(plain, "")).toEqual([".env", "a.txt", "docs/guide.md"]);
     expect(await findFiles(plain, "guide")).toEqual(["docs/guide.md"]);
-    // with git missing, a repository is walked the same way
     const walked = await findFiles(path.join(repo, "src", "app"), "", { git: path.join(root, "no-git-here") });
     expect(walked).toEqual(["util.ts"]);
   });
@@ -116,7 +114,6 @@ describe("findFiles", () => {
     await expect(findFiles(path.join(plain, "a.txt"), "")).rejects.toThrow(FileInputError);
     await expect(findFiles(plain, "x".repeat(501))).rejects.toThrow("too long");
     await expect(findFiles(plain, ["a"])).rejects.toThrow(FileInputError);
-    // the query is only ever a filter, never a path
     expect(await findFiles(plain, "../outside")).toEqual([]);
   });
 });
@@ -130,7 +127,6 @@ describe("resolvePromptFiles", () => {
     ]);
     expect(await resolvePromptFiles(repo, undefined)).toEqual([]);
     expect(await resolvePromptFiles(repo, [])).toEqual([]);
-    // a link that stays inside is fine
     expect(await resolvePromptFiles(repo, ["readme-link.md"])).toEqual(["readme-link.md"]);
   });
 

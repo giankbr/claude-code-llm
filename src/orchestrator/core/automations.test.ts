@@ -34,10 +34,9 @@ test("a daily one runs once per day, after its time", () => {
   const a = { ...base, schedule: { kind: "daily" as const, at: "09:00" }, createdAt: at(7) };
   expect(isDue(a, at(8, 59))).toBe(false);
   expect(isDue(a, at(9))).toBe(true);
-  expect(isDue(a, at(17))).toBe(true); // the daemon was off at nine
+  expect(isDue(a, at(17))).toBe(true);
   expect(isDue({ ...a, lastRunAt: at(9, 1) }, at(17))).toBe(false);
   expect(nextRun({ ...a, lastRunAt: at(9, 1) }, at(17))).toBe(new Date(2026, 0, 11, 9).getTime());
-  // Made after today's time: it waits for tomorrow instead of running at once.
   expect(isDue({ ...a, createdAt: at(10) }, at(11))).toBe(false);
 });
 

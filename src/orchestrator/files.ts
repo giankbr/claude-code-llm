@@ -1,11 +1,3 @@
-/**
- * Files of a session's working folder: the list behind the `@` picker
- * (`GET /api/files`) and the check of the paths a prompt carries (see
- * CONTRACT.md, "Files in a prompt" and "HTTP additions").
- *
- * Everything is async (`execFile`, never a shell string) and nothing here
- * follows a path out of the working folder.
- */
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +11,6 @@ const CACHE_FOLDERS = 16;
 const GIT_TIMEOUT_MS = 15_000;
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 
-/** Bad input from the caller (bad path, missing folder, ...). Shown to the user as is. */
 export class FileInputError extends Error {
   constructor(message: string) {
     super(message);
@@ -27,14 +18,6 @@ export class FileInputError extends Error {
   }
 }
 
-// ---------------------------------------------------------------- ranking (pure)
-
-/**
- * Up to `limit` of `candidates` (paths with `/`) that contain `query`, ignoring
- * case. A match in the file name ranks above a match that needs the folder
- * part; within each group shorter paths come first, then alphabetical order.
- * An empty query returns the first `limit` candidates as they are.
- */
 export function rankFiles(candidates: readonly string[], query: string, limit = FILES_LIMIT): string[] {
   const q = query.trim().toLowerCase();
   if (!q) return candidates.slice(0, limit);
@@ -53,9 +36,6 @@ export function rankFiles(candidates: readonly string[], query: string, limit = 
   return [...inName, ...inPath].slice(0, limit);
 }
 
-// ---------------------------------------------------------------- candidates
-
-/** Tracked plus untracked-not-ignored files below `folder`, or null when it is not in a git repository (or git is missing). */
 function gitFiles(folder: string, git: string): Promise<string[] | null> {
   return new Promise((resolve) => {
     try {
@@ -72,7 +52,6 @@ function gitFiles(folder: string, git: string): Promise<string[] | null> {
         },
         (err, stdout) => {
           if (err) return resolve(null);
-          // git lists untracked files apart from tracked ones; one sorted list is what the picker shows.
           resolve([...new Set(String(stdout).split("\0").filter(Boolean))].sort());
         }
       );
@@ -82,11 +61,6 @@ function gitFiles(folder: string, git: string): Promise<string[] | null> {
   });
 }
 
-/**
- * Files below `folder` for a folder that is not a git repository: skips
- * `.git`, `node_modules` and hidden folders, does not follow symlinks, and
- * stops at `limit` files.
- */
 export async function walkFiles(folder: string, limit = WALK_LIMIT): Promise<string[]> {
   const out: string[] = [];
   const todo: string[] = [""];
@@ -96,7 +70,7 @@ export async function walkFiles(folder: string, limit = WALK_LIMIT): Promise<str
     try {
       entries = await fs.promises.readdir(path.join(folder, rel), { withFileTypes: true });
     } catch {
-      continue; // unreadable or gone meanwhile
+      continue;
     }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const e of entries) {
@@ -114,7 +88,6 @@ export async function walkFiles(folder: string, limit = WALK_LIMIT): Promise<str
 
 const cache = new Map<string, { at: number; files: Promise<string[]> }>();
 
-/** The candidate list of `folder`, cached for a few seconds. */
 export function listCandidates(folder: string, deps: { git?: string; now?: () => number } = {}): Promise<string[]> {
   const now = (deps.now ?? Date.now)();
   const hit = cache.get(folder);
@@ -123,12 +96,10 @@ export function listCandidates(folder: string, deps: { git?: string; now?: () =>
   cache.delete(folder);
   cache.set(folder, { at: now, files });
   while (cache.size > CACHE_FOLDERS) cache.delete(cache.keys().next().value!);
-  // A failed listing is not kept.
   files.catch(() => cache.delete(folder));
   return files;
 }
 
-/** `GET /api/files`: up to 50 paths of `folder` matching `query`. */
 export async function findFiles(folder: string, query: unknown, deps: { git?: string } = {}): Promise<string[]> {
   if (query !== undefined && query !== null && typeof query !== "string") throw new FileInputError("The search text must be text.");
   const q = typeof query === "string" ? query : "";
@@ -143,19 +114,11 @@ export async function findFiles(folder: string, query: unknown, deps: { git?: st
   return rankFiles(await listCandidates(folder, deps), q);
 }
 
-// ---------------------------------------------------------------- prompt files
-
 function inside(root: string, abs: string): boolean {
   const rel = path.relative(root, abs);
   return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
-/**
- * Check the `files` of a prompt: each a path relative to `folder` that exists
- * and stays inside it, also after symlinks are followed. Returns them
- * normalised (relative, `/`-separated, no duplicates). Throws a
- * `FileInputError` naming the first path that fails.
- */
 export async function resolvePromptFiles(folder: string, files: unknown): Promise<string[]> {
   if (files === undefined || files === null) return [];
   if (!Array.isArray(files)) throw new FileInputError("The files must be a list of paths.");

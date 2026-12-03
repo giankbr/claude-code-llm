@@ -1,9 +1,3 @@
-/**
- * Test helpers: a real daemon process on a private state dir, driven over its
- * socket, with fake agents in the catalog. Nothing here touches ~/.podyum,
- * and a daemon started here never shows a real notification: what it would
- * show is appended to `<dir>/notify.log`.
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -38,13 +32,11 @@ export async function waitFor<T>(what: string, check: () => T | undefined | fals
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The catalog for tests: `fake` accepts images, `plain` does not. */
 export const AGENTS = JSON.stringify({
   fake: { command: "node", args: [FAKE, "--images"], name: "Fake" },
   plain: { command: "node", args: [FAKE], name: "Plain" },
 });
 
-/** Environment of a daemon (or web server) under test. */
 export function testEnv(dir: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -58,7 +50,6 @@ export function testEnv(dir: string, extra: Record<string, string> = {}): NodeJS
   };
 }
 
-/** The notifications a daemon on `dir` would have shown. */
 export function notifications(dir: string): { title: string; text: string }[] {
   const file = path.join(dir, "notify.log");
   if (!existsSync(file)) return [];
@@ -86,7 +77,6 @@ export class TestDaemon {
     this.dir = dir;
   }
 
-  /** `env` reaches the agent processes too. */
   async start(env: Record<string, string> = {}): Promise<void> {
     const proc = spawn("node", [DAEMON], { stdio: "ignore", env: testEnv(this.dir, env) });
     this.proc = proc;
@@ -132,14 +122,12 @@ export class TestDaemon {
   settings = () => this.request<Settings>({ type: "getSettings" });
   setSettings = (settings: unknown) => this.request<Settings>({ type: "setSettings", settings });
 
-  /** A structured session of the given agent, once its agent is ready. */
   async spawn(agent = "fake", options: { name?: string; cwd?: string } = {}): Promise<SessionMeta> {
     const meta = await this.request<SessionMeta>({ type: "spawn", options: { agent, transport: "acp", cwd: options.cwd ?? this.dir, name: options.name } });
     await waitFor(`${meta.id} running`, async () => (await this.meta(meta.id))?.status === "running");
     return meta;
   }
 
-  /** Send a prompt and wait for the agent's answer to it. */
   async ask(id: string, text: string, files?: string[], images?: PromptImage[]): Promise<string> {
     await this.prompt(id, text, files, images);
     const t = await waitFor(`answer to "${text}"`, async () => {
@@ -151,7 +139,6 @@ export class TestDaemon {
     return (t.items.at(-1) as Item<"message">).text;
   }
 
-  /** Clean stop: the daemon flushes its threads and exits. Returns its exit code. */
   async shutdown(): Promise<number | null> {
     const proc = this.proc;
     if (!proc || proc.exitCode !== null || proc.signalCode !== null) return proc?.exitCode ?? null;
@@ -161,7 +148,6 @@ export class TestDaemon {
     return proc.exitCode;
   }
 
-  /** Make sure nothing is left: a clean stop when possible, else the hard way. */
   async stop(): Promise<void> {
     const proc = this.proc;
     if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;

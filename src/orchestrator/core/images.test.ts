@@ -24,7 +24,7 @@ describe("base64Size", () => {
     for (let n = 0; n < 40; n++) {
       const text = Buffer.alloc(n, 7).toString("base64");
       expect(base64Size(text)).toBe(n);
-      expect(base64Size(text.replace(/=+$/, ""))).toBe(n); // unpadded is fine too
+      expect(base64Size(text.replace(/=+$/, ""))).toBe(n);
     }
   });
 
@@ -73,7 +73,6 @@ describe("checkPromptImages", () => {
     expect(bad([{ mime: "image/png", data: data.slice(0, 20) + "!" + data.slice(21) }])).toBe("Image 1 is not valid base64.");
     expect(bad([{ mime: "image/png", data: data + "\n" }])).toBe("Image 1 is not valid base64.");
     expect(bad([{ mime: "image/png", data }, { mime: "image/png", data: "a" }])).toBe("Image 2 is not valid base64.");
-    // the bytes must be what the type says
     expect(bad([{ mime: "image/png", data: jpeg }])).toBe("Image 1 is not a PNG file.");
     expect(bad([{ mime: "image/jpeg", data }])).toBe("Image 1 is not a JPEG file.");
     expect(bad([{ mime: "image/webp", data: Buffer.from("<svg onload=alert(1)>").toString("base64") }])).toBe("Image 1 is not a WEBP file.");
@@ -103,7 +102,7 @@ describe("images in a thread", () => {
     expect(t.state().prompt).toEqual({ image: false });
     const rev = t.rev;
     t.setPromptImage(true);
-    expect(t.rev).toBeGreaterThan(rev); // the page sees it through the normal poll
+    expect(t.rev).toBeGreaterThan(rev);
     expect(t.state().prompt).toEqual({ image: true });
 
     expect(t.userTurns()).toBe(0);

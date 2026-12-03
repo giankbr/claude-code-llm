@@ -4,16 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import type { AgentInfo, Transport } from "../protocol.ts";
 
-/** Command that starts an agent (for ACP: an ACP server speaking on stdio). */
 export type Launch = { command: string; args: string[] };
 
-/** Adapter versions used with `npx` when the package is not installed locally. */
 export const CLAUDE_ACP_PKG = "@agentclientprotocol/claude-agent-acp";
 export const CLAUDE_ACP_VERSION = "0.113.0";
 export const CODEX_ACP_PKG = "@agentclientprotocol/codex-acp";
 export const CODEX_ACP_VERSION = "2.12.1";
 
-/** The repo's `node_modules/.bin`, resolved relative to this file. */
 const LOCAL_BIN = new URL("../../../node_modules/.bin/", import.meta.url).pathname;
 
 type Resolved = { launch: Launch } | { reason: string };
@@ -22,11 +19,6 @@ type Entry = {
   name: string;
   transport: Transport;
   resolve: () => Resolved | Promise<Resolved>;
-  /**
-   * Why the agent cannot be used although it is installed (not signed in), or
-   * undefined. Only the catalog list asks; launching does not, so a stale
-   * answer never blocks a start that would work.
-   */
   signedOut?: () => Promise<string | undefined>;
   detail?: () => string | undefined;
   login?: string;
@@ -41,7 +33,6 @@ function isExecutable(file: string): boolean {
   }
 }
 
-/** Absolute path of `bin` on PATH, or null. */
 export function which(bin: string, envPath = process.env.PATH || ""): string | null {
   if (bin.includes("/")) return isExecutable(bin) ? bin : null;
   for (const dir of envPath.split(path.delimiter)) {
@@ -52,7 +43,6 @@ export function which(bin: string, envPath = process.env.PATH || ""): string | n
   return null;
 }
 
-/** An npm ACP adapter: the locally installed bin when present, else `npx -y <pkg>@<pinned>`. */
 function npmAdapter(bin: string, pkg: string, version: string): Resolved {
   const local = path.join(LOCAL_BIN, bin);
   if (isExecutable(local)) return { launch: { command: local, args: [] } };
@@ -63,15 +53,13 @@ function npmAdapter(bin: string, pkg: string, version: string): Resolved {
   return { reason: `${pkg} is not installed and npx was not found` };
 }
 
-/** `gemini --help` output per binary path; old versions have no ACP flag. */
 const geminiHelp = new Map<string, Promise<string>>();
 
 async function resolveGemini(): Promise<Resolved> {
   const bin = which("gemini");
   if (!bin) return { reason: "gemini is not installed" };
-  // Keyed by the real file and its mtime, so an upgraded CLI is noticed without a daemon restart.
   let key = bin;
-  try { const real = realpathSync(bin); key = `${real}:${statSync(real).mtimeMs}`; } catch { /* keep the path */ }
+  try { const real = realpathSync(bin); key = `${real}:${statSync(real).mtimeMs}`; } catch {  }
   let help = geminiHelp.get(key);
   if (!help) {
     help = new Promise<string>((resolve) => {
@@ -86,7 +74,6 @@ async function resolveGemini(): Promise<Resolved> {
   return { reason: "this gemini version is too old (no --acp); update it" };
 }
 
-/** The environment for one Claude account: its config folder, or none for the default account. */
 function profileEnv(configDir?: string): NodeJS.ProcessEnv {
   const env = { ...process.env };
   if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
@@ -98,13 +85,6 @@ export const CLAUDE_SIGNED_OUT = "Not signed in. Run `claude auth login` in a te
 const SIGN_IN_CACHE_MS = 60_000;
 const SIGN_IN_TIMEOUT_MS = 3_000;
 
-/**
- * True only when the `claude` CLI at `bin` says it is signed out:
- * `claude auth status --json` exits with 1 and prints `"loggedIn": false`
- * (checked against Claude Code 2.1). A missing or slow CLI, another exit code
- * or other output all mean "unknown", which counts as signed in — a real
- * launch then decides.
- */
 export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS, configDir?: string): Promise<boolean> {
   return new Promise((resolve) => {
     try {
@@ -132,7 +112,6 @@ export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS, con
 
 const signInChecks = new Map<string, { at: number; signedOut: Promise<boolean> }>();
 
-/** `claudeSignedOut` for the `claude` on PATH (and one profile folder), cached for about a minute. */
 function claudeSignedOutCached(configDir?: string): Promise<boolean> {
   const bin = which("claude");
   if (!bin) return Promise.resolve(false);
@@ -144,7 +123,6 @@ function claudeSignedOutCached(configDir?: string): Promise<boolean> {
   return signedOut;
 }
 
-/** The account email recorded in a Claude config file, or undefined. */
 function claudeAccount(file: string): string | undefined {
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8")) as { oauthAccount?: { emailAddress?: unknown } };
@@ -160,11 +138,6 @@ export type ClaudeProfile = { id: string; dir: string };
 const SHELL_FILES = [".zshenv", ".zprofile", ".zshrc", ".bash_profile", ".bashrc", ".profile"];
 const PROFILE_ALIAS = /^\s*alias\s+([A-Za-z][\w-]*)=(['"])\s*CLAUDE_CONFIG_DIR=(\S+)\s+claude\s*\2\s*(?:#.*)?$/;
 
-/**
- * Extra Claude accounts set up the usual way: a shell alias such as
- * `alias claude2='CLAUDE_CONFIG_DIR=$HOME/.claude-work claude'`. The alias name
- * becomes the agent id. Aliases whose folder does not exist are skipped.
- */
 export function claudeProfiles(text: string, home: string, taken: ReadonlySet<string> = new Set()): ClaudeProfile[] {
   const out: ClaudeProfile[] = [];
   const seen = new Set<string>();
@@ -183,12 +156,11 @@ export function claudeProfiles(text: string, home: string, taken: ReadonlySet<st
 }
 
 function profileEntries(taken: ReadonlySet<string>): Entry[] {
-  // `PODYUM_CLAUDE_PROFILES=off` keeps the catalog independent of this machine's shell files (tests).
   if (process.env.PODYUM_CLAUDE_PROFILES === "off") return [];
   const home = os.homedir();
   let text = "";
   for (const name of SHELL_FILES) {
-    try { text += readFileSync(path.join(home, name), "utf8") + "\n"; } catch { /* not there */ }
+    try { text += readFileSync(path.join(home, name), "utf8") + "\n"; } catch {  }
   }
   return claudeProfiles(text, home, taken).map((p): Entry => {
     const n = /^claude[-_]?(\d+)$/i.exec(p.id);
@@ -196,7 +168,6 @@ function profileEntries(taken: ReadonlySet<string>): Entry[] {
       id: p.id,
       name: n ? `Claude ${n[1]}` : `Claude (${p.id})`,
       transport: "acp",
-      // The adapter is the same; only the config folder differs, passed through env(1).
       resolve: () => {
         const r = npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION);
         if ("reason" in r) return r;
@@ -214,8 +185,6 @@ const BUILT_IN: Entry[] = [
     id: "claude",
     name: "Claude",
     transport: "acp",
-    // "Claude" is always the default account. A CLAUDE_CONFIG_DIR inherited from the
-    // shell that started Podyum would silently turn it into another profile, so it is dropped.
     resolve: () => {
       const r = npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION);
       if ("reason" in r || !process.env.CLAUDE_CONFIG_DIR) return r;
@@ -248,12 +217,6 @@ const BUILT_IN: Entry[] = [
   },
 ];
 
-/**
- * Extra or replacement ACP agents from the `PODYUM_ACP_AGENTS` env var:
- * a JSON object `{ "<id>": { "command": string, "args"?: string[], "name"?: string } }`.
- * Used by tests to run a fake agent through the real daemon path, and usable
- * to try an agent that is not in the built-in list.
- */
 function overrides(): Entry[] {
   const raw = process.env.PODYUM_ACP_AGENTS;
   if (!raw) return [];
@@ -277,23 +240,19 @@ function entries(): Entry[] {
   const replaced = new Set(extra.map((e) => e.id));
   const base = BUILT_IN.filter((e) => !replaced.has(e.id));
   const taken = new Set([...BUILT_IN.map((e) => e.id), ...replaced]);
-  // Claude profiles sit right after Claude itself.
   const at = base.findIndex((e) => e.id === "claude") + 1;
   return [...base.slice(0, at), ...profileEntries(taken), ...base.slice(at), ...extra];
 }
 
 let onlyClaude: string | undefined;
-/** Use one Claude account for everything (its agent id), or every account found when undefined. */
 export function pinClaudeAccount(id?: string): void {
   onlyClaude = id || undefined;
 }
 const isClaude = (e: Entry): boolean => e.id === "claude" || e.login !== undefined;
-/** The one Claude account in use, when the pinned id names an account that exists. */
 function pinnedClaude(list: Entry[]): Entry | undefined {
   return onlyClaude ? list.find((e) => e.id === onlyClaude && isClaude(e)) : undefined;
 }
 
-/** The catalog with availability, for `GET /api/agents`. */
 export async function listAgents(): Promise<AgentInfo[]> {
   const all = entries();
   const pin = pinnedClaude(all);
@@ -321,12 +280,10 @@ export async function listAgents(): Promise<AgentInfo[]> {
   );
 }
 
-/** Launch command of an ACP agent. Throws with a message for the user when it cannot be started. */
 export async function resolveAcpLaunch(id: string): Promise<Launch> {
   const all = entries();
   let entry = all.find((e) => e.id === id);
   if (!entry) throw new Error(`Unknown agent "${id}"`);
-  // With one account pinned, a thread or role of another Claude account runs on the pinned one.
   const pin = pinnedClaude(all);
   if (pin && isClaude(entry)) entry = pin;
   if (entry.transport !== "acp") throw new Error(`${entry.name} does not support structured sessions`);

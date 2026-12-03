@@ -12,7 +12,6 @@ import {
 } from "./protocol.ts";
 import { daemonEntry, SOCKET_PATH } from "./paths.ts";
 
-/** Error message of a request whose daemon connection closed before the answer. */
 export const DAEMON_GONE = "The daemon connection closed";
 
 let reqCounter = 0;
@@ -21,18 +20,14 @@ function nextReqId(): string {
   return `r${Date.now()}-${reqCounter}`;
 }
 
-// Active daemon socket. Overridden (to a local SSH-forwarded socket) for a
-// remote machine; `remoteMode` then stops us from spawning a local daemon.
 let activeSocket = SOCKET_PATH;
 let remoteMode = false;
 
-/** Point the client at a different socket (e.g. an SSH-forwarded remote daemon). */
 export function useSocket(sock: string): void {
   activeSocket = sock;
   remoteMode = true;
 }
 
-/** Thin NDJSON client over the daemon's unix socket. */
 export class OrchestratorClient {
   private readonly sock: net.Socket;
 
@@ -49,14 +44,12 @@ export class OrchestratorClient {
     });
   }
 
-  /** Send a request and resolve with its single response. */
   request<T = unknown>(req: RequestBody): Promise<T> {
     const id = nextReqId();
     const full = { ...req, id } as Request;
     return new Promise<T>((resolve, reject) => {
       if (this.sock.destroyed) return reject(new Error(DAEMON_GONE));
       let buf = "";
-      // A daemon that goes away mid-request must fail the request, not leave it waiting forever.
       const onClose = () => { this.sock.off("data", onData); reject(new Error(DAEMON_GONE)); };
       const onData = (chunk: string) => {
         buf += chunk;
@@ -79,15 +72,10 @@ export class OrchestratorClient {
     });
   }
 
-  /** True once the socket has closed; a new client is needed after that. */
   get closed(): boolean {
     return this.sock.destroyed;
   }
 
-  /**
-   * Send a follow request: resolves with the initial snapshot, then calls
-   * `onEvent` for every streamed event until the connection is closed.
-   */
   follow(
     req: { sessionId: string; tail?: number },
     onEvent: (e: Event) => void
@@ -117,11 +105,6 @@ export class OrchestratorClient {
     });
   }
 
-  /**
-   * Send a follow-style request on this (ideally dedicated) connection: resolve
-   * with the ack data, then call `onEvent` for every streamed event until the
-   * connection closes. Like `follow`, but for any request type and any ack shape.
-   */
   followRequest<T>(req: RequestBody, onEvent: (e: Event) => void): Promise<T> {
     const id = nextReqId();
     const full = { ...req, id } as Request;
@@ -148,7 +131,6 @@ export class OrchestratorClient {
     });
   }
 
-  /** Run `cb` once when the underlying socket closes (e.g. the daemon went away). */
   onClose(cb: () => void): void {
     this.sock.once("close", cb);
   }
@@ -158,7 +140,6 @@ export class OrchestratorClient {
   }
 }
 
-/** True if a daemon answers a ping within `timeoutMs`. */
 export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
   if (!remoteMode && !existsSync(activeSocket)) return false;
   try {
@@ -174,10 +155,8 @@ export async function isDaemonRunning(timeoutMs = 500): Promise<boolean> {
   }
 }
 
-/** Start the daemon detached (under Node, for node-pty) and wait until it answers. */
 export async function ensureDaemon(): Promise<void> {
   if (await isDaemonRunning()) return;
-  // Never spawn a local daemon for a remote machine — the tunnel must reach one.
   if (remoteMode) {
     throw new Error("remote daemon not reachable — is `podyum daemon start` running there?");
   }

@@ -4,7 +4,6 @@ import XtermHeadless from "@xterm/headless";
 import XtermSerialize from "@xterm/addon-serialize";
 import type { AgentState, GitInfo, SessionMeta, SessionStatus } from "../protocol.ts";
 
-// @xterm/* are CJS; pull the ctors off the default export.
 const { Terminal } = XtermHeadless as unknown as { Terminal: new (opts: unknown) => XtermTerminal };
 const { SerializeAddon } = XtermSerialize as unknown as { SerializeAddon: new () => XtermSerializeAddon };
 
@@ -16,11 +15,8 @@ type XtermTerminal = {
 };
 type XtermSerializeAddon = { serialize(opts?: { scrollback?: number }): string };
 
-const MAX_BUFFER = 256 * 1024; // keep the last 256KB of PTY output per session
+const MAX_BUFFER = 256 * 1024;
 
-// Herdr-style agent status protocol: ESC ] 7501 ; <params> ST
-// e.g. \e]7501;state=blocked:app=my-agent\e\\  (ST = ESC \ or BEL)
-// eslint-disable-next-line no-control-regex
 const OSC_7501 = /\x1b\]7501;([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
 const OSC_7501_START = "\x1b]7501;";
 
@@ -42,17 +38,12 @@ export type SessionSpec = {
   name?: string;
   parentId?: string;
   git?: GitInfo;
-  /** The thread this is the helper terminal of. */
   attachedTo?: string;
   cols: number;
   rows: number;
   env: NodeJS.ProcessEnv;
 };
 
-/**
- * One agent running inside a PTY. Emits `data` (string chunk), `exit` (code),
- * and `status` (SessionStatus). Buffers recent output for late subscribers.
- */
 export class AgentSession extends EventEmitter {
   readonly transport = "pty" as const;
   readonly id: string;
@@ -63,28 +54,22 @@ export class AgentSession extends EventEmitter {
   name?: string;
   readonly parentId?: string;
   readonly git?: GitInfo;
-  /** The thread this is the helper terminal of (see CONTRACT.md, "Terminal for a thread"). */
   readonly attachedTo?: string;
   readonly createdAt = Date.now();
 
   status: SessionStatus = "starting";
   exitCode?: number;
   lastDataAt?: number;
-  /** Last self-reported state via OSC 7501 (working/done/blocked/idle). */
   agentState?: AgentState;
-  /** The user pinned/archived this session (for the life of the session). */
   pinned?: boolean;
   archived?: boolean;
 
-  /** Current terminal size, so a stream can redraw the screen at the right dimensions. */
   private cols: number;
   private rows: number;
 
   private readonly term: pty.IPty;
   private buffer = "";
-  /** Holds an OSC 7501 fragment split across PTY chunks. */
   private oscPending = "";
-  /** Headless terminal emulator — renders a faithful screen for previews. */
   private readonly emu: XtermTerminal;
   private readonly ser: XtermSerializeAddon;
 
@@ -117,7 +102,7 @@ export class AgentSession extends EventEmitter {
 
     this.term.onData((chunk) => {
       this.lastDataAt = Date.now();
-      this.emu.write(chunk); // feed the emulator the true stream
+      this.emu.write(chunk);
       const clean = this.extractOsc(chunk);
       if (!clean) return;
       this.buffer += clean;
@@ -139,11 +124,9 @@ export class AgentSession extends EventEmitter {
     try {
       this.emu.dispose();
     } catch {
-      // ignore
     }
   }
 
-  /** Strip any complete OSC 7501 sequences (applying them) and return the rest. */
   private extractOsc(chunk: string): string {
     let data = this.oscPending + chunk;
     this.oscPending = "";
@@ -154,7 +137,6 @@ export class AgentSession extends EventEmitter {
       return "";
     });
 
-    // Hold a trailing, still-incomplete sequence until the next chunk.
     const start = data.lastIndexOf(OSC_7501_START);
     if (start !== -1 && !/\x07|\x1b\\/.test(data.slice(start))) {
       this.oscPending = data.slice(start);
@@ -163,7 +145,6 @@ export class AgentSession extends EventEmitter {
     return data;
   }
 
-  /** Parse `state=blocked:app=foo` and update the reported agent state. */
   private applyOsc(params: string): void {
     for (const part of params.split(":")) {
       const eq = part.indexOf("=");
@@ -195,11 +176,9 @@ export class AgentSession extends EventEmitter {
       this.term.resize(cols, rows);
       this.emu.resize(cols, rows);
     } catch {
-      // terminal may have exited
     }
   }
 
-  /** Faithfully rendered current screen (emulator output), for previews. */
   screen(): string {
     try {
       return this.ser.serialize({ scrollback: 400 });
@@ -208,15 +187,10 @@ export class AgentSession extends EventEmitter {
     }
   }
 
-  /**
-   * The screen as escape sequences that redraw it, with the current size, for a
-   * terminal stream's first event. Every `data` chunk after it continues from here.
-   */
   streamSnapshot(): { d: string; cols: number; rows: number } {
     return { d: this.screen(), cols: this.cols, rows: this.rows };
   }
 
-  /** Set the pin/archive flags (undefined leaves one as it is). */
   flag(pinned?: boolean, archived?: boolean): void {
     if (pinned !== undefined) this.pinned = pinned;
     if (archived !== undefined) this.archived = archived;
@@ -226,23 +200,19 @@ export class AgentSession extends EventEmitter {
     try {
       this.term.kill(signal);
     } catch {
-      // already gone
     }
-    // Interactive shells/agents may ignore SIGTERM; escalate to SIGKILL.
     if (signal !== "SIGKILL") {
       setTimeout(() => {
         if (this.status !== "exited") {
           try {
             this.term.kill("SIGKILL");
           } catch {
-            // already gone
           }
         }
       }, 2000).unref();
     }
   }
 
-  /** Buffered output; `tail` limits to the last N characters. */
   snapshot(tail?: number): string {
     if (tail && tail > 0 && this.buffer.length > tail) {
       return this.buffer.slice(this.buffer.length - tail);

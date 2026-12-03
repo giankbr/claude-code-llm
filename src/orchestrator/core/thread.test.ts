@@ -270,21 +270,19 @@ describe("stop reasons", () => {
 describe("rev and since", () => {
   test("snapshot(since) returns only items appended or changed after that rev", () => {
     const t = new Thread();
-    t.startTurn("go"); // rev 1
-    t.apply({ sessionUpdate: "tool_call", toolCallId: "c1", title: "Read" }); // rev 2
-    t.apply(agent("hi")); // rev 3
+    t.startTurn("go");
+    t.apply({ sessionUpdate: "tool_call", toolCallId: "c1", title: "Read" });
+    t.apply(agent("hi"));
     const seen = t.snapshot();
     expect(seen.rev).toBe(3);
     expect(seen.items.map((i) => i.id)).toHaveLength(3);
     expect(t.snapshot(3).items).toEqual([]);
 
-    t.apply({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed" }); // rev 4
+    t.apply({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed" });
     const next = t.snapshot(seen.rev);
     expect(next.rev).toBe(4);
     expect(next.items.map((i) => [i.id, i.rev])).toEqual([["c1", 4]]);
-    // Order in the full list is still append order.
     expect(t.snapshot(0).items.map((i) => i.kind)).toEqual(["message", "tool", "message"]);
-    // Every rev is unique and at most the session rev.
     const revs = t.items.map((i) => i.rev);
     expect(new Set(revs).size).toBe(revs.length);
     expect(Math.max(...revs)).toBe(t.rev);
@@ -397,7 +395,7 @@ describe("queue", () => {
     t.clearQueue();
     expect(t.state().queued).toEqual([]);
     const rev = t.rev;
-    t.clearQueue(); // nothing to clear: no change
+    t.clearQueue();
     expect(t.rev).toBe(rev);
   });
 
@@ -505,11 +503,9 @@ describe("serialise / restore", () => {
     const seen = live.rev;
     const back = roundTrip(live);
     expect(back.rev).toBeGreaterThanOrEqual(seen + RESTORE_REV_JUMP);
-    // A page that polls with the rev it saw before the restart gets exactly the settled items.
     const changed = back.snapshot(seen).items;
     expect(changed.map((i) => i.id).sort()).toEqual([live.items.at(-1)!.id, "c1", only(live, "permission")[0]!.id].sort());
     expect(changed.every((i) => i.rev > seen + RESTORE_REV_JUMP)).toBe(true);
-    // Untouched items keep their rev.
     expect(back.items[0]!.rev).toBe(live.items[0]!.rev);
   });
 

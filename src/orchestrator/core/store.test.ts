@@ -21,7 +21,6 @@ function record(id: string, thread = new Thread(), extra: Partial<StoredSession[
   };
 }
 
-/** A store over a map of live records, counting how often each session is asked for. */
 function setup(debounceMs = 30) {
   const dir = freshDir();
   const live = new Map<string, StoredSession>();
@@ -53,7 +52,7 @@ describe("ThreadStore", () => {
       version: 1,
       sessions: [{ id: "t1", agent: "fake", cwd: "/tmp", createdAt: 1, name: "demo", title: "Greeting" }],
     });
-    expect(readdirSync(dir).sort()).toEqual(["index.json", "t1.json"]); // no temp file left
+    expect(readdirSync(dir).sort()).toEqual(["index.json", "t1.json"]);
 
     const loaded = new ThreadStore(dir, () => undefined, { log: () => {} }).load();
     expect(loaded).toHaveLength(1);
@@ -97,19 +96,16 @@ describe("ThreadStore", () => {
     await store.flush("t1");
     await store.flush("t2");
 
-    // pending: the timer has not fired yet
     store.schedule("t1");
     await store.remove("t1");
     await sleep(80);
     expect(existsSync(path.join(dir, "t1.json"))).toBe(false);
 
-    // running: the write was started and the removal comes right behind it
     const writing = store.flush("t2");
     const removing = store.remove("t2");
     await Promise.all([writing, removing]);
     expect(existsSync(path.join(dir, "t2.json"))).toBe(false);
 
-    // late changes of a removed session are ignored
     const before = asked.length;
     store.schedule("t1");
     await store.flush("t2");
@@ -154,15 +150,15 @@ describe("ThreadStore", () => {
     const good = JSON.stringify(record("t2"));
     writeFileSync(path.join(dir, "t2.json"), good);
     writeFileSync(path.join(dir, "t10.json"), JSON.stringify(record("t10")));
-    writeFileSync(path.join(dir, "t3.json"), good.slice(0, good.length / 2)); // half-written
-    writeFileSync(path.join(dir, "t4.json"), ""); // empty
-    writeFileSync(path.join(dir, "t5.json"), JSON.stringify({ ...record("t5"), version: 2 })); // from a newer podyum
-    writeFileSync(path.join(dir, "t6.json"), JSON.stringify(record("t9"))); // wrong id inside
-    writeFileSync(path.join(dir, "t8.json"), JSON.stringify({ version: 1, meta: { id: "t8" } })); // no agent, no thread
+    writeFileSync(path.join(dir, "t3.json"), good.slice(0, good.length / 2));
+    writeFileSync(path.join(dir, "t4.json"), "");
+    writeFileSync(path.join(dir, "t5.json"), JSON.stringify({ ...record("t5"), version: 2 }));
+    writeFileSync(path.join(dir, "t6.json"), JSON.stringify(record("t9")));
+    writeFileSync(path.join(dir, "t8.json"), JSON.stringify({ version: 1, meta: { id: "t8" } }));
     writeFileSync(path.join(dir, "notes.json"), "{}");
     writeFileSync(path.join(dir, "index.json"), "{{{ broken");
     writeFileSync(path.join(dir, "t2.json.123.1.tmp"), "{\"half\":");
-    mkdirSync(path.join(dir, "t11.json")); // a folder where a file should be
+    mkdirSync(path.join(dir, "t11.json"));
 
     const logs: string[] = [];
     const store = new ThreadStore(dir, () => undefined, { log: (l) => logs.push(l) });
@@ -174,8 +170,7 @@ describe("ThreadStore", () => {
     }
     expect(logs.find((l) => l.includes("t5.json"))).toContain("unknown version 2");
     expect(existsSync(path.join(dir, "t2.json.123.1.tmp"))).toBe(false);
-    expect(existsSync(path.join(dir, "t3.json"))).toBe(true); // left for the owner to look at
-    // Skipped files still hold their ids.
+    expect(existsSync(path.join(dir, "t3.json"))).toBe(true);
     expect(store.highestId).toBe(11);
   });
 
@@ -190,7 +185,7 @@ describe("ThreadStore", () => {
   test("a write that fails is logged and does not break later writes", async () => {
     const { dir, live, logs, store, read } = setup();
     live.set("t1", record("t1"));
-    mkdirSync(path.join(dir, "t1.json"), { recursive: true }); // rename onto a folder fails
+    mkdirSync(path.join(dir, "t1.json"), { recursive: true });
     await store.flush("t1");
     expect(logs.some((l) => l.includes("could not save thread t1"))).toBe(true);
     expect(readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);

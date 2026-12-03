@@ -1,5 +1,3 @@
-// Restore the executable bit on node-pty's spawn-helper binaries.
-// Bun's installer drops it, which makes PTY spawns fail with "posix_spawnp failed".
 import { chmodSync, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -14,7 +12,6 @@ for (const dir of readdirSync(prebuilds)) {
       chmodSync(helper, 0o755);
       fixed++;
     } catch {
-      // ignore
     }
   }
 }

@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { claudeSignedOut } from "./catalog.ts";
 
-// Stand-ins for the `claude` CLI: the real one is never asked to do anything here.
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-cat-")));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -27,15 +26,11 @@ describe("claudeSignedOut", () => {
   });
 
   test("anything unclear counts as signed in: the launch decides", async () => {
-    // an old CLI that does not know the command
     expect(await claudeSignedOut(cli(`echo "error: unknown command 'auth'" >&2\nexit 1`))).toBe(false);
-    // exit code 1 for another reason
     expect(await claudeSignedOut(cli(`echo '{"loggedIn": true}'\nexit 1`))).toBe(false);
-    // loggedIn false but a different exit code
     expect(await claudeSignedOut(cli(`echo '{"loggedIn": false}'\nexit 2`))).toBe(false);
     expect(await claudeSignedOut(cli(`echo '{"loggedIn": false}'\nexit 0`))).toBe(false);
     expect(await claudeSignedOut(cli(`echo 'null'\nexit 1`))).toBe(false);
-    // missing binary
     expect(await claudeSignedOut(path.join(dir, "no-such-claude"))).toBe(false);
   });
 

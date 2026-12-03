@@ -26,7 +26,6 @@ describe("snippet", () => {
     expect(s.length).toBeLessThanOrEqual(SNIPPET_CHARS + 2);
     expect(s.length).toBeGreaterThan(100);
     expect(s).not.toContain("\n");
-    // whole words at both ends
     expect(s).toMatch(/^…alpha /);
     expect(s).toMatch(/ omega…$/);
   });
@@ -95,7 +94,7 @@ describe("searchItems / searchThreads", () => {
     expect(capped).toHaveLength(50);
     expect(capped[0]!.id).toBe("t30");
     expect(capped.filter((h) => h.id === "t30")).toHaveLength(3);
-    expect(capped.filter((h) => h.id === "t14")).toHaveLength(2); // the last thread that fits is cut at the limit
+    expect(capped.filter((h) => h.id === "t14")).toHaveLength(2);
   });
 
   test("a query that is too short or too long finds nothing", async () => {

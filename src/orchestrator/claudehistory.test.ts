@@ -26,10 +26,10 @@ describe("parseLog", () => {
       "user:fix the\nlogin bug",
       "agent:Looking.",
       "tool:Read:read:completed:src/login.ts",
-      "tool:Bash:execute:failed:bun test", // no result in the log
+      "tool:Bash:execute:failed:bun test",
       "agent:Done.",
     ]);
-    expect(p.firstAt).toBe(Date.parse("2026-01-01T00:00:01Z")); // the injected first line does not count
+    expect(p.firstAt).toBe(Date.parse("2026-01-01T00:00:01Z"));
     expect(p.lastAt).toBe(Date.parse("2026-01-01T00:00:06Z"));
     expect(new Set(p.items.map((i) => i.id)).size).toBe(p.items.length);
     expect(p.dropped).toBe(0);
@@ -52,8 +52,8 @@ describe("the logs on disk", () => {
   const dir = path.join(home, ".claude", "projects", "-work-app");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, `${ID}.jsonl`), log.join("\n"));
-  writeFileSync(path.join(dir, "22222222-2222-3333-4444-555555555555.jsonl"), line({ type: "user", isMeta: true, cwd: "/work/app", message: { content: "x" } })); // nothing typed
-  writeFileSync(path.join(dir, "notes.jsonl"), log.join("\n")); // not a session id
+  writeFileSync(path.join(dir, "22222222-2222-3333-4444-555555555555.jsonl"), line({ type: "user", isMeta: true, cwd: "/work/app", message: { content: "x" } }));
+  writeFileSync(path.join(dir, "notes.jsonl"), log.join("\n"));
 
   test("lists conversations the user took part in", async () => {
     const list = await listClaudeConversations(80, home);

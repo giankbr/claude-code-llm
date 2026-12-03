@@ -1,19 +1,11 @@
-/**
- * Shared plumbing of the workspace routes (see `workspace.ts`): the process
- * runner and the check that keeps a request path inside the working folder.
- *
- * Everything is async (`execFile`, never a shell string).
- */
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { GitInputError } from "./gitapi.ts";
 import type { OpenDeps } from "./openapp.ts";
 
-/** Binaries to run. Tests point them at fakes; defaults come from PATH. */
 export type WorkspaceDeps = { git?: string; gh?: string; open?: OpenDeps };
 
-/** A file or folder that is not there. Maps to HTTP 404. */
 export class WorkspaceNotFound extends Error {
   constructor(message: string) {
     super(message);
@@ -22,17 +14,12 @@ export class WorkspaceNotFound extends Error {
 }
 
 export type Run = {
-  /** Exit code; null when the process did not run or was killed. */
   code: number | null;
   out: Buffer;
-  /** `out` as UTF-8 text. */
   stdout: string;
   stderr: string;
-  /** The binary was not found. */
   missing: boolean;
-  /** Killed by the timeout or by the abort signal. */
   timedOut: boolean;
-  /** Output was larger than maxBuffer. */
   overflow: boolean;
 };
 
@@ -47,11 +34,6 @@ export type RunOptions = {
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-/**
- * Variables that would point git at another repository, index or work tree.
- * The server may have been started from inside a git hook or alias; none of
- * them may leak into the commands run here.
- */
 const GIT_REDIRECTS = [
   "GIT_DIR",
   "GIT_WORK_TREE",
@@ -69,7 +51,6 @@ function childEnv(extra: Record<string, string> | undefined): NodeJS.ProcessEnv 
   return { ...env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1", NO_COLOR: "1", LC_ALL: "C", ...extra };
 }
 
-/** Run `bin args` and resolve with what happened. Never rejects. */
 export function run(bin: string, args: string[], opts: RunOptions): Promise<Run> {
   return new Promise((resolve) => {
     const done = (r: Partial<Run>) => {
@@ -96,7 +77,6 @@ export function run(bin: string, args: string[], opts: RunOptions): Promise<Run>
           const errOut = Buffer.isBuffer(stderr) ? stderr.toString("utf8") : String(stderr ?? "");
           if (!err) return done({ code: 0, out, stderr: errOut });
           const e = err as NodeJS.ErrnoException & { killed?: boolean };
-          // A missing cwd also reports ENOENT; only call the binary missing when the folder is there.
           const missing = e.code === "ENOENT" && fs.existsSync(opts.cwd);
           const overflow = e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
           const aborted = e.name === "AbortError" || e.code === "ABORT_ERR" || !!opts.signal?.aborted;
@@ -114,7 +94,6 @@ export function run(bin: string, args: string[], opts: RunOptions): Promise<Run>
 
 export const READ_ENV = { GIT_OPTIONAL_LOCKS: "0" };
 
-/** Root of the repository containing `cwd`, or null (not a repository, git missing, folder gone). */
 export async function topLevel(git: string, cwd: string, signal?: AbortSignal): Promise<string | null> {
   const r = await run(git, ["rev-parse", "--show-toplevel"], { cwd, env: READ_ENV, signal });
   const out = r.stdout.replace(/\r?\n$/, "");
@@ -139,8 +118,6 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
   return out;
 }
 
-// ---------------------------------------------------------------- paths
-
 export function inside(root: string, abs: string): boolean {
   const rel = path.relative(root, abs);
   return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
@@ -153,19 +130,11 @@ function hasGitDir(rel: string): boolean {
 }
 
 export type Resolved = {
-  /** The working folder with symlinks resolved. */
   realRoot: string;
-  /** The requested path relative to the working folder, `/`-separated; "" for the folder itself. */
   rel: string;
-  /** Where it really is, symlinks resolved; inside `realRoot`. */
   real: string;
 };
 
-/**
- * Check a request path: relative to `folder`, inside it (also after symlinks
- * are followed), not in `.git`, and existing. Throws `GitInputError` (400) or
- * `WorkspaceNotFound` (404).
- */
 export async function resolveInFolder(folder: string, p: unknown, opts: { allowRoot?: boolean; what?: string } = {}): Promise<Resolved> {
   const what = opts.what ?? "File";
   let realRoot: string;
@@ -195,8 +164,6 @@ export async function resolveInFolder(folder: string, p: unknown, opts: { allowR
   try {
     real = await fs.promises.realpath(abs);
   } catch (e) {
-    // A link that points nowhere, or a path through a file, is "not found" too; but never tell
-    // apart what lies outside: check the nearest folder that does exist.
     await assertParentInside(realRoot, abs);
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "EACCES" || code === "EPERM") throw new GitInputError(`${what} cannot be read: permission denied.`);
@@ -226,22 +193,12 @@ async function assertParentInside(realRoot: string, abs: string): Promise<void> 
 }
 
 export type ResolvedWrite = {
-  /** The working folder with symlinks resolved. */
   realRoot: string;
-  /** The requested path relative to the working folder, `/`-separated. */
   rel: string;
-  /** Where the bytes go, symlinks resolved (an existing file through a link resolves to its target). */
   real: string;
-  /** The file is already there. */
   existed: boolean;
 };
 
-/**
- * Check a request path for a write: relative to `folder`, inside it (also after
- * symlinks are followed), not in `.git`. The file need not exist, but its parent
- * folder must, and must itself stay inside. Throws `GitInputError` (400) or
- * `WorkspaceNotFound` (404, parent folder missing).
- */
 export async function resolveForWrite(folder: string, p: unknown): Promise<ResolvedWrite> {
   let realRoot: string;
   try {
@@ -266,7 +223,6 @@ export async function resolveForWrite(folder: string, p: unknown): Promise<Resol
   try {
     real = await fs.promises.realpath(abs);
   } catch {
-    // Not there yet: the parent folder must exist and stay inside.
     const parent = path.dirname(abs);
     let realParent: string;
     try {

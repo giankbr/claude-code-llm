@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-// Preview server for the podyum web GUI. No dependencies, no daemon.
-// Serves src/orchestrator/web/app.html at / and implements every HTTP route of
-// src/orchestrator/CONTRACT.md with in-memory fake data that behaves: prompts
-// stream, tools change status, a permission blocks the turn, cancel stops it.
-//
-//   node scripts/preview-web.mjs [--port 4124]
-//
-// Triggers, for reviewing states by hand:
-//   prompt containing "refuse"   → the turn ends with an error notice
-//   prompt containing "crash"    → the session fails (meta.error, state.error)
-//   prompt containing "long"     → a long streamed answer (scroll behaviour)
-//   prompt containing "slow"     → a turn that keeps working for ten minutes
-//   message containing "fail" sent to a thread that is not running → the wake fails
-//   more than 20 queued messages → "The queue is full"
-//   an @path that is not in the fake file list → "File not found: <path>"
-// Round 2 of the contract is implemented too: threads that are not running
-// but can continue ("Rename sg to podyum", "Document the contract", and
-// "Tidy the SSH helper", whose agent cannot restore its memory), the queue,
-// slash commands, file search, message search, rename and remove.
-// The seed also shows: a thread that needs you, one that keeps working, one
-// that finishes a few seconds after the page first loads (→ "New"), several
-// projects with diff stats, a permissive mode, and a terminal session with a
-// transcript (Chat / Terminal switch).
-//   commit message with "fail"   → the push step fails
-//   folder containing "missing"  → spawn fails with "Folder not found"
-//   "New worktree" outside a repo (folder containing "notes") → spawn fails
-// Round 3 of the contract: a fake file tree (README.md and docs/*.md with
-// headings, code files, docs/logo.png, a binary, an ignored node_modules and
-// dist, docs/big-log.txt cut off), a commit log with refs, a pull request
-// with checks on "Fix daemon reconnect" (its merge is refused: a check fails;
-// a pull request made from the Changes panel merges), checkpoints per turn,
-// settings kept in memory, a terminal per thread that answers a few commands
-// (ls, pwd, echo, git status, clear, date), image attachments (Codex does not
-// accept them), presence.
-//   settings: an MCP server named "bad" → rejected with a 400
 import http from "node:http";
 import zlib from "node:zlib";
 import { readFileSync } from "node:fs";
@@ -53,7 +18,6 @@ const now = () => Date.now();
 let seq = 0;
 const uid = (p) => `${p}_${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/* ---------- catalog ---------- */
 const AGENTS = [
   { id: "claude", name: "Claude Code", transport: "acp", available: true },
   { id: "codex", name: "Codex", transport: "acp", available: true },
@@ -80,7 +44,6 @@ const MODELS = {
 function configFor(agent) {
   const models = MODELS[agent] || MODELS.claude;
   return [
-    // deliberately not in display order: the GUI sorts model, mode, rest
     {
       id: "thought_level", name: "Thinking", category: "thought_level", currentValue: "medium",
       options: [
@@ -102,8 +65,6 @@ function configFor(agent) {
   ];
 }
 
-/* ---------- sessions ---------- */
-/** id → { meta, thread?, git, screen?, chat?, turn? } */
 const S = new Map();
 
 function newThread(agent) {
@@ -120,7 +81,6 @@ function touch(sess, item, patch) {
   item.rev = ++sess.thread.rev;
   return item;
 }
-/* ---------- round 2: commands, queue, wake ---------- */
 const COMMANDS = [
   { name: "compact", description: "Summarise the conversation to free up context" },
   { name: "review", description: "Review the uncommitted changes", hint: "[focus]" },
@@ -129,7 +89,6 @@ const COMMANDS = [
   { name: "commit", description: "Commit the changes with a written message" },
   { name: "clear", description: "Start over with an empty context" },
 ];
-/** The agent sends its command list a moment after it is ready. */
 function announceCommands(sess, ms = 1200) {
   setTimeout(() => {
     if (!S.has(sess.meta.id) || sess.meta.status !== "running") return;
@@ -144,7 +103,6 @@ function enqueue(sess, text, images = 0) {
   if (images) (sess.queuedImages ||= new Map()).set(q[q.length - 1].id, images);
   sess.thread.rev++;
 }
-/** Send the oldest queued message when nothing is running. */
 function drain(sess) {
   const t = sess.thread;
   if (sess.meta.status !== "running" || t.state.activeTurn || !t.state.queued.length) return;
@@ -154,7 +112,6 @@ function drain(sess) {
   if (images) sess.queuedImages.delete(next.id);
   startTurn(sess, next.text, images);
 }
-/** Start the agent of a resumable session again. A queued message containing "fail" makes the wake fail. */
 function wake(sess) {
   const m = sess.meta;
   m.status = "starting";
@@ -179,7 +136,6 @@ function wake(sess) {
     drain(sess);
   }, 1600);
 }
-/** As after a daemon restart: no agent process, the thread can be read and continued. */
 function makeDormant(sess) {
   Object.assign(sess.meta, { status: "exited", exitCode: 0, resumable: true });
   delete sess.meta.agentState;
@@ -204,7 +160,6 @@ const FILES = [
 function unanswered(sess) {
   return sess.thread ? sess.thread.items.filter((i) => i.kind === "permission" && !i.resolved) : [];
 }
-/** Derived fields, as the contract says the daemon derives them. */
 function metaOf(sess) {
   const m = sess.meta;
   if (m.transport === "acp") {
@@ -236,7 +191,6 @@ function makeSession({ agent, cwd, name, title, git, ago = 0, transport }) {
   return sess;
 }
 
-/* ---------- git fakes ---------- */
 const OLD_RENDER = `export function renderRow(row: Row): string {
   const cells = row.cells.map((c) => c.text);
   return cells.join(" ");
@@ -266,7 +220,6 @@ export function renderTable(rows: Row[]): string {
   return rows.map((r) => renderRow(r, widths)).join("\\n");
 }
 `;
-/** Line diff (LCS) → [sign, line][]; inputs here are small. */
 function diffLines(o, n) {
   const L = Array.from({ length: o.length + 1 }, () => new Array(n.length + 1).fill(0));
   for (let i = o.length - 1; i >= 0; i--)
@@ -296,7 +249,6 @@ function unified(path, oldText, newText) {
     removed: ops.filter((x) => x[0] === "-").length,
   };
 }
-/** A project whose totals are given, not computed (for the rail's diff stat). */
 function statGit(branch, added, removed) {
   const g = repoGit(branch);
   delete g.base;
@@ -326,7 +278,6 @@ function gitStatus(sess) {
   };
 }
 
-/* ---------- the scripted turn ---------- */
 const ANSWER = `I aligned the table columns and left the public API in place.
 
 ## What changed
@@ -363,7 +314,6 @@ function chunks(text, size = 14) {
   return out;
 }
 
-/** A turn is an async script. Every wait checks the turn is still the live one. */
 function startTurn(sess, text, images = 0) {
   const t = sess.thread;
   const turn = { cancelled: false, wake: null };
@@ -402,7 +352,6 @@ function startTurn(sess, text, images = 0) {
     t.state.activeTurn = false;
     t.state.usage = { used: Math.min(t.state.usage.size, t.state.usage.used + 21000 + Math.floor(Math.random() * 9000)), size: t.state.usage.size };
     if (reason === "refusal") push(sess, { kind: "notice", level: "error", text: "The agent declined to continue with this request." });
-    // only a normal end sends the next queued message; after a refusal the queue is kept
     else drain(sess);
   };
 
@@ -417,7 +366,7 @@ function startTurn(sess, text, images = 0) {
       sess.meta.error = t.state.error;
       sess.meta.status = "exited";
       sess.meta.exitCode = 1;
-      sess.meta.resumable = true; // a crashed agent can be started again; the queue is kept
+      sess.meta.resumable = true;
       delete sess.meta.agentState;
       push(sess, { kind: "notice", level: "error", text: "The agent stopped responding and the session was closed." });
       return;
@@ -469,7 +418,6 @@ function startTurn(sess, text, images = 0) {
     step(1);
     if (!(await stream("agent", "The renderer joins cells with a single space, so columns drift. I will measure each column once and pad the cells."))) return;
 
-    // the edit needs permission; the turn waits here
     const path = "src/orchestrator/render.ts";
     const edit = push(sess, {
       kind: "tool", title: "Edit render.ts", toolKind: "edit", status: "pending", detail: path,
@@ -500,7 +448,6 @@ function startTurn(sess, text, images = 0) {
     addChange(sess, path, "modified", OLD_RENDER, NEW_RENDER);
     step(2);
 
-    // one tool fails
     const test = push(sess, { kind: "tool", title: "Run tests", toolKind: "execute", status: "pending", detail: "bun test src/orchestrator/render.test.ts", content: [] });
     await sleep(250);
     if (!alive()) return;
@@ -530,10 +477,7 @@ function cancelTurn(sess, { notice = true } = {}) {
   for (const it of t.items) {
     if (it.kind === "message" && it.streaming) touch(sess, it, { streaming: false });
     if (it.kind === "permission" && !it.resolved) touch(sess, it, { resolved: "cancelled" });
-    // tools that were running stay as the agent last reported them (the
-    // contract has no "cancelled" tool status), so the GUI must cope.
   }
-  // stop means stop: the queue goes too
   if (notice && t.state.queued.length) {
     t.state.queued = [];
     t.rev++;
@@ -544,11 +488,9 @@ function cancelTurn(sess, { notice = true } = {}) {
   }
 }
 
-/* ---------- seed data ---------- */
 const REPO = `${HOME}/Documents/dev/claude-code-llm`;
 let needsYou = null, working = null, soonDone = null;
 function seed() {
-  // 1. a finished conversation with every item kind
   const a = makeSession({ agent: "claude", cwd: REPO, name: "Align table columns", title: "Align table columns in the TUI renderer", ago: 42 * 60000 });
   a.git = repoGit("main", undefined, []);
   delete a.git.base;
@@ -576,7 +518,6 @@ function seed() {
   a.thread.state.usage = { used: 84000, size: 200000 };
   a.checkpoints = [{ id: "1", turn: 1, ts: now() - 42 * 60000, label: "Why is the session table in the TUI ragged? Fix it if it is", files: 4 }];
 
-  // 2. a worktree thread on its own branch with an open PR
   const b = makeSession({
     agent: "codex", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, name: "Fix daemon reconnect",
     git: { repo: REPO, branch: "podyum/fix-daemon-reconnect", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/fix-daemon-reconnect`, base: "main" },
@@ -589,7 +530,6 @@ function seed() {
   push(b, { kind: "message", role: "user", text: "The client hangs when the daemon restarts. Make it reconnect.", streaming: false });
   push(b, { kind: "message", role: "agent", streaming: false, text: "Done. The client now retries the socket with backoff and replays the pending request once." });
 
-  // 3. a worktree thread with no PR yet and nothing sent
   const c = makeSession({
     agent: "claude", cwd: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, name: "Command palette",
     git: { repo: REPO, branch: "podyum/palette", worktree: `${HOME}/.podyum/worktrees/claude-code-llm/palette`, base: "main" },
@@ -598,11 +538,6 @@ function seed() {
   c.git = repoGit("podyum/palette", "main");
   c.git.hasUpstream = false;
 
-  // 4. more threads in the same project, to fill "Show N more". The first three are
-  // dormant, as every thread is after a daemon restart: not running, can continue.
-  //   "Rename sg to podyum"   wakes fine
-  //   "Document the contract"  wakes fine, unless the message contains "fail" (true for any wake)
-  //   "Tidy the SSH helper"    wakes, but the agent could not restore its memory
   const ANSWERS = [
     "Renamed the binary and every mention in the docs. The old `sg` name still works as an alias until the next release.",
     "The contract now documents the thread shape, the queue and the HTTP routes. I left the PTY section as it was.",
@@ -619,7 +554,6 @@ function seed() {
     if (i === 2) x.noMemory = true;
   }
 
-  // 4b. other projects: different agents, statuses and diff stats
   const P = (dir) => `${HOME}/Documents/dev/${dir}`;
   const mk = (agent, dir, name, g, ago) => {
     const x = makeSession({ agent, cwd: P(dir), name, ago });
@@ -634,14 +568,10 @@ function seed() {
   say(mk("gemini", "billing-api", "Retry failed webhooks", statGit("main", 39, 10), 70 * 60000), "Retry webhooks that failed with a 5xx.", "Added a retry queue with backoff.");
   say(mk("opencode", "release-bot", "Draft the release notes", statGit("main", 0, 0), 4 * 3600000), "Draft the release notes for 0.9.", "Drafted in `RELEASES.md`.");
   say(mk("claude", "field-app", "Offline sync conflicts", statGit("main", 1, 0), 6 * 3600000), "How do we resolve offline sync conflicts?", "Last write wins today. I would move to per-field merges.");
-  // needs you: the scripted turn stops at its permission request
   needsYou = mk("claude", "billing-api", "Fix clippy warnings", statGit("main", 39, 10), 4 * 60000);
-  // working: a turn that keeps going
   working = mk("codex", "marketing-site", "Run the full test suite", statGit("main", 27911, 6), 2 * 60000);
-  // new activity: its turn starts when the page first asks for the list, and ends a few seconds later
   soonDone = mk("gemini", "field-app", "Latest commit on main", statGit("main", 1, 0), 60000);
 
-  // 5. a shell (PTY) and a folder that is not a repository
   const sh = makeSession({ agent: "bash", cwd: REPO, name: "shell", ago: 20 * 60000 });
   sh.git = repoGit("main");
   delete sh.git.base;
@@ -649,7 +579,6 @@ function seed() {
   const notes = makeSession({ agent: "claude", cwd: `${HOME}/Documents/notes`, name: "Summarise meeting notes", ago: 26 * 3600000 });
   notes.git = { isRepo: false };
 
-  // 5b. a terminal agent (PTY) with a transcript: the Chat / Terminal switch
   const term = makeSession({ agent: "claude", transport: "pty", cwd: REPO, name: "Explain the daemon socket", ago: 15 * 60000 });
   term.git = repoGit("main");
   delete term.git.base;
@@ -661,8 +590,6 @@ function seed() {
     { kind: "assistant", text: "It is a unix socket that speaks **NDJSON**: one JSON request per line, one response per line, matched by `id`." },
   ];
 
-  // 6. settled: one finished, one that could not start
-  // 6. settled: sessions whose agent could never be launched (exited and not resumable)
   const done = makeSession({ agent: "codex", cwd: REPO, name: "Bump dependencies", ago: 2 * 86400000 });
   done.git = repoGit("main");
   Object.assign(done.meta, { status: "exited", exitCode: 1, error: "codex could not be started: npx is not on the PATH." });
@@ -675,22 +602,18 @@ function seed() {
   delete bad.meta.agentState;
 }
 seed();
-// running agents have announced their commands already
 for (const sess of S.values()) if (sess.thread && sess.meta.status === "running") sess.thread.state.commands = COMMANDS;
 startTurn(needsYou, "Fix the clippy warnings in the renderer.");
 startTurn(working, "Run the slow full test suite and tell me what fails.");
 
-
-/* ---------- round 3: workspace, terminal, attachments, settings, checkpoints ---------- */
 function takeCheckpoint(sess, text) {
-  if (!sess.git || !sess.git.isRepo) return; // checkpoints exist only in a git repository
+  if (!sess.git || !sess.git.isRepo) return;
   const list = (sess.checkpoints ||= []);
   const turn = sess.thread.items.filter((i) => i.kind === "message" && i.role === "user").length + 1;
   sess.cpSeq = (sess.cpSeq || 1) + 1;
-  list.unshift({ id: String(sess.cpSeq), turn, ts: now(), label: String(text).replace(/\s+/g, " ").slice(0, 60), files: 0 }); // newest first
+  list.unshift({ id: String(sess.cpSeq), turn, ts: now(), label: String(text).replace(/\s+/g, " ").slice(0, 60), files: 0 });
   if (list.length > 50) list.pop();
 }
-/** files that differ between a checkpoint and now: whatever changed since, in this fake */
 function checkpointList(sess) {
   const n = sess.git && sess.git.isRepo ? sess.git.files.length : 0;
   return (sess.checkpoints || []).map((c) => ({ ...c, files: c.files || n }));
@@ -719,7 +642,6 @@ function treeOf(dir) {
   const all = [...seen.values()];
   return { entries: [...all.filter((e) => e.kind === "dir").sort(byName), ...all.filter((e) => e.kind === "file").sort(byName)], truncated: false };
 }
-/* a small PNG drawn here (a soft gradient with a slanted bar), so the image viewer has something real */
 function crc32(buf) {
   let c, crc = ~0;
   for (let n = 0; n < buf.length; n++) {
@@ -866,8 +788,6 @@ export class Table {
   }
 }
 `;
-// Files edited (or created) through POST /api/fs/file; the GUI reads them back.
-// Keyed by path, value { text, mtime }. mtime starts fixed so a reopen matches.
 const EDITS = new Map();
 const MTIMES = new Map();
 let mtimeSeq = now() - 3 * 86400000;
@@ -883,7 +803,7 @@ function fileContent(path) {
   if (ed) return { kind: "text", path, text: ed.text, size: Buffer.byteLength(ed.text), truncated: false, mtime: ed.mtime };
   if (path === "docs/logo.png") return { kind: "image", path, mime: "image/png", dataUrl: "data:image/png;base64," + LOGO.toString("base64"), size: LOGO.length };
   if (ext === "icns" || name === "bun.lock") return { kind: "binary", path, size: 184320 };
-  if (path === "dist/bundle.js") return { kind: "binary", path, size: 9437184 }; // too large
+  if (path === "dist/bundle.js") return { kind: "binary", path, size: 9437184 };
   let text;
   if (path === "README.md") text = README;
   else if (path === "src/orchestrator/render.ts") text = RENDER_TS;
@@ -970,18 +890,16 @@ function prDetails(sess) {
   } };
 }
 
-// The repository root a session belongs to (the main checkout, not a worktree).
 function repoRoot(sess) {
   const g = sess.meta.git;
   return (g && g.repo) || sess.meta.cwd;
 }
-// Branches + worktrees for a session's repository, gathered from every session of that repo.
 function branchesFor(sess) {
   if (!sess.git || !sess.git.isRepo) return { isRepo: false, branches: [], worktrees: [] };
   const root = repoRoot(sess);
   const worktrees = [{ path: root, branch: "main", main: true }];
   const seen = new Set([root]);
-  const branchSet = new Map(); // name -> {upstream, ahead, behind, lastCommit}
+  const branchSet = new Map();
   branchSet.set("main", { upstream: "origin/main", ahead: 0, behind: 0, lastCommit: now() - 50 * 60000 });
   for (const x of S.values()) {
     if (x.meta.attachedTo) continue;
@@ -997,7 +915,6 @@ function branchesFor(sess) {
       ahead: (x.git && x.git.ahead) || 0, behind: (x.git && x.git.behind) || 0, lastCommit: now() - 9 * 60000,
     });
   }
-  // a couple of extra local branches with no thread, so the menu has choices
   for (const extra of ["develop", "release/0.9"]) if (!branchSet.has(extra)) branchSet.set(extra, { upstream: "origin/" + extra, ahead: 0, behind: 0, lastCommit: now() - 8 * 3600000 });
   const current = sess.git.branch;
   const branches = [...branchSet].map(([name, info]) => ({ name, current: name === current, ...info }))
@@ -1052,11 +969,9 @@ function mergeSettings(body) {
 }
 const PRESENCE = new Map();
 
-/* the thread's helper terminal: a toy shell that answers a few commands */
 function shellPrompt(cwd) {
   return `\x1b[32m${os.userInfo().username}\x1b[0m \x1b[34m${cwd.replace(HOME, "~")}\x1b[0m % `;
 }
-/* what one command prints (no trailing prompt), with a little colour */
 function shellOutput(sess, cmd) {
   const [bin, ...rest] = cmd.split(/\s+/);
   if (!cmd) return "";
@@ -1073,7 +988,6 @@ function shellOutput(sess, cmd) {
   if (bin === "size") return `\x1b[33m${sess.meta.cols || 80}\x1b[0m cols, \x1b[33m${sess.meta.rows || 24}\x1b[0m rows`;
   return `zsh: command not found: ${bin}  \x1b[2m(the preview knows ls, pwd, echo, date, colors, git status, size, clear)\x1b[0m`;
 }
-/* append to the stored screen and push a data event to every open SSE stream */
 function termEmit(sess, str) {
   if (!str) return;
   sess.screen = (sess.screen || "") + str;
@@ -1087,12 +1001,10 @@ function runLine(sess, line) {
   const out = shellOutput(sess, cmd);
   termEmit(sess, (out ? out + "\r\n" : "") + shellPrompt(sess.meta.cwd));
 }
-/* tell every open stream the shell ended, then close them */
 function closeStreams(sess, code) {
   for (const res of sess.streams || []) { try { res.write(sseEvent("exit", { code })); res.end(); } catch {} }
   if (sess.streams) sess.streams.clear();
 }
-/* feed raw input; echoes like a cooked tty, runs a line on Enter */
 function feedTerminal(sess, data, enter) {
   if (enter) { termEmit(sess, String(data) + "\r\n"); runLine(sess, data); return; }
   sess.line = sess.line || "";
@@ -1105,13 +1017,12 @@ function feedTerminal(sess, data, enter) {
   }
 }
 
-/* ---------- HTTP ---------- */
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let b = "";
     req.on("data", (c) => {
       b += c;
-      if (b.length > 56e6) reject(new Error("Request body too large")); // 40 MB of images as base64
+      if (b.length > 56e6) reject(new Error("Request body too large"));
     });
     req.on("end", () => resolve(b));
     req.on("error", reject);
@@ -1124,8 +1035,6 @@ function json(res, status, data) {
 function sseEvent(event, data) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
-/* GET /vendor/<name>: the browser builds of @xterm/xterm and @xterm/addon-fit,
-   from a fixed table (never a path from the request). 404 when not installed. */
 const VENDOR = {
   "/vendor/xterm.js": { file: "@xterm/xterm/lib/xterm.js", type: "text/javascript; charset=utf-8" },
   "/vendor/xterm.css": { file: "@xterm/xterm/css/xterm.css", type: "text/css; charset=utf-8" },
@@ -1141,7 +1050,6 @@ function serveVendor(res, pathname) {
   res.writeHead(200, { "content-type": v.type, "cache-control": "public, max-age=604800" });
   res.end(buf);
 }
-/* GET /api/pty/stream?id=: text/event-stream for a PTY session */
 function serveStream(req, res, q) {
   const id = q.get("id");
   const sess = S.get(id);
@@ -1155,7 +1063,6 @@ function serveStream(req, res, q) {
   const end = () => { clearInterval(ping); if (sess.streams) sess.streams.delete(res); };
   req.on("close", end);
   req.on("error", end);
-  // if the session has already exited, report it and close
   if (sess.meta.status === "exited") { res.write(sseEvent("exit", { code: sess.meta.exitCode || 0 })); res.end(); end(); }
 }
 class HttpError extends Error {
@@ -1169,7 +1076,6 @@ function need(id) {
   if (!s) throw new HttpError(404, `No session ${id}`);
   return s;
 }
-/** workspace routes answer 404 "Thread not found." for an unknown id */
 function thread(id) {
   const s = S.get(id);
   if (!s) throw new HttpError(404, "Thread not found.");
@@ -1182,7 +1088,6 @@ function needAcp(id) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// A made-up folder tree for the launcher's folder picker (GET /api/browse).
 const BROWSE_TREE = {
   "": ["Desktop", "Documents", "Downloads", "dev", "notes"],
   dev: ["billing-api", "claude-code-llm", "field-app", "marketing-site", "release-bot", "sandbox"],
@@ -1196,7 +1101,6 @@ function browse(q) {
   if (!wanted.startsWith("/")) throw new HttpError(400, "Give the full path of the folder, starting with / or ~.");
   wanted = wanted.replace(/\/+$/, "") || "/";
   if (wanted !== HOME && !wanted.startsWith(HOME + "/")) {
-    // above the home folder: just enough to walk back down
     const parts = HOME.split("/").filter(Boolean), at = wanted === "/" ? [] : wanted.split("/").filter(Boolean);
     if (at.some((x, i) => parts[i] !== x)) throw new HttpError(404, `Folder not found: ${wanted}`);
     const next = parts[at.length];
@@ -1245,7 +1149,7 @@ const routes = {
     else if (inRepo) delete sess.git.base;
     if (info.transport === "acp") {
       sess.meta.status = "starting";
-      sess.thread.state.prompt = { image: false }; // not known until the agent is ready
+      sess.thread.state.prompt = { image: false };
       setTimeout(() => {
         if (sess.meta.status !== "starting") return;
         sess.meta.status = "running";
@@ -1291,12 +1195,11 @@ const routes = {
     const m = sess.meta;
     if (m.status === "exited") {
       if (!m.resumable) throw new HttpError(400, "This session has ended");
-      enqueue(sess, body.text, images); // sent once the agent is back
+      enqueue(sess, body.text, images);
       wake(sess);
       return { ok: true, queued: true };
     }
     if (m.status === "starting" || sess.thread.state.activeTurn || sess.thread.state.queued.length) {
-      // behind whatever is already waiting (a queue kept after a failed turn goes first)
       enqueue(sess, body.text, images);
       drain(sess);
       return { ok: true, queued: true };
@@ -1324,7 +1227,7 @@ const routes = {
     if (sess.thread) cancelTurn(sess, { notice: false });
     closeStreams(sess, 0);
     S.delete(body.id);
-    for (const [k, x] of S) if (x.meta.attachedTo === body.id) { closeStreams(x, 0); S.delete(k); } // its helper terminal ends with it
+    for (const [k, x] of S) if (x.meta.attachedTo === body.id) { closeStreams(x, 0); S.delete(k); }
     return { ok: true };
   },
   "POST /api/rename": (_q, body) => {
@@ -1340,7 +1243,6 @@ const routes = {
     const s = (q.get("q") || "").toLowerCase();
     const base = (p) => p.slice(p.lastIndexOf("/") + 1).toLowerCase();
     const hits = [...FILES, ...EXTRA_FILES].filter((p) => p.toLowerCase().includes(s));
-    // a match in the file name first, then shorter paths
     hits.sort((a, b) => (base(b).includes(s) ? 1 : 0) - (base(a).includes(s) ? 1 : 0) || a.length - b.length || a.localeCompare(b));
     return { files: hits.slice(0, 50) };
   },
@@ -1391,13 +1293,11 @@ const routes = {
     if (sess.thread) cancelTurn(sess, { notice: false });
     closeStreams(sess, 0);
     Object.assign(sess.meta, { status: "exited", exitCode: 0 });
-    // the agent stops, the thread stays and can be continued (PTY sessions just end)
     if (sess.thread) sess.meta.resumable = true;
     delete sess.meta.agentState;
     return { ok: true };
   },
 
-  // PTY only
   "GET /api/screen": (q) => {
     const sess = need(q.get("id"));
     return { screen: sess.screen || "" };
@@ -1406,7 +1306,6 @@ const routes = {
     const sess = need(body.id);
     if (sess.meta.transport !== "pty") throw new HttpError(400, "Not a terminal session");
     if (sess.meta.status === "exited") throw new HttpError(400, "This terminal has ended");
-    // the toy shell echoes and runs lines; raw keystrokes (enter:false) come from xterm.js
     feedTerminal(sess, body.data, !!body.enter);
     sess.meta.lastDataAt = now();
     return { ok: true };
@@ -1416,7 +1315,6 @@ const routes = {
     return sess.chat ? { available: true, items: sess.chat } : { available: false, items: [] };
   },
 
-  // git
   "GET /api/git/status": (q) => gitStatus(need(q.get("id"))),
   "GET /api/git/diff": (q) => {
     const sess = need(q.get("id"));
@@ -1425,7 +1323,6 @@ const routes = {
     if (path.startsWith("/") || path.split("/").includes("..")) throw new HttpError(400, "The path must be inside the working folder");
     const diff = sess.git.diffs[path];
     if (diff == null) throw new HttpError(404, `No changes in ${path}`);
-    // the long-named file stands in for a diff that hit the size cap
     return { diff, truncated: path.length > 80 };
   },
   "POST /api/git/action": async (_q, body) => {
@@ -1469,7 +1366,6 @@ const routes = {
     }
     return result;
   },
-  // round 3
   "GET /api/fs/tree": (q) => {
     const sess = thread(q.get("id"));
     if (/missing/.test(sess.meta.cwd)) throw new HttpError(400, "The working folder no longer exists.");
@@ -1480,7 +1376,6 @@ const routes = {
     await wait(120);
     return fileContent(relPath(q.get("path")));
   },
-  // round 4: saving a file. `text` containing "conflict" simulates a disk change (409).
   "POST /api/fs/file": async (_q, body) => {
     thread(body.id);
     const path = relPath(body.path);
@@ -1488,7 +1383,6 @@ const routes = {
     if (text.length > 2_000_000) throw new HttpError(400, "The file is too large to save (at most 2,000,000 characters).");
     const existing = EDITS.has(path) || TREE_FILES.includes(path);
     if (!existing && !body.create) throw new HttpError(404, "File not found.");
-    // refuse non-text existing files
     if (existing && !EDITS.has(path)) {
       const cur = fileContent(path);
       if (cur.kind !== "text") throw new HttpError(400, "This file is not editable here (it is binary or an image).");
@@ -1498,14 +1392,14 @@ const routes = {
     const current = fileMtime(path);
     if (body.baseMtime !== undefined && body.baseMtime !== null) {
       if (Number(body.baseMtime) !== current || /conflict/i.test(text)) {
-        if (/conflict/i.test(text)) MTIMES.set(path, current + 1000); // move it on so a reload differs
+        if (/conflict/i.test(text)) MTIMES.set(path, current + 1000);
         throw new HttpError(409, "The file changed on disk since you opened it.");
       }
     }
     const mtime = Math.max(current + 1000, now());
     MTIMES.set(path, mtime);
     EDITS.set(path, { text, mtime });
-    if (!TREE_FILES.includes(path)) TREE_FILES.push(path); // a created file now shows in the tree
+    if (!TREE_FILES.includes(path)) TREE_FILES.push(path);
     return { ok: true, mtime, size: Buffer.byteLength(text) };
   },
   "GET /api/open/apps": () => ({ apps: [
@@ -1518,13 +1412,12 @@ const routes = {
     thread(body.id);
     const apps = { vscode: "Visual Studio Code", cursor: "Cursor", zed: "Zed", finder: "Finder" };
     if (!apps[body.app]) throw new HttpError(400, `Unknown app: ${body.app}`);
-    if (body.app === "cursor") throw new HttpError(400, "Cursor is not installed."); // one not installed, to exercise the error
+    if (body.app === "cursor") throw new HttpError(400, "Cursor is not installed.");
     if (body.path !== undefined) relPath(body.path);
     return { ok: true };
   },
   "GET /api/scripts": (q) => {
     const sess = thread(q.get("id"));
-    // a package.json lives in a git repo here; the home/notes folder has none
     if (!sess.git || !sess.git.isRepo) return { runner: null, scripts: [] };
     return { runner: "bun", scripts: [
       { name: "build", command: "bun build src/index.ts --outdir dist" },
@@ -1575,7 +1468,7 @@ const routes = {
     sess.git.pr.state = "merged";
     return { ok: true, message: `Merged pull request #${d.pr.number} into ${d.pr.base} (${method}). The branch was kept.` };
   },
-  "GET /api/checkpoints": (q) => ({ checkpoints: checkpointList(thread(q.get("id"))) }), // empty outside a repository
+  "GET /api/checkpoints": (q) => ({ checkpoints: checkpointList(thread(q.get("id"))) }),
   "POST /api/checkpoints/restore": async (_q, body) => {
     const sess = thread(body.id);
     const cp = (sess.checkpoints || []).find((c) => c.id === body.checkpointId);
@@ -1624,7 +1517,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(readFileSync(PAGE, "utf8")); // read per request: edits show on reload
+      res.end(readFileSync(PAGE, "utf8"));
       return;
     }
     if (req.method === "GET" && url.pathname.startsWith("/vendor/")) return serveVendor(res, url.pathname);

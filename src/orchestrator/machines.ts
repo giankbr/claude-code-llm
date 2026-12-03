@@ -5,9 +5,7 @@ import { STATE_DIR } from "./paths.ts";
 const MACHINES_PATH = path.join(STATE_DIR, "machines.json");
 
 export type Machine = {
-  /** SSH target: user@host, or an ssh_config Host alias. */
   target: string;
-  /** Absolute path to the remote daemon socket (resolved from the remote $HOME). */
   socket: string;
 };
 

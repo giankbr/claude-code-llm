@@ -1,10 +1,3 @@
-/**
- * Folder browser behind the launcher's "choose a folder" (GET `/api/browse`).
- *
- * A web page cannot open the system's folder dialog and get a path back, so
- * the server lists folders and the page lets the user walk them. It lists
- * folders only, never file names or contents.
- */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,18 +7,14 @@ const PATH_MAX = 4000;
 
 export type BrowseEntry = { name: string; path: string; repo: boolean };
 export type BrowseResult = {
-  /** The folder that is listed, absolute and with symlinks resolved. */
   path: string;
-  /** Its parent, or null at the top of the disk. */
   parent: string | null;
   home: string;
-  /** True when the listed folder is itself a git repository. */
   repo: boolean;
   entries: BrowseEntry[];
   truncated: boolean;
 };
 
-/** Bad input or an unreadable folder. `status` is the HTTP status; the message is for the user. */
 export class BrowseError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {
@@ -37,7 +26,6 @@ export class BrowseError extends Error {
 
 async function isRepo(folder: string): Promise<boolean> {
   try {
-    // A worktree or submodule has a `.git` file, a normal clone a `.git` folder.
     await fs.promises.lstat(path.join(folder, ".git"));
     return true;
   } catch {
@@ -47,11 +35,6 @@ async function isRepo(folder: string): Promise<boolean> {
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
 
-/**
- * The folders inside `where` (default: the home folder). `~` at the start
- * means the home folder. Hidden folders (names starting with a dot) are left
- * out unless `hidden` is set.
- */
 export async function listFolders(where: unknown, options: { hidden?: boolean; home?: string } = {}): Promise<BrowseResult> {
   const home = options.home ?? os.homedir();
   if (where !== undefined && where !== null && typeof where !== "string") throw new BrowseError(400, "The folder must be text.");
@@ -82,11 +65,9 @@ export async function listFolders(where: unknown, options: { hidden?: boolean; h
     if (!options.hidden && entry.name.startsWith(".")) continue;
     if (entry.isDirectory()) folders.push(entry.name);
     else if (entry.isSymbolicLink()) {
-      // A link counts when it leads to a folder; a broken one is skipped.
       try {
         if ((await fs.promises.stat(path.join(real, entry.name))).isDirectory()) folders.push(entry.name);
       } catch {
-        // broken link
       }
     }
   }

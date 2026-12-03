@@ -4,7 +4,6 @@ import { useStore } from "./store";
 import { Terminal } from "./Terminal";
 import { Icon } from "./ui";
 
-// With a thread the shells belong to it (and open in its folder); without one they are free-standing shells in the home folder.
 export function TerminalDrawer({ threadId, onClose }: { threadId?: string; onClose: () => void }) {
   const s = useStore();
   const storeTerms = s.sessions.filter((m) => (threadId ? m.attachedTo === threadId : m.transport === "pty" && !m.attachedTo) && m.status !== "exited").map((m) => m.id);
@@ -13,12 +12,10 @@ export function TerminalDrawer({ threadId, onClose }: { threadId?: string; onClo
   const ensured = useRef(false);
   const open = (fresh: boolean) => threadId ? (fresh ? api.terminalNew(threadId) : api.terminal(threadId)) : api.spawn({ agent: "bash" });
 
-  // merge any terminals the daemon already knows about for this thread
   useEffect(() => {
     setIds((prev) => [...new Set([...prev, ...storeTerms])]);
   }, [storeTerms.join(",")]);
 
-  // on open, make sure there is at least one terminal
   useEffect(() => {
     if (ensured.current) return;
     ensured.current = true;
@@ -34,7 +31,6 @@ export function TerminalDrawer({ threadId, onClose }: { threadId?: string; onClo
     api.kill(id).then(() => api.remove(id)).catch(() => {}).finally(() => s.reload());
   };
 
-  // Drag the top edge to resize; the height is remembered for next time.
   const [height, setHeight] = useState(() => Number(localStorage.getItem("podyum.termHeight")) || 300);
   const [drag, setDrag] = useState(false);
   const startDrag = (e: React.PointerEvent) => {

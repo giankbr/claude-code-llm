@@ -27,7 +27,6 @@ function die(msg: string): never {
   process.exit(1);
 }
 
-/** Pull `--key value` and boolean `--flag` out of args; returns rest + flag map. */
 function parseFlags(args: string[], booleans: string[] = []): {
   rest: string[];
   flags: Record<string, string | boolean>;
@@ -61,7 +60,6 @@ async function withClient<T>(fn: (c: OrchestratorClient) => Promise<T>): Promise
 }
 
 async function cmdRun(args: string[]): Promise<void> {
-  // Everything after `--` is a raw command; otherwise first token is a preset.
   const dashIdx = args.indexOf("--");
   let raw: string[] = [];
   let head = args;
@@ -78,7 +76,6 @@ async function cmdRun(args: string[]): Promise<void> {
     "worktree",
   ]);
 
-  // Link to the spawning agent's session unless opted out.
   const parentId = flags["no-parent"]
     ? undefined
     : (flags.parent as string | undefined) || process.env.PODYUM_SESSION;
@@ -90,7 +87,6 @@ async function cmdRun(args: string[]): Promise<void> {
     parentId,
   };
 
-  // T3-style: give this session its own git worktree + branch.
   let git: GitInfo | undefined;
   if (flags.branch || flags.worktree) {
     const repo = repoRoot(cwd);
@@ -213,7 +209,6 @@ async function cmdDiff(args: string[]): Promise<void> {
 async function cmdCommit(args: string[]): Promise<void> {
   const id = args[0];
   if (!id) die("Usage: podyum commit <id> [-m <message>]");
-  // Everything after -m / --message is the commit message (quotes optional).
   const tail = args.slice(1);
   const mi = tail.findIndex((a) => a === "-m" || a === "--message");
   const message = mi !== -1 ? tail.slice(mi + 1).join(" ") || undefined : undefined;
@@ -262,7 +257,6 @@ async function cmdState(args: string[]): Promise<void> {
   const st = (args[0] || "").toLowerCase();
   const valid = ["working", "idle", "done", "blocked"];
   if (!valid.includes(st)) die(`Usage: podyum state <${valid.join("|")}>`);
-  // Emit the OSC 7501 status sequence; the daemon reads it from this session's PTY.
   process.stdout.write(`\x1b]7501;state=${st}\x1b\\`);
 }
 
@@ -278,7 +272,6 @@ async function cmdWeb(args: string[]): Promise<void> {
   await runWeb(port);
 }
 
-/** Full raw passthrough to a session's PTY (like `tmux attach`); detach with Ctrl-]. */
 async function cmdAttach(args: string[]): Promise<void> {
   const id = args[0];
   if (!id) die("Usage: podyum attach <id>   (detach: Ctrl-])");
@@ -302,30 +295,27 @@ async function cmdAttach(args: string[]): Promise<void> {
     try {
       if (inp.isTTY) inp.setRawMode(false);
     } catch {
-      // ignore
     }
     inp.pause();
-    out.write("\x1b[?1049l"); // leave alt-screen
+    out.write("\x1b[?1049l");
     outClient.close();
     ctrlClient.close();
     console.log(pc.dim(`\ndetached from ${id}`));
     process.exit(0);
   };
 
-  out.write("\x1b[?1049h\x1b[2J\x1b[H"); // alt-screen + clear
+  out.write("\x1b[?1049h\x1b[2J\x1b[H");
   console.log(pc.dim(`attached to ${id} — Ctrl-] to detach`));
 
   if (inp.isTTY) inp.setRawMode(true);
   inp.resume();
   inp.on("data", (buf: Buffer) => {
-    if (buf.length === 1 && buf[0] === 0x1d) return cleanup(); // Ctrl-]
+    if (buf.length === 1 && buf[0] === 0x1d) return cleanup();
     ctrlClient.request({ type: "send", sessionId: id, data: buf.toString("utf8"), enter: false }).catch(() => {});
   });
   out.on("resize", sendResize);
 
   try {
-    // Don't replay historical frames (they'd garble a full-screen app); stream
-    // live and nudge a resize so the agent repaints its current screen cleanly.
     await outClient.follow({ sessionId: id }, (e) => {
       if (e.sessionId !== id) return;
       if (e.event === "data") out.write(e.chunk);
@@ -335,7 +325,7 @@ async function cmdAttach(args: string[]): Promise<void> {
       }
     });
     sendResize();
-    setTimeout(sendResize, 150); // second nudge once the follow is attached
+    setTimeout(sendResize, 150);
   } catch (err) {
     cleanup();
     die(`attach failed: ${err instanceof Error ? err.message : err}`);
@@ -422,7 +412,6 @@ function help(): void {
   );
 }
 
-/** Set up an SSH tunnel to a remote machine's daemon and route the client to it. */
 async function connectMachine(name: string): Promise<void> {
   const m = getMachine(name);
   if (!m) die(`unknown machine "${name}" — add it: podyum machine add ${name} <ssh-target>`);
@@ -440,7 +429,6 @@ async function connectMachine(name: string): Promise<void> {
 async function main(): Promise<void> {
   const args = [...argv];
 
-  // Global `--machine <name>`: route this command to a remote daemon over SSH.
   const mi = args.indexOf("--machine");
   if (mi !== -1) {
     const name = args[mi + 1];

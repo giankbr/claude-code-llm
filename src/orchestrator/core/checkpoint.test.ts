@@ -5,7 +5,6 @@ import path from "node:path";
 import { AcpSession, type TurnEnd } from "./acp-session.ts";
 import { FAKE, waitFor } from "./testing/harness.ts";
 
-// The session with a spy in place of the workspace module's takeCheckpoint.
 const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-cp-")));
 type Call = { cwd: string; sessionId: string; turn: number; label: string; itemsThen: number; activeThen: boolean };
 
@@ -51,7 +50,6 @@ describe("a checkpoint at the start of every turn", () => {
 
     const long = `first   line\n second line ${"x".repeat(300)}`;
     expect(s.prompt(long)).toEqual({ queued: false });
-    // The turn counts as running at once, the user's message is there, and the agent has not heard of it yet.
     expect(s.thread.activeTurn).toBe(true);
     expect(s.prompt("two")).toEqual({ queued: true });
     expect(s.prompt("three")).toEqual({ queued: true });
@@ -61,12 +59,10 @@ describe("a checkpoint at the start of every turn", () => {
     expect(calls[0]!.label).toBe(`first line second line ${"x".repeat(96)}…`);
     expect(calls[0]!.label.length).toBe(120);
     expect(calls.map((c) => c.label).slice(1)).toEqual(["two", "three"]);
-    // Each was taken before its own turn produced anything: 0, 1, 2 answers existed.
     expect(calls.map((c) => c.itemsThen)).toEqual([0, 1, 2]);
     expect(calls.every((c) => c.activeThen)).toBe(true);
     expect(agentTexts(s)).toEqual([`echo: ${long}`, "echo: two", "echo: three"]);
 
-    // A stop, a refusal and a failed prompt are turns too.
     s.prompt("refuse");
     await idle(s);
     s.prompt("fail");
@@ -131,14 +127,13 @@ describe("a checkpoint at the start of every turn", () => {
     s.prompt("queued behind");
     await waitFor("checkpoint started", () => calls.length === 1);
     s.cancel();
-    expect(s.thread.activeTurn).toBe(true); // until the checkpoint lets go
+    expect(s.thread.activeTurn).toBe(true);
     release();
     await idle(s);
     expect(ends).toEqual([{ ms: expect.any(Number), outcome: "cancelled", idle: true }]);
     expect(agentTexts(s)).toEqual([]);
     expect(s.thread.items.at(-1)).toMatchObject({ kind: "notice", text: "Stopped." });
     expect(s.thread.queue).toEqual([]);
-    // The session is fine afterwards.
     release = () => {};
     s.prompt("next");
     await waitFor("second checkpoint", () => calls.length === 2);

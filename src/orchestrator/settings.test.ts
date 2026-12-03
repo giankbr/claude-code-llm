@@ -98,7 +98,6 @@ describe("SettingsStore", () => {
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(saved);
     expect(readdirSync(dir)).toEqual(["settings.json"]);
 
-    // a second store (the next daemon) reads the same
     expect(new SettingsStore(file, (l) => lines.push(l)).get()).toEqual(saved);
     expect(lines).toEqual([]);
   });
@@ -106,7 +105,7 @@ describe("SettingsStore", () => {
   test("accent: a #rrggbb colour is kept (lower-cased), cleared by null/\"\", and a bad value refused", () => {
     expect(mergeSettings(defaultSettings(), { accent: "#0D74CE" }).accent).toBe("#0d74ce");
     const withAccent = mergeSettings(defaultSettings(), { accent: "#7c4ddb" });
-    expect(mergeSettings(withAccent, { theme: "light" }).accent).toBe("#7c4ddb"); // carried forward
+    expect(mergeSettings(withAccent, { theme: "light" }).accent).toBe("#7c4ddb");
     expect(mergeSettings(withAccent, { accent: null }).accent).toBeUndefined();
     expect(mergeSettings(withAccent, { accent: "" }).accent).toBeUndefined();
     expect(bad({ accent: "0d74ce" })).toContain("accent");
@@ -119,7 +118,7 @@ describe("SettingsStore", () => {
     expect(a.ui).toEqual({ statusBar: "neutral", termFontSize: 13 });
     const b = mergeSettings(a, { ui: { bubble: "neutral", sendKey: "mod-enter" } });
     expect(b.ui).toEqual({ statusBar: "neutral", termFontSize: 13, bubble: "neutral", sendKey: "mod-enter" });
-    expect(mergeSettings(b, { theme: "light" }).ui).toEqual(b.ui); // carried forward
+    expect(mergeSettings(b, { theme: "light" }).ui).toEqual(b.ui);
     expect(mergeSettings(b, { ui: { font: "system", monoFont: "jetbrains" } }).ui).toMatchObject({ font: "system", monoFont: "jetbrains" });
     expect(bad({ ui: { font: "comic" } })).toContain("ui.font");
     expect(mergeSettings(b, { ui: { monoFont: "custom", monoFontName: " Dank Mono " } }).ui).toMatchObject({ monoFont: "custom", monoFontName: "Dank Mono" });
@@ -144,7 +143,6 @@ describe("SettingsStore", () => {
     await expect(store.set({ theme: "blue" })).rejects.toBeInstanceOf(SettingsError);
     expect(readFileSync(file, "utf8")).toBe(before);
     expect(store.get().textSize).toBe("small");
-    // the store still works after a refusal, and concurrent changes all land
     await Promise.all([store.set({ theme: "light" }), store.set({ notify: { done: false } }), store.set({ defaultAgent: "codex" })]);
     expect(store.get()).toMatchObject({ theme: "light", textSize: "small", defaultAgent: "codex", notify: { needsYou: true, done: false } });
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(store.get());
@@ -165,7 +163,7 @@ describe("SettingsStore", () => {
   });
 
   test("a file that cannot be written is an error for the caller, and the old settings stay", async () => {
-    if (process.getuid?.() === 0) return; // root can write anywhere
+    if (process.getuid?.() === 0) return;
     const dir = path.join(tmp, "ro");
     const file = path.join(dir, "settings.json");
     const store = new SettingsStore(file, () => {});

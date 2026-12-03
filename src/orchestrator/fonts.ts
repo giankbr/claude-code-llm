@@ -1,7 +1,3 @@
-// Font families installed on this machine, for the settings font picker.
-// Uses fontconfig when it is installed (fast, and it knows which faces are
-// monospaced); otherwise macOS's system_profiler, which is slow, so the answer
-// is cached for the life of the server.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 
@@ -18,7 +14,6 @@ function run(cmd: string, args: string[], timeout: number): Promise<string> {
   });
 }
 
-/** Families from `fc-list --format '%{family[0]}\t%{spacing}\n'`; spacing 100 (or more) is monospaced, and so is a family named like one (many patched fonts report no spacing). */
 export function parseFcList(text: string): FontFamily[] {
   const mono = new Map<string, boolean>();
   for (const line of text.split("\n")) {
@@ -30,7 +25,6 @@ export function parseFcList(text: string): FontFamily[] {
   return sorted(mono);
 }
 
-/** Families from `system_profiler SPFontsDataType -json`; monospace is guessed from the name. */
 export function parseSystemProfiler(text: string): FontFamily[] {
   const mono = new Map<string, boolean>();
   const data = JSON.parse(text) as { SPFontsDataType?: { typefaces?: { family?: unknown }[] }[] };
@@ -56,11 +50,6 @@ function merge(a: FontFamily[], b: FontFamily[]): FontFamily[] {
   return sorted(mono);
 }
 
-/**
- * Installed font families, sorted by name. Empty when the machine offers no way
- * to list them. On macOS fontconfig misses some families, so system_profiler
- * fills in the rest in the background and later calls see the fuller list.
- */
 export function listFonts(): Promise<FontFamily[]> {
   if (cache) return cache;
   const profiler = (): Promise<FontFamily[]> =>
@@ -71,14 +60,13 @@ export function listFonts(): Promise<FontFamily[]> {
     const fc = FC_LIST.find((p) => existsSync(p));
     let quick: FontFamily[] = [];
     if (fc) {
-      try { quick = parseFcList(await run(fc, ["--format", "%{family[0]}\t%{spacing}\n"], 15_000)); } catch { /* fall through */ }
+      try { quick = parseFcList(await run(fc, ["--format", "%{family[0]}\t%{spacing}\n"], 15_000)); } catch {  }
     }
     if (!quick.length) return profiler();
     void profiler().then((slow) => { if (slow.length && cache === mine) cache = Promise.resolve(merge(quick, slow)); });
     return quick;
   })();
   cache = mine;
-  // An empty listing is retried on the next request.
   void mine.then((list) => { if (!list.length && cache === mine) cache = null; });
   return mine;
 }

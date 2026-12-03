@@ -7,8 +7,6 @@ import os from "node:os";
 import path from "node:path";
 import { encodeLine, type AgentInfo, type SessionMeta, type ThreadResponse } from "./protocol.ts";
 
-// The web server and its daemon run as real processes with a private state dir
-// and a fake ACP agent in the catalog, so nothing touches ~/.podyum.
 const WEB = new URL("./web.ts", import.meta.url).pathname;
 const FAKE = new URL("./core/testing/fake-agent.ts", import.meta.url).pathname;
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w-")));
@@ -18,7 +16,6 @@ let base = "";
 
 type Reply<T> = { status: number; data: T };
 
-/** Plain HTTP so the test controls the Host and Origin headers. */
 function call<T = any>(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
   return new Promise((resolve, reject) => {
     const req = http.request(base + url, { method, headers }, (res) => {
@@ -66,7 +63,7 @@ beforeAll(async () => {
     env: {
       ...process.env,
       PODYUM_DIR: dir,
-      PODYUM_NOTIFY: "off", // no system notification from a test
+      PODYUM_NOTIFY: "off",
       PODYUM_ACP_AGENTS: JSON.stringify({ fake: { command: "node", args: [FAKE], name: "Fake" } }),
     },
   });
@@ -74,7 +71,6 @@ beforeAll(async () => {
 }, 20000);
 
 afterAll(async () => {
-  // Stop the daemon the web server started, then the server itself.
   await new Promise<void>((resolve) => {
     const s = net.connect(path.join(dir, "daemon.sock"));
     s.once("connect", () => s.write(encodeLine({ id: "x", type: "shutdown" })));
@@ -86,7 +82,6 @@ afterAll(async () => {
     const pid = Number(readFileSync(path.join(dir, "daemon.pid"), "utf8"));
     if (pid) process.kill(pid, "SIGKILL");
   } catch {
-    // pid file is removed on a clean shutdown
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -96,7 +91,6 @@ describe("web API", () => {
     expect((await call("GET", "/api/list", undefined, { origin: "https://example.com" })).status).toBe(403);
     expect((await call("POST", "/api/spawn", { agent: "bash" }, { origin: "https://example.com" })).status).toBe(403);
     expect((await call("GET", "/api/list", undefined, { host: "evil.example:80" })).status).toBe(403);
-    // another app on this machine is not this server's own page
     expect((await call("GET", "/api/list", undefined, { origin: "http://localhost:5173" })).status).toBe(403);
     expect((await call("GET", "/api/list", undefined, { origin: base })).status).toBe(200);
     expect((await call("GET", "/api/list")).status).toBe(200);
@@ -138,7 +132,6 @@ describe("web API", () => {
     await waitFor("stopped", async () => !(await thread()).state.activeTurn);
     expect((await thread()).items.at(-1)).toMatchObject({ kind: "notice", text: "Stopped." });
 
-    // Git routes are answered by gitapi for the session's folder.
     const status = await get(`/api/git/status?id=${id}`);
     expect(status.status).toBe(200);
     expect(status.data.isRepo).toBe(true);
@@ -192,7 +185,6 @@ describe("web API", () => {
     expect(initial.state.queued).toEqual([]);
     await waitFor("commands", async () => (await thread()).state.commands.length === 2);
 
-    // the file picker
     expect((await get(`/api/files?id=${id}&q=`)).data).toEqual({ files: ["a.txt", "notes.md", "src/main.ts"] });
     expect((await get(`/api/files?id=${id}&q=MAIN`)).data).toEqual({ files: ["src/main.ts"] });
     expect((await get(`/api/files?id=${id}`)).status).toBe(200);
@@ -201,7 +193,6 @@ describe("web API", () => {
     expect((await get("/api/files?q=a")).status).toBe(400);
     expect((await get(`/api/files?id=${id}&q=${"x".repeat(501)}`)).status).toBe(400);
 
-    // files in a prompt
     const linked = await post("/api/prompt", { id, text: "links @notes.md", files: ["notes.md"] });
     expect(linked).toEqual({ status: 200, data: { ok: true, queued: false } });
     await waitFor("links answer", async () => (await texts()).at(-1) === `agent:links=[{"name":"notes.md","uri":"file://${repo}/notes.md"}]`);
@@ -214,7 +205,6 @@ describe("web API", () => {
     expect((await post("/api/prompt", { id, text: "x", files: [1] })).status).toBe(400);
     expect((await post("/api/prompt", { id, text: "x", files: Array.from({ length: 21 }, () => "notes.md") })).status).toBe(400);
 
-    // the queue
     expect((await post("/api/prompt", { id, text: "hang" })).data).toEqual({ ok: true, queued: false });
     expect((await post("/api/prompt", { id, text: "first" })).data).toEqual({ ok: true, queued: true });
     expect((await post("/api/prompt", { id, text: "second" })).data).toEqual({ ok: true, queued: true });
@@ -225,19 +215,16 @@ describe("web API", () => {
     expect((await post("/api/unqueue", { id })).status).toBe(400);
     for (let i = 0; i < 19; i++) await post("/api/prompt", { id, text: `fill ${i}` });
     expect(await post("/api/prompt", { id, text: "overflow" })).toEqual({ status: 409, data: { error: "The queue is full" } });
-    // stop means stop: the queue is dropped with the turn
     await post("/api/cancel", { id });
     await waitFor("stopped", async () => !(await thread()).state.activeTurn);
     expect((await thread()).state.queued).toEqual([]);
 
-    // rename
     expect((await post("/api/rename", { id, name: " Web thread " })).data).toEqual({ ok: true });
     expect((await meta()).name).toBe("Web thread");
     expect(await post("/api/rename", { id, name: "" })).toEqual({ status: 400, data: { error: "The name must be 1 to 120 characters" } });
     expect((await post("/api/rename", { id })).status).toBe(400);
     expect((await post("/api/rename", { id: "t999", name: "x" })).status).toBe(404);
 
-    // kill → resumable → resume
     await post("/api/kill", { id });
     await waitFor("exited", async () => (await meta()).status === "exited");
     expect(await meta()).toMatchObject({ resumable: true, exitCode: 0 });
@@ -245,13 +232,11 @@ describe("web API", () => {
     await waitFor("running again", async () => (await meta()).status === "running");
     expect((await meta()).resumable).toBe(false);
     expect((await post("/api/resume", { id: "t999" })).status).toBe(404);
-    // ...or a prompt wakes it
     await post("/api/kill", { id });
     await waitFor("exited again", async () => (await meta()).status === "exited");
     expect((await post("/api/prompt", { id, text: "Unmistakable Needle here" })).data).toEqual({ ok: true, queued: true });
     await waitFor("woken answer", async () => (await texts()).at(-1) === "agent:echo: Unmistakable Needle here");
 
-    // search
     const found = await get<{ matches: { id: string; itemId: string; role: string; snippet: string }[] }>("/api/search?q=unmistakable%20NEEDLE");
     expect(found.status).toBe(200);
     expect(found.data.matches.map((m) => [m.id, m.role, m.snippet])).toEqual([
@@ -265,13 +250,11 @@ describe("web API", () => {
     expect((await get(`/api/search?q=${"y".repeat(201)}`)).data).toEqual({ matches: [] });
     expect((await get("/api/search?q=zzz-not-there")).data).toEqual({ matches: [] });
 
-    // remove
     expect((await post("/api/remove", { id })).data).toEqual({ ok: true });
     expect((await get<SessionMeta[]>("/api/list")).data.some((s) => s.id === id)).toBe(false);
     expect((await get(`/api/thread?id=${id}`)).status).toBe(404);
     expect((await post("/api/remove", { id })).status).toBe(404);
     expect((await get("/api/search?q=unmistakable")).data).toEqual({ matches: [] });
-    // the new routes are behind the same origin check
     expect((await call("POST", "/api/remove", { id: "t1" }, { origin: "https://example.com" })).status).toBe(403);
     expect((await call("GET", "/api/search?q=abc", undefined, { origin: "http://localhost:5173" })).status).toBe(403);
   }, 30000);

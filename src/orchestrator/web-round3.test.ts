@@ -8,8 +8,6 @@ import path from "node:path";
 import { encodeLine, type SessionMeta, type Settings, type ThreadItem, type ThreadResponse } from "./protocol.ts";
 import { alive, notifications, sleep, testEnv, waitFor } from "./core/testing/harness.ts";
 
-// The web server and its daemon as real processes on a private state dir, with
-// the fake agents in the catalog ("fake" takes images, "plain" does not).
 const WEB = new URL("./web.ts", import.meta.url).pathname;
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w3-")));
 const repo = path.join(dir, "repo");
@@ -44,7 +42,6 @@ async function newThread(agent: string, name?: string): Promise<string> {
   return id;
 }
 
-/** Wait until the thread is at rest and its last item is an agent message; returns that text. */
 async function answer(id: string, after: number): Promise<string> {
   const t = await waitFor("answer", async () => {
     const r = await thread(id);
@@ -90,7 +87,6 @@ afterAll(async () => {
     const pid = Number(readFileSync(path.join(dir, "daemon.pid"), "utf8"));
     if (pid) process.kill(pid, "SIGKILL");
   } catch {
-    // the pid file is removed on a clean shutdown
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -130,7 +126,6 @@ describe("terminal for a thread (HTTP)", () => {
     expect(await post("/api/terminal", { id: "t999" })).toEqual({ status: 404, data: { error: "No session t999" } });
     expect(await post("/api/terminal", {})).toEqual({ status: 400, data: { error: "Missing id" } });
 
-    // Kill it: the thread stays as it was, and the next request gets a new shell.
     const before = (await thread(id)).items;
     expect(await post("/api/kill", { id: term })).toEqual({ status: 200, data: { ok: true } });
     await waitFor("terminal exit", async () => (await list()).find((s) => s.id === term)?.status === "exited");
@@ -152,12 +147,10 @@ describe("terminal for a thread (HTTP)", () => {
     const c = (await post<SessionMeta>("/api/terminal/new", { id })).data;
     expect(new Set([a.id, b.id, c.id]).size).toBe(3);
     for (const t of [a, b, c]) expect(t).toMatchObject({ transport: "pty", attachedTo: id, cwd: repo, status: "running" });
-    // all three are listed under the thread; /api/terminal still returns the first
     expect(new Set((await list()).filter((s) => s.attachedTo === id).map((s) => s.id))).toEqual(new Set([a.id, b.id, c.id]));
     expect((await post<SessionMeta>("/api/terminal", { id })).data.id).toBe(a.id);
     expect(await post("/api/terminal/new", { id: "t999" })).toEqual({ status: 404, data: { error: "No session t999" } });
     expect(await post("/api/terminal/new", { id: a.id })).toEqual({ status: 400, data: { error: "That is a terminal, not a thread" } });
-    // removing the thread ends every terminal it had
     expect(await post("/api/remove", { id })).toEqual({ status: 200, data: { ok: true } });
     expect((await list()).some((s) => s.attachedTo === id)).toBe(false);
   }, 30000);
@@ -178,7 +171,6 @@ describe("attachments (HTTP)", () => {
     expect(t.items.find((i) => i.kind === "message" && i.role === "user")).toMatchObject({ text: "images please", images: 2 });
     expect(JSON.stringify(t)).not.toContain(a.slice(0, 200));
 
-    // Files and images together; a message without images has no `images`.
     await post("/api/prompt", { id, text: "images and a file", files: ["a.txt"], images: [{ mime: "image/png", data: a }] });
     expect(JSON.parse((await answer(id, t.items.length)).replace("images=", ""))).toEqual([{ mime: "image/png", bytes: 1000 }]);
     const n = (await thread(id)).items.length;
@@ -186,7 +178,6 @@ describe("attachments (HTTP)", () => {
     expect(await answer(id, n)).toBe("images=[]");
     expect("images" in (await thread(id)).items.findLast((i) => i.kind === "message" && i.role === "user")!).toBe(false);
 
-    // Queued behind a running turn: the count shows in the queue, the data goes out with the message.
     const m = (await thread(id)).items.length;
     await post("/api/prompt", { id, text: "slow" });
     expect((await post("/api/prompt", { id, text: "images later", images: [{ mime: "image/png", data: a }] })).data).toEqual({ ok: true, queued: true });
@@ -195,8 +186,7 @@ describe("attachments (HTTP)", () => {
     expect(JSON.parse((await answer(id, m + 2)).replace("images=", ""))).toEqual([{ mime: "image/png", bytes: 1000 }]);
     expect((await thread(id)).items.findLast((i) => i.kind === "message" && i.role === "user")).toMatchObject({ text: "images later", images: 1 });
 
-    // Nothing of the image data is on disk.
-    await sleep(700); // past the store's debounce
+    await sleep(700);
     const stored = readFileSync(path.join(dir, "threads", `${id}.json`), "utf8");
     expect(stored).toContain("images please");
     expect(stored).not.toContain(a.slice(0, 200));
@@ -211,7 +201,6 @@ describe("attachments (HTTP)", () => {
     const t = await thread(id);
     expect(t.items.length).toBe(before);
     expect(t.state).toMatchObject({ activeTurn: false, queued: [] });
-    // an empty list is no image at all
     expect((await post("/api/prompt", { id, text: "images", images: [] })).status).toBe(200);
     expect(await answer(id, before)).toBe("images=[]");
   }, 20000);
@@ -236,12 +225,10 @@ describe("attachments (HTTP)", () => {
     }
     expect((await thread(id)).items.length).toBe(before);
 
-    // Exactly 5 MB is fine (a body far above the 2 MB cap of the other routes).
     const big = png(5 * 1024 * 1024);
     expect(await post("/api/prompt", { id, text: "images big", images: [{ mime: "image/png", data: big }, good] })).toEqual({ status: 200, data: { ok: true, queued: false } });
     expect(JSON.parse((await answer(id, before)).replace("images=", ""))).toEqual([{ mime: "image/png", bytes: 5 * 1024 * 1024 }, { mime: "image/png", bytes: 64 }]);
 
-    // 20 MB of images together is the most one message can carry: four of the full size pass, a fifth does not.
     const four = Array.from({ length: 4 }, () => ({ mime: "image/png", data: big }));
     const n = (await thread(id)).items.length;
     expect(await post("/api/prompt", { id, text: "images four", images: four })).toEqual({ status: 200, data: { ok: true, queued: false } });
@@ -254,7 +241,6 @@ describe("attachments (HTTP)", () => {
     expect((await thread(id)).items.length).toBe(m);
     expect((await list()).find((s) => s.id === id)?.status).toBe("running");
 
-    // The larger cap is for /api/prompt only, and it ends at 40 MB; the text keeps a limit of its own.
     const three = "x".repeat(3 * 1024 * 1024);
     expect(await post("/api/rename", { id, name: three })).toEqual({ status: 413, data: { error: "The request is too large" } });
     expect(await post("/api/settings", { defaultAgent: three })).toEqual({ status: 413, data: { error: "The request is too large" } });
@@ -302,14 +288,12 @@ describe("settings (HTTP)", () => {
       expect(await post("/api/settings", body)).toEqual({ status: 400, data: { error } });
     }
     expect(await call("POST", "/api/settings", "[1]")).toEqual({ status: 400, data: { error: "The request body must be a JSON object" } });
-    // a refused change changes nothing
     expect((await get("/api/settings")).data).toEqual(two.data);
 
     const file = path.join(dir, "settings.json");
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(two.data);
 
-    // back to what the other tests expect
     await post("/api/settings", { notify: { needsYou: true, done: true }, mcpServers: [] });
   }, 20000);
 });
@@ -332,7 +316,6 @@ describe("presence (HTTP)", () => {
     expect(mine).toEqual([{ title: "Unseen thread", text: "Needs you: Run rm" }]);
     for (const id of [seen, unseen]) await post("/api/cancel", { id });
 
-    // visible without a thread, or hidden, hides nothing
     expect((await post("/api/presence", { visible: true })).status).toBe(200);
     expect((await post("/api/presence", { visible: false, id: seen })).status).toBe(200);
   }, 30000);
@@ -341,12 +324,10 @@ describe("presence (HTTP)", () => {
 describe("workspace routes (HTTP)", () => {
   test("workspace paths go to the workspace module; the git panel's routes still answer", async () => {
     const id = await newThread("fake");
-    // gitapi as before
     const status = await get(`/api/git/status?id=${id}`);
     expect(status.status).toBe(200);
     expect(status.data).toMatchObject({ isRepo: true });
     expect((await get(`/api/git/diff?id=${id}&path=a.txt`)).status).toBe(200);
-    // an unknown thread is a 404 on every workspace path, never a 500
     for (const url of ["/api/fs/tree?id=t999", "/api/fs/file?id=t999&path=a.txt", "/api/git/log?id=t999", "/api/git/pr?id=t999", "/api/checkpoints?id=t999"]) {
       const r = await get<{ error: string }>(url);
       expect([url, r.status]).toEqual([url, 404]);

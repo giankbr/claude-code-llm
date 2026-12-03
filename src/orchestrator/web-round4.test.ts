@@ -8,8 +8,6 @@ import path from "node:path";
 import { encodeLine, type SessionMeta } from "./protocol.ts";
 import { sleep, testEnv, waitFor } from "./core/testing/harness.ts";
 
-// The web server and its daemon as real processes on a private state dir, with
-// the fake agents in the catalog. `bash` is a built-in PTY agent, always there.
 const WEB = new URL("./web.ts", import.meta.url).pathname;
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w4-")));
 const repo = path.join(dir, "repo");
@@ -36,7 +34,6 @@ const get = <T = any>(url: string) => call<T>("GET", url);
 const post = <T = any>(url: string, body: unknown) => call<T>("POST", url, body);
 const list = async () => (await get<SessionMeta[]>("/api/list")).data;
 
-/** A raw request that returns status, headers and the body as bytes (for vendor assets). */
 function raw(method: string, url: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = http.request(base + url, { method, headers }, (res) => {
@@ -51,13 +48,12 @@ function raw(method: string, url: string, headers: Record<string, string> = {}):
 
 type SseEvent = { event: string; data: any };
 
-/** An open SSE stream: collects events, lets a test wait for one, and can be closed. */
 type Stream = {
   status: number;
   contentType?: string;
-  error?: any; // JSON body when the server answered an error instead of a stream
+  error?: any;
   events: SseEvent[];
-  data: () => string; // every `data` event's `d` field, in order, joined
+  data: () => string;
   waitFor: (what: string, pred: () => boolean, ms?: number) => Promise<void>;
   ended: () => boolean;
   close: () => void;
@@ -96,7 +92,7 @@ function openStream(url: string, headers: Record<string, string> = {}): Promise<
           let ev = "message";
           let dataLine = "";
           for (const line of block.split("\n")) {
-            if (line.startsWith(":")) continue; // comment / ping
+            if (line.startsWith(":")) continue;
             if (line.startsWith("event:")) ev = line.slice(6).trim();
             else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
           }
@@ -175,7 +171,6 @@ afterAll(async () => {
     const pid = Number(readFileSync(path.join(dir, "daemon.pid"), "utf8"));
     if (pid) process.kill(pid, "SIGKILL");
   } catch {
-    // removed on a clean shutdown
   }
   rmSync(dir, { recursive: true, force: true });
 });
@@ -187,26 +182,19 @@ describe("terminal stream (SSE)", () => {
     expect(s.status).toBe(200);
     expect(s.contentType).toContain("text/event-stream");
 
-    // The first event is the screen snapshot, with the session's size.
     await s.waitFor("screen", () => s.events.length >= 1);
     expect(s.events[0]!.event).toBe("screen");
     expect(typeof s.events[0]!.data.d).toBe("string");
     expect(s.events[0]!.data.cols).toBe(120);
     expect(s.events[0]!.data.rows).toBe(32);
 
-    // Produce the tricky bytes as command OUTPUT (octal escapes in printf), so we
-    // never type control bytes as shell input: an ESC colour, a CR, an emoji
-    // (4 UTF-8 bytes = one surrogate pair), and a NUL. node-pty's decoder never
-    // hands us half a codepoint, and our JSON+SSE framing preserves the rest
-    // byte-for-byte regardless of how the PTY chunked it.
     await post("/api/send", { id, data: "printf 'BEGIN\\033[31mX\\rY\\360\\237\\230\\200Z[\\0]W END\\n'", enter: true });
     await s.waitFor("output", () => s.data().includes("BEGIN") && s.data().includes("END"));
     const text = s.data();
-    expect(text).toContain("\u001b[31mX\rY"); // ESC sequence + CR survive
-    expect(text).toContain("\u{1F600}"); // emoji (surrogate pair) survives
-    expect(text.includes("\u0000")).toBe(true); // NUL byte round-trips through the stream
+    expect(text).toContain("\u001b[31mX\rY");
+    expect(text).toContain("\u{1F600}");
+    expect(text.includes("\u0000")).toBe(true);
 
-    // Killing the session ends the stream with an `exit` event.
     await post("/api/kill", { id });
     await s.waitFor("exit", () => s.events.some((e) => e.event === "exit"));
     const exit = s.events.find((e) => e.event === "exit")!;
@@ -243,8 +231,8 @@ describe("terminal stream (SSE)", () => {
     const id = await newBash();
     const first = await openStream(`/api/pty/stream?id=${id}`);
     await first.waitFor("screen", () => first.events.length >= 1);
-    first.close(); // the browser goes away
-    await sleep(200); // the daemon releases the follow
+    first.close();
+    await sleep(200);
     const second = await openStream(`/api/pty/stream?id=${id}`);
     await second.waitFor("screen", () => second.events.length >= 1);
     await post("/api/send", { id, data: "echo again-$((3*3))", enter: true });
@@ -314,17 +302,14 @@ describe("pins and archive (HTTP)", () => {
     expect(meta?.pinned).toBe(true);
     expect(meta?.archived).toBe(true);
 
-    // Unset pinned on its own; archived stays.
     await post("/api/flag", { id, pinned: false });
     meta = (await list()).find((s) => s.id === id);
     expect(meta?.pinned).toBeUndefined();
     expect(meta?.archived).toBe(true);
 
-    // A new prompt un-archives the thread.
     await post("/api/prompt", { id, text: "hello" });
     await waitFor("un-archived", async () => (await list()).find((s) => s.id === id)?.archived === undefined);
 
-    // Bad input and unknown ids are named errors.
     expect(await post("/api/flag", { id, pinned: "yes" })).toEqual({ status: 400, data: { error: "pinned must be true or false" } });
     expect(await post("/api/flag", { id, archived: 1 })).toEqual({ status: 400, data: { error: "archived must be true or false" } });
     expect(await post("/api/flag", { pinned: true })).toEqual({ status: 400, data: { error: "Missing id" } });

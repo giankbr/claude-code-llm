@@ -22,30 +22,18 @@ import type {
   ToolContent,
 } from "../protocol.ts";
 
-/** Caps from CONTRACT.md. */
 export const TEXT_CAP = 20_000;
 export const DIFF_CAP = 100_000;
 export const QUEUE_MAX = 20;
 export const COMMANDS_MAX = 300;
-/**
- * A restored thread continues this far above the stored `rev`. The file can be
- * up to one debounce window behind what a page already saw before a crash;
- * without the jump, new changes would reuse revisions the page thinks it has.
- */
 export const RESTORE_REV_JUMP = 10_000;
-/** Above this many line pairs the diff stat falls back to "all lines changed". */
 const LCS_CELL_LIMIT = 4_000_000;
 
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 type Role = Item<"message">["role"];
 
-/**
- * A queued message with the files picked for it (paths relative to the working
- * folder) and its images. The images live in memory only: `serialise` leaves them out.
- */
 export type QueueEntry = { id: string; text: string; files?: string[]; images?: PromptImage[] };
 
-/** Everything needed to rebuild a `Thread`: plain JSON (see `serialise` / `restore`). */
 export type ThreadData = {
   rev: number;
   seq: number;
@@ -57,9 +45,7 @@ export type ThreadData = {
   modes?: SessionModeState;
   queue: QueueEntry[];
   commands: AgentCommand[];
-  /** The agent accepted images when it last ran. */
   promptImage?: boolean;
-  /** ACP toolCallId → item id, for the pairs where they differ. */
   toolIds: [string, string][];
 };
 
@@ -98,7 +84,6 @@ function lines(text: string): string[] {
   return out;
 }
 
-/** Added/removed line counts between two texts (LCS on the lines that differ). */
 export function diffStat(oldText: string, newText: string): { added: number; removed: number } {
   const a = lines(oldText);
   const b = lines(newText);
@@ -126,7 +111,6 @@ export function diffStat(oldText: string, newText: string): { added: number; rem
   return { added: m - common, removed: n - common };
 }
 
-/** One-line summary of a tool call: first location path, or the command, else "". */
 function toolDetail(u: ToolCallUpdate): string | undefined {
   const loc = u.locations?.[0]?.path;
   if (loc) return loc;
@@ -163,12 +147,10 @@ function convertContent(list: ToolCallContent[]): {
         newText: c.newText.slice(0, DIFF_CAP),
       });
     }
-    // "terminal" and "session" content are not supported in this round.
   }
   return { content, diffStat: stat };
 }
 
-/** Updates that describe the session as a whole, not an item of the conversation. */
 const STATE_UPDATES = new Set<string>([
   "current_mode_update",
   "config_option_update",
@@ -177,8 +159,6 @@ const STATE_UPDATES = new Set<string>([
   "available_commands_update",
 ]);
 
-// ---- reading stored data (tolerant: a bad item is dropped, not fatal) --------
-
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
@@ -186,11 +166,6 @@ const num = (v: unknown, fallback = 0): number => (typeof v === "number" && Numb
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(v as T) ? (v as T) : fallback;
 
-/**
- * One stored item as a valid `ThreadItem`, or null when it cannot be used.
- * `settled` is true when the item was still open (a streaming message, a
- * running tool, an unanswered permission) and was closed here.
- */
 function readItem(raw: unknown): { item: ThreadItem; settled: boolean } | null {
   if (!isObj(raw) || typeof raw.id !== "string" || !raw.id) return null;
   const base = { id: raw.id, rev: Math.max(0, Math.floor(num(raw.rev))), ts: num(raw.ts) };
@@ -286,37 +261,22 @@ function readModes(raw: unknown): SessionModeState | undefined {
   return { currentModeId: raw.currentModeId, availableModes };
 }
 
-/**
- * The conversation of one ACP session as a list of items (see CONTRACT.md).
- *
- * Pure state: it takes ACP update objects and turn events, and has no process,
- * connection or I/O. Items are only appended; an existing item changes in
- * place and gets the new session `rev`.
- */
 export class Thread {
   rev = 0;
   readonly items: ThreadItem[] = [];
   activeTurn = false;
   error?: string;
-  /** Agent-provided session title. */
   title?: string;
   usage?: { used: number; size: number };
-  /** Messages waiting for the running turn to end, oldest first. */
   readonly queue: QueueEntry[] = [];
-  /** Slash commands the agent offers. */
   commands: AgentCommand[] = [];
-  /** The agent accepts images in a prompt (false until it said so). */
   promptImage = false;
-  /** Called after every change, so the owner can save the thread. Not part of the state. */
   onChange?: () => void;
 
   private readonly byId = new Map<string, ThreadItem>();
-  /** ACP toolCallId → item id (they differ only when the id was already taken). */
   private readonly toolIds = new Map<string, string>();
   private seq = 0;
-  /** The message that further chunks extend. */
   private current?: Item<"message">;
-  /** The plan item of the running turn; plan updates replace its entries. */
   private plan?: Item<"plan">;
   private agentOptions: ConfigOption[] = [];
   private modes?: SessionModeState;
@@ -326,9 +286,6 @@ export class Thread {
     this.now = now;
   }
 
-  // ---- reading -------------------------------------------------------------
-
-  /** Items changed after `since` (all when 0/absent) plus the current state. */
   snapshot(since = 0): ThreadResponse {
     const items = since > 0 ? this.items.filter((i) => i.rev > since) : [...this.items];
     return { rev: this.rev, items, state: this.state() };
@@ -347,7 +304,6 @@ export class Thread {
     return state;
   }
 
-  /** Select options, with a legacy mode list exposed as `id: "mode"`. */
   configOptions(): ConfigOption[] {
     if (!this.usesLegacyMode()) return this.agentOptions;
     const m = this.modes!;
@@ -367,7 +323,6 @@ export class Thread {
     ];
   }
 
-  /** True when the `mode` option stands for the legacy `session/set_mode` list. */
   usesLegacyMode(): boolean {
     return (
       !!this.modes &&
@@ -388,19 +343,12 @@ export class Thread {
     return this.byId.get(id);
   }
 
-  // ---- saving and restoring --------------------------------------------------
-
-  /**
-   * The thread as plain data. It shares the live items: turn it into JSON (or
-   * copy it) before the thread changes again.
-   */
   serialise(): ThreadData {
     const data: ThreadData = {
       rev: this.rev,
       seq: this.seq,
       items: this.items,
       configOptions: this.agentOptions,
-      // Image data stays in memory: after a restart the text is sent without them.
       queue: this.queue.map((q) => ({ id: q.id, text: q.text, ...(q.files ? { files: q.files } : {}) })),
       commands: this.commands,
       toolIds: [...this.toolIds].filter(([callId, itemId]) => callId !== itemId),
@@ -413,14 +361,6 @@ export class Thread {
     return data;
   }
 
-  /**
-   * Rebuild a thread from `serialise()` output that went through JSON.
-   *
-   * The result is at rest: no turn runs, and whatever was still open when it
-   * was saved is settled as on a turn end (messages stop streaming, running
-   * tools fail, unanswered permissions are cancelled). Items that cannot be
-   * read are dropped. Throws only when `data` is not a thread at all.
-   */
   static restore(data: unknown, now: () => number = Date.now): Thread {
     if (!isObj(data) || !Array.isArray(data.items)) throw new Error("not a stored thread");
     const t = new Thread(now);
@@ -466,16 +406,12 @@ export class Thread {
     return t;
   }
 
-  // ---- internals -----------------------------------------------------------
-
-  /** The next revision. Every change of an item or of the queue/commands takes one. */
   private bump(): number {
     this.rev += 1;
     this.onChange?.();
     return this.rev;
   }
 
-  /** A change the page sees through `state` alone (no revision). */
   private changed(): void {
     this.onChange?.();
   }
@@ -490,7 +426,6 @@ export class Thread {
     return id;
   }
 
-  /** Append a new item; any message being streamed ends here. */
   private append<B extends ThreadItemBody>(body: B, id?: string): B & { id: string; rev: number; ts: number } {
     this.closeMessage();
     const item = { id: this.freeId(id ?? `i${++this.seq}`), rev: this.rev + 1, ts: this.now(), ...body };
@@ -509,20 +444,10 @@ export class Thread {
     }
   }
 
-  // ---- ACP session updates -------------------------------------------------
-
-  /**
-   * Apply one `session/update`. Unknown variants are ignored.
-   *
-   * With `replay` the update is history the agent sends again while it loads a
-   * session: the items are already here, so only session-wide state (options,
-   * mode, title, usage, commands) is taken from it.
-   */
   apply(update: SessionUpdate, replay = false): void {
     if (replay && !STATE_UPDATES.has(update.sessionUpdate)) return;
     switch (update.sessionUpdate) {
       case "user_message_chunk":
-        // The prompt is added when it is sent; an echo during the turn would duplicate it.
         if (!this.activeTurn) this.chunk("user", update);
         return;
       case "agent_message_chunk":
@@ -584,7 +509,6 @@ export class Thread {
     }
   }
 
-  /** Create or update the tool item for `u.toolCallId` and return it. */
   upsertTool(u: ToolCallUpdate): Item<"tool"> {
     const known = this.byId.get(this.toolIds.get(u.toolCallId) ?? "");
     let item: Item<"tool">;
@@ -622,9 +546,6 @@ export class Thread {
     }
   }
 
-  // ---- config --------------------------------------------------------------
-
-  /** Replace the agent's config options (boolean options are dropped, groups flattened). */
   setConfigOptions(options: SessionConfigOption[] | null | undefined): void {
     this.agentOptions = (options ?? []).flatMap((o): ConfigOption[] => {
       if (o.type !== "select") return [];
@@ -648,14 +569,12 @@ export class Thread {
     this.changed();
   }
 
-  /** What the agent said it accepts in a prompt. */
   setPromptImage(accepted: boolean): void {
     if (this.promptImage === accepted) return;
     this.promptImage = accepted;
     this.bump();
   }
 
-  /** How many messages the user has sent so far; the next turn is this plus one. */
   userTurns(): number {
     let n = 0;
     for (const item of this.items) if (item.kind === "message" && item.role === "user") n++;
@@ -674,7 +593,6 @@ export class Thread {
     this.changed();
   }
 
-  /** Replace the slash commands (at most `COMMANDS_MAX`; entries without a name are dropped). */
   setCommands(list: readonly { name?: unknown; description?: unknown; input?: unknown }[] | null | undefined): void {
     const out: AgentCommand[] = [];
     const seen = new Set<string>();
@@ -694,9 +612,6 @@ export class Thread {
     this.bump();
   }
 
-  // ---- queue ---------------------------------------------------------------
-
-  /** Add a message to send when the running turn ends. Returns its queue id. */
   enqueue(text: string, files?: string[], images?: PromptImage[]): string {
     if (this.queue.length >= QUEUE_MAX) throw new Error("The queue is full");
     const entry: QueueEntry = { id: `q${++this.seq}`, text };
@@ -707,7 +622,6 @@ export class Thread {
     return entry.id;
   }
 
-  /** Remove one queued message. False when it is not (or no longer) queued. */
   unqueue(id: string): boolean {
     const at = this.queue.findIndex((q) => q.id === id);
     if (at === -1) return false;
@@ -716,23 +630,18 @@ export class Thread {
     return true;
   }
 
-  /** Take the oldest queued message out of the queue. */
   dequeue(): QueueEntry | undefined {
     const entry = this.queue.shift();
     if (entry) this.bump();
     return entry;
   }
 
-  /** The user stopped: nothing that was waiting is sent. */
   clearQueue(): void {
     if (this.queue.length === 0) return;
     this.queue.length = 0;
     this.bump();
   }
 
-  // ---- turns ---------------------------------------------------------------
-
-  /** A prompt was sent: add it as the user's message and mark the turn as running. */
   startTurn(text: string, images = 0): void {
     this.append({ kind: "message", role: "user", text, streaming: false, ...(images > 0 ? { images } : {}) });
     this.plan = undefined;
@@ -740,7 +649,6 @@ export class Thread {
     this.changed();
   }
 
-  /** The prompt request returned. */
   endTurn(stopReason: StopReason | string): void {
     this.closeMessage();
     this.cancelPermissions();
@@ -752,7 +660,6 @@ export class Thread {
     else if (stopReason !== "end_turn") this.notice("info", `The turn ended (${stopReason}).`);
   }
 
-  /** The prompt request failed; the session itself may still be usable. */
   failTurn(message: string): void {
     this.closeMessage();
     this.cancelPermissions();
@@ -761,14 +668,12 @@ export class Thread {
     this.notice("error", message);
   }
 
-  /** The agent is being started again: the old reason for stopping no longer applies. */
   reopen(): void {
     if (this.error === undefined) return;
     this.error = undefined;
     this.bump();
   }
 
-  /** The session is over. With `error` it cannot continue and says why. */
   close(error?: string): void {
     this.closeMessage();
     this.cancelPermissions();
@@ -794,9 +699,6 @@ export class Thread {
     }
   }
 
-  // ---- permissions ---------------------------------------------------------
-
-  /** The agent asks before running a tool. Returns the id of the permission item. */
   addPermission(request: { toolCall: ToolCallUpdate; options: AcpPermissionOption[] }): string {
     const tool = this.upsertTool(request.toolCall);
     const item = this.append(
@@ -811,7 +713,6 @@ export class Thread {
     return item.id;
   }
 
-  /** Record the answer (`null` = cancelled). False when it is unknown or already answered. */
   resolvePermission(id: string, optionId: string | null): boolean {
     const item = this.byId.get(id);
     if (!item || item.kind !== "permission" || item.resolved !== undefined) return false;
@@ -821,7 +722,6 @@ export class Thread {
     return true;
   }
 
-  /** Every unanswered permission becomes `resolved: "cancelled"`. */
   cancelPermissions(): void {
     for (const p of this.pendingPermissions()) {
       p.resolved = "cancelled";

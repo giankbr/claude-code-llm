@@ -15,10 +15,10 @@ test("usage is summed once per message, inside the windows", () => {
   const now = Date.parse("2026-01-10T12:00:00Z");
   const lines = [
     line("a", "2026-01-10T11:00:00Z"),
-    line("a", "2026-01-10T11:00:01Z"), // the same message, written again
+    line("a", "2026-01-10T11:00:01Z"),
     line("b", "2026-01-10T02:00:00Z", { cwd: "/home/u/other" }),
     line("c", "2026-01-06T02:00:00Z"),
-    line("d", "2025-12-20T02:00:00Z"), // older than a week
+    line("d", "2025-12-20T02:00:00Z"),
   ].map((l) => parseUsageLine(l)!);
   const r = summarise(lines, now, "/home/u");
   expect(r.last5h.messages).toBe(1);

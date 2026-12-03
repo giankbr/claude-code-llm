@@ -26,7 +26,6 @@ const ENV = {
 
 beforeAll(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "podyum-workspace-")));
-  // Keep the user's git config out of the throwaway repos, and the module's temp files inside `tmp`.
   for (const k of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "TMPDIR"]) savedEnv[k] = process.env[k];
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_NOSYSTEM = "1";
@@ -74,7 +73,6 @@ function meta(cwd: string, extra: Partial<SessionMeta> = {}): SessionMeta {
 
 const NO_GH = () => ({ gh: path.join(tmp, "no-such-gh-binary") });
 
-/** A `gh` that prints `stdout`/`stderr`, exits with `code`, and appends its arguments to `<script>.log`. */
 function fakeGh(name: string, opts: { stdout?: string; stderr?: string; code?: number }): string {
   const dir = folder("gh");
   const script = path.join(dir, name);
@@ -98,8 +96,6 @@ async function expectStatus(p: Promise<unknown>, name: string, pattern: RegExp):
   expect((err as Error | undefined)?.name).toBe(name);
   expect((err as Error).message).toMatch(pattern);
 }
-
-// ---------------------------------------------------------------- tree
 
 describe("fs tree", () => {
   test("folders first, names ignoring case, .git hidden, ignored marked", async () => {
@@ -138,7 +134,6 @@ describe("fs tree", () => {
       { name: "c.tmp", path: "src/c.tmp", kind: "file", ignored: true },
     ]);
     expect((await listTree(root, "./src/deep/..")).entries.map((e) => e.path)).toEqual(["src/deep", "src/b.ts", "src/c.tmp"]);
-    // Everything inside an ignored folder is ignored.
     write(root, ".gitignore", "out/\n");
     write(root, "out/x.js");
     expect((await listTree(root, "out")).entries).toEqual([{ name: "x.js", path: "out/x.js", kind: "file", ignored: true }]);
@@ -187,7 +182,6 @@ describe("fs tree", () => {
     write(root, "a.txt");
     await expectStatus(listTree(root, ".."), "GitInputError", /inside the working folder/);
     await expectStatus(listTree(root, "../" + path.basename(root) + "-sibling"), "GitInputError", /inside the working folder/);
-    // Leaving and coming back is the folder itself.
     expect((await listTree(root, "../" + path.basename(root))).entries.map((e) => e.path)).toEqual(["a.txt"]);
     await expectStatus(listTree(root, "/etc"), "GitInputError", /relative/);
     await expectStatus(listTree(root, ".git"), "GitInputError", /not valid/);
@@ -201,8 +195,6 @@ describe("fs tree", () => {
     expect(names([{ name: "b", kind: "file" }, { name: "B", kind: "file" }, { name: "a", kind: "file" }, { name: "z", kind: "dir" }])).toEqual(["z", "a", "B", "b"]);
   });
 });
-
-// ---------------------------------------------------------------- file
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 255]);
 
@@ -236,7 +228,6 @@ describe("fs file", () => {
     expect(exact.truncated).toBe(false);
     expect(exact.text.length).toBe(TEXT_CAP);
 
-    // 4-byte characters (2 chars each): the cut falls between whole characters, also where the read ends.
     write(root, "emoji.txt", "x" + "😀".repeat(TEXT_CAP));
     const emoji = (await readFileContent(root, "emoji.txt")) as Extract<FileContent, { kind: "text" }>;
     expect(emoji.truncated).toBe(true);
@@ -313,14 +304,11 @@ describe("fs file", () => {
     expect(sniffImage(Buffer.from("<svg/>"))).toBeNull();
     expect(sniffImage(new Uint8Array())).toBeNull();
     expect(looksLikeText(Buffer.from("héllo"), true)).toBe(true);
-    // a character cut by the end of the first chunk is fine, at the end of the file it is not
     expect(looksLikeText(Buffer.from("é").subarray(0, 1), false)).toBe(true);
     expect(looksLikeText(Buffer.from("é").subarray(0, 1), true)).toBe(false);
     expect(looksLikeText(Uint8Array.from([65, 0]), true)).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------- log
 
 describe("git log", () => {
   let root: string;
@@ -336,7 +324,6 @@ describe("git log", () => {
     write(root, "a.txt", "3");
     git(root, "commit", "-qam", "third", "--author=Ada Lovelace <a@example.invalid>");
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-    // a commit that is not on the current branch
     git(root, "checkout", "-q", "-b", "side", "v1");
     write(root, "side.txt");
     git(root, "add", "-A");
@@ -413,8 +400,6 @@ describe("git log", () => {
   });
 });
 
-// ---------------------------------------------------------------- pull request
-
 const PR_JSON = JSON.stringify({
   number: 12,
   url: "https://github.com/acme/app/pull/12",
@@ -483,7 +468,6 @@ describe("pull request", () => {
     const junk = fakeGh("gh", { stdout: "<html>" });
     expect(((await prDetails(withRemote, { gh: junk })) as { reason: string }).reason).toMatch(/not understood/);
 
-    // Without a remote or a repository gh is not even started.
     const gh = fakeGh("gh", { stdout: PR_JSON });
     expect(await prDetails(repo("pr-noremote"), { gh })).toEqual({ pr: null, reason: "This repository has no remote." });
     expect(await prDetails(folder("pr-plain"), { gh })).toEqual({ pr: null, reason: "Not a git repository." });
@@ -533,9 +517,6 @@ describe("pull request", () => {
   });
 });
 
-// ---------------------------------------------------------------- checkpoints
-
-/** Everything a snapshot must leave alone. */
 function fingerprint(root: string): Record<string, string> {
   const index = path.join(root, ".git", "index");
   const files: string[] = [];
@@ -568,7 +549,6 @@ const cpRefs = (root: string, sid = "s1") => git(root, "for-each-ref", "--format
 const treeOf = (root: string, ref: string) => git(root, "ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
 const tempLeft = () => fs.readdirSync(path.join(tmp, "systmp")).filter((n) => n.startsWith("podyum-index-"));
 
-/** A repository with a commit and with staged, unstaged, untracked and ignored changes on top. */
 function busyRepo(name: string): string {
   const root = repo(name);
   write(root, ".gitignore", "*.log\nbuild/\n");
@@ -615,7 +595,6 @@ describe("checkpoints: snapshot", () => {
     expect(fingerprint(root)).toEqual(before);
     expect(tempLeft()).toEqual([]);
 
-    // The snapshot is the working tree: staged and unstaged edits, untracked files, no ignored ones, deletions gone.
     const ref = "refs/maestro/checkpoints/s1/1";
     expect(cpRefs(root)).toEqual([ref]);
     expect(treeOf(root, ref)).toEqual([".gitignore", "a.txt", "b.txt", "dir/c.txt", "dir/sub/u.txt", "link", "run.sh", "staged-new.txt", "untracked.txt"]);
@@ -625,10 +604,8 @@ describe("checkpoints: snapshot", () => {
     expect(git(root, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%P", ref).trim()).toBe(
       `podyum <podyum@localhost>|podyum <podyum@localhost>|${git(root, "rev-parse", "HEAD").trim()}`
     );
-    // Not reachable from any branch.
     expect(git(root, "branch", "--contains", ref).trim()).toBe("");
 
-    // The public function does the same, again without a trace.
     await takeCheckpoint(root, "s1", 2, "second");
     expect(fingerprint(root)).toEqual(before);
     expect(cpRefs(root).length).toBe(2);
@@ -734,7 +711,6 @@ describe("checkpoints: snapshot", () => {
     expect(cpRefs(root)).toEqual([]);
     expect(cpRefs(root, "s2").length).toBe(1);
     expect(await list(root)).toEqual([]);
-    // Never throws.
     await dropCheckpoints(root, "s1");
     await dropCheckpoints(root, "../s2");
     await dropCheckpoints(folder("drop-plain"), "s1");
@@ -772,7 +748,6 @@ describe("checkpoints: restore", () => {
     await takeCheckpoint(root, "s1", 1, "do the thing");
     const atCheckpoint = fingerprint(root);
 
-    // What an agent turn might do.
     write(root, "a.txt", "agent wrote this\n");
     fs.rmSync(path.join(root, "b.txt"));
     fs.rmSync(path.join(root, "dir"), { recursive: true });
@@ -800,19 +775,15 @@ describe("checkpoints: restore", () => {
     expect(fs.statSync(path.join(root, "run.sh")).mode & 0o111).not.toBe(0);
     expect(exists(root, "created.txt")).toBe(false);
     expect(exists(root, "newdir/deep")).toBe(false);
-    // Ignored files stay exactly as the agent left them, and keep their folder alive.
     expect(read(root, "debug.log")).toBe("ignored log, changed\n");
     expect(read(root, "build/out.js")).toBe("ignored build, changed\n");
     expect(read(root, "build/more.js")).toBe("more\n");
     expect(read(root, "newdir/keep.log")).toBe("ignored file in a new folder\n");
-    // Index, HEAD, branches, stash: untouched by the restore.
     for (const k of ["index", "indexMtime", "head", "refs", "stash", "gitDirExtras"] as const) expect(now[k]).toBe(indexBefore[k] as string);
-    // And git sees the same changes as at the checkpoint (ignored ones aside).
     const noIgnored = (s: string) => s.split("\n").filter((l) => !l.startsWith("!")).join("\n");
     expect(noIgnored(now.status as string)).toBe(noIgnored(atCheckpoint.status as string));
     expect(tempLeft()).toEqual([]);
 
-    // The state from before the restore was saved first...
     const cps = await list(root);
     expect(cps.map((c) => [c.id, c.label, c.files])).toEqual([
       ["2", "Before restoring checkpoint 1", 8],
@@ -820,7 +791,6 @@ describe("checkpoints: restore", () => {
     ]);
     expect(cps[0]?.turn).toBe(1);
 
-    // ...so the restore can be undone.
     const undo = await restore(root, "2");
     expect(undo.data).toMatchObject({ ok: true, restored: 5, removed: 3 });
     expect(read(root, "a.txt")).toBe("agent wrote this\n");
@@ -903,7 +873,7 @@ describe("checkpoints: restore", () => {
     const r = await restore(root, "1");
     expect(r.data.ok).toBe(true);
     expect(r.data.restored).toBe(1);
-    expect(r.data.removed).toBe(1); // .gitignore did not exist at the checkpoint
+    expect(r.data.removed).toBe(1);
     expect(r.data.message).toMatch(/1 path left alone/);
     expect(read(root, "gen/out.txt")).toBe("ignored now, and changed\n");
     expect(read(root, "a.txt")).toBe("a\n");
@@ -933,8 +903,6 @@ describe("checkpoints: restore", () => {
     write(root, "e/g.txt", "inside g\n");
     write(root, ".gitignore", "/e\n");
     await takeCheckpoint(root, "s1", 1, "x");
-    // `d` becomes a link out of the folder (seen by git, so the restore replaces it);
-    // `e` becomes an ignored link out of the folder (not in any tree, so it must stay).
     fs.rmSync(path.join(root, "d"), { recursive: true });
     fs.symlinkSync(outside, path.join(root, "d"));
     git(root, "add", "-f", "e/g.txt");
@@ -994,7 +962,6 @@ describe("checkpoints: restore", () => {
     expect(r.data.restored).toBe(0);
     expect(r.data.message).toMatch(/stopped part-way: The files could not be written: disk full\. The folder may be partly restored\. Checkpoint 2 \("Before restoring checkpoint 1"\) holds the state from before/);
     expect(tempLeft()).toEqual([]);
-    // Going back works.
     expect((await restore(root, "2")).data).toMatchObject({ ok: true });
     expect(read(root, "a.txt")).toBe("changed\n");
     expect(read(root, "created.txt")).toBe("new\n");
@@ -1035,8 +1002,6 @@ describe("checkpoints: restore", () => {
   });
 });
 
-// ---------------------------------------------------------------- routing
-
 describe("handleWorkspaceRoute", () => {
   test("paths it does not own, wrong methods, no thread", async () => {
     const root = folder("route");
@@ -1058,12 +1023,10 @@ describe("handleWorkspaceRoute", () => {
       ["POST", "/api/open"],
     ];
     for (const [method, p] of routes) {
-      // DELETE is not accepted by any workspace route (/api/fs/file alone takes both GET and POST).
       expect(await handleWorkspaceRoute("DELETE", p, q, {}, meta(root))).toEqual({ status: 405, data: { error: "Method not allowed." } });
       expect(await handleWorkspaceRoute(method, p, q, {}, undefined)).toEqual({ status: 404, data: { error: "Thread not found." } });
       expect(await handleWorkspaceRoute(method.toLowerCase(), p, q, {}, undefined)).toEqual({ status: 404, data: { error: "Thread not found." } });
     }
-    // `/api/open/apps` answers without a session; a wrong method is still 405.
     expect(await handleWorkspaceRoute("POST", "/api/open/apps", q, {}, undefined)).toEqual({ status: 405, data: { error: "Method not allowed." } });
   });
 
@@ -1110,8 +1073,6 @@ describe("pull request reasons", () => {
   });
 });
 
-// ---------------------------------------------------------------- save a file
-
 const leftoverTemps = (dir: string) => fs.readdirSync(dir).filter((n) => n.includes("podyum-save") || n.endsWith(".tmp"));
 
 async function saveViaRoute(root: string, body: Record<string, unknown>, extra: Partial<SessionMeta> = {}): Promise<{ status: number; data: unknown }> {
@@ -1132,7 +1093,6 @@ describe("save a file", () => {
     expect(after.mtime).toBe(res.mtime);
     expect(leftoverTemps(root)).toEqual([]);
 
-    // Through the route the shape is exactly the contract's.
     const via = await saveViaRoute(root, { path: "a.txt", text: "again\n" });
     expect(via.status).toBe(200);
     expect(via.data).toEqual({ ok: true, mtime: expect.any(Number), size: 6 });
@@ -1142,7 +1102,6 @@ describe("save a file", () => {
     const root = folder("save-conflict");
     write(root, "a.txt", "v1\n");
     const opened = (await readFileContent(root, "a.txt")) as Extract<FileContent, { kind: "text" }>;
-    // Something else changes the file after it was opened.
     write(root, "a.txt", "v2 from elsewhere\n");
     fs.utimesSync(path.join(root, "a.txt"), new Date(), new Date(Date.now() + 10_000));
     const via = await saveViaRoute(root, { path: "a.txt", text: "v3 mine\n", baseMtime: opened.mtime });
@@ -1153,11 +1112,8 @@ describe("save a file", () => {
 
   test("create rules: new file only with create and an existing parent folder", async () => {
     const root = folder("save-create");
-    // Missing file without create is 404.
     expect(await saveViaRoute(root, { path: "new.txt", text: "x\n" })).toEqual({ status: 404, data: { error: "File not found." } });
-    // create into a missing parent folder is 404 "Folder not found."
     expect(await saveViaRoute(root, { path: "sub/new.txt", text: "", create: true })).toEqual({ status: 404, data: { error: "Folder not found." } });
-    // Once the folder exists, create writes the file (including an empty one).
     fs.mkdirSync(path.join(root, "sub"));
     const made = await saveViaRoute(root, { path: "sub/new.txt", text: "fresh\n", create: true });
     expect(made.status).toBe(200);
@@ -1184,7 +1140,6 @@ describe("save a file", () => {
     expect((await saveViaRoute(root, { path: "a.txt", text: "x".repeat(SAVE_TEXT_MAX + 1), create: true })).data).toEqual({
       error: "The file is too large to save (at most 2,000,000 characters).",
     });
-    // Nothing of the above was written, and no temp file was left in any folder.
     expect(exists(root, "a.txt")).toBe(false);
     expect(leftoverTemps(root)).toEqual([]);
     expect(leftoverTemps(path.join(root, "dir"))).toEqual([]);
@@ -1206,7 +1161,7 @@ describe("save a file", () => {
 
   test("a truncated (too large to read whole) file cannot be saved", async () => {
     const root = folder("save-trunc");
-    write(root, "huge.txt", "a".repeat(TEXT_CAP * 3 + 100)); // over the read cap → the GET was truncated
+    write(root, "huge.txt", "a".repeat(TEXT_CAP * 3 + 100));
     expect((await saveViaRoute(root, { path: "huge.txt", text: "small\n" })).data).toEqual({
       error: "This file is too large to edit here, so it cannot be saved.",
     });
@@ -1222,8 +1177,6 @@ describe("save a file", () => {
   });
 });
 
-// ---------------------------------------------------------------- open in another app
-
 function fakeBin(dir: string, name: string): string {
   const p = path.join(dir, name);
   fs.writeFileSync(p, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
@@ -1236,7 +1189,7 @@ describe("open in another app", () => {
     const apps = folder("open-apps");
     fakeBin(bin, "code");
     fakeBin(bin, "cursor");
-    fs.mkdirSync(path.join(apps, "Zed.app")); // only a bundle for zed
+    fs.mkdirSync(path.join(apps, "Zed.app"));
     const deps: OpenDeps = { platform: "darwin", pathDirs: [bin], appDirs: [apps], home: apps };
     expect(await listOpenApps(deps)).toEqual([
       { id: "vscode", name: "Visual Studio Code" },
@@ -1257,10 +1210,10 @@ describe("open in another app", () => {
     const deps: OpenDeps = { platform: "darwin", pathDirs: [bin], appDirs: [apps], home: apps, spawnDetached: (c, a) => calls.push([c, a]) };
 
     expect(await openInApp(root, "vscode", undefined, deps)).toEqual({ ok: true });
-    expect(calls.at(-1)).toEqual([codeBin, [root]]); // the folder itself, no path given
+    expect(calls.at(-1)).toEqual([codeBin, [root]]);
     await openInApp(root, "vscode", "sub/f.txt", deps);
     expect(calls.at(-1)).toEqual([codeBin, [path.join(root, "sub/f.txt")]]);
-    await openInApp(root, "zed", undefined, deps); // only a bundle → open -a
+    await openInApp(root, "zed", undefined, deps);
     expect(calls.at(-1)).toEqual(["open", ["-a", "Zed", "--", root]]);
     await openInApp(root, "finder", "sub/f.txt", deps);
     expect(calls.at(-1)).toEqual(["open", ["-R", "--", path.join(root, "sub/f.txt")]]);
@@ -1295,7 +1248,6 @@ describe("open in another app", () => {
     expect((await err(openInApp(root, "zed", undefined, deps)))?.message).toBe("Zed is not installed.");
     expect((await err(openInApp(root, "vscode", "../escape", deps)))?.name).toBe("GitInputError");
 
-    // Via the route: unknown app and not-installed are both 400.
     const m = meta(root);
     const r1 = await handleWorkspaceRouteWith({ open: deps }, "POST", "/api/open", new URLSearchParams(), { id: "s1", app: "zed" }, m);
     expect(r1).toEqual({ status: 400, data: { error: "Zed is not installed." } });
@@ -1313,8 +1265,6 @@ describe("open in another app", () => {
     expect(mac).toEqual({ status: 200, data: { apps: [{ id: "cursor", name: "Cursor" }, { id: "finder", name: "Finder" }] } });
   });
 });
-
-// ---------------------------------------------------------------- scripts
 
 describe("scripts", () => {
   test("runner by lockfile, npm as the fallback, null without a package.json", async () => {
@@ -1351,7 +1301,7 @@ describe("scripts", () => {
 
     write(root, "package.json", "{ not valid json");
     expect(await readScripts(root)).toEqual({ runner: "npm", scripts: [] });
-    write(root, "package.json", JSON.stringify({ name: "x" })); // no scripts field
+    write(root, "package.json", JSON.stringify({ name: "x" }));
     expect(await readScripts(root)).toEqual({ runner: "npm", scripts: [] });
   });
 
@@ -1364,21 +1314,17 @@ describe("scripts", () => {
   });
 });
 
-// ---------------------------------------------------------------- branches
-
-/** A repo on `main` that tracks a local "origin/main" and is one commit ahead, plus other branches. */
 function branchRepo(name: string): string {
   const root = repo(name);
   write(root, "a.txt", "one\n");
   git(root, "add", "-A");
   git(root, "commit", "-qm", "one");
-  // A configured remote with a tracking ref, so main tracks origin/main without a network.
   git(root, "remote", "add", "origin", "./origin.git");
   git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
   git(root, "branch", "--set-upstream-to=origin/main", "main");
   write(root, "a.txt", "two\n");
-  git(root, "commit", "-qam", "two"); // main is now 1 ahead of origin/main
-  git(root, "branch", "feature"); // at HEAD, no upstream
+  git(root, "commit", "-qam", "two");
+  git(root, "branch", "feature");
   return root;
 }
 
@@ -1394,10 +1340,8 @@ describe("branches: list", () => {
     expect(main).toEqual({ name: "main", current: true, upstream: "origin/main", ahead: 1, behind: 0, lastCommit: expect.any(Number) });
     const feature = b.branches.find((x) => x.name === "feature");
     expect(feature).toEqual({ name: "feature", current: false, lastCommit: expect.any(Number) });
-    // sorted by last commit, descending
     const dates = b.branches.map((x) => x.lastCommit ?? 0);
     expect([...dates].sort((p, q) => q - p)).toEqual(dates);
-    // worktrees: the main tree first, then the added one on feature
     expect(b.worktrees[0]).toEqual({ path: fs.realpathSync(root), branch: "main", main: true });
     expect(b.worktrees.find((w) => w.path === fs.realpathSync(wt))).toEqual({ path: fs.realpathSync(wt), branch: "feature", main: false });
   });
@@ -1441,7 +1385,7 @@ describe("branches: switch", () => {
     write(root, "a.txt", "diverged\n");
     git(root, "commit", "-qam", "diverge");
     git(root, "checkout", "-q", "main");
-    write(root, "a.txt", "uncommitted edit\n"); // would be overwritten by switching to diverge
+    write(root, "a.txt", "uncommitted edit\n");
     const r = await switchBranch(root, "diverge", false);
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/overwritten|local changes/i);

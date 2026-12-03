@@ -16,8 +16,6 @@ import {
   type ThreadResponse,
 } from "../protocol.ts";
 
-// Real daemon processes on a private state dir (short path under os.tmpdir():
-// a long one breaks the unix socket on macOS) with the fake agent in the catalog.
 const FAKE = new URL("./testing/fake-agent.ts", import.meta.url).pathname;
 const DAEMON = new URL("./daemon.ts", import.meta.url).pathname;
 
@@ -45,7 +43,6 @@ class TestDaemon {
     this.dir = dir;
   }
 
-  /** `agent`: the launch command of the catalog's "fake" agent; `env` reaches the agent processes too. */
   async start(env: Record<string, string> = {}, agent: { command: string; args: string[] } = { command: "node", args: [FAKE] }): Promise<void> {
     const proc = spawn("node", [DAEMON], {
       stdio: "ignore",
@@ -91,7 +88,6 @@ class TestDaemon {
   thread = (id: string, since?: number) => this.request<ThreadResponse>({ type: "thread", sessionId: id, since });
   prompt = (id: string, text: string, files?: string[]) => this.request<PromptResult>({ type: "prompt", sessionId: id, text, files });
 
-  /** Send a prompt and wait for the agent's answer to it. */
   async ask(id: string, text: string, files?: string[]): Promise<string> {
     await this.prompt(id, text, files);
     const t = await waitFor(`answer to "${text}"`, async () => {
@@ -103,18 +99,15 @@ class TestDaemon {
     return (t.items.at(-1) as Item<"message">).text;
   }
 
-  /** Clean stop: the daemon flushes its threads and exits with 0. */
   async shutdown(): Promise<void> {
     const proc = this.proc;
     if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
     this.request({ type: "shutdown" }).catch(() => {});
     await waitFor("daemon exit", () => (proc.exitCode !== null || proc.signalCode !== null ? true : undefined));
     this.sock?.destroy();
-    // read again: the guard above narrowed it to null, and it has changed since
     expect(proc.exitCode as number | null).toBe(0);
   }
 
-  /** The daemon dies on the spot, as in a crash or power loss. */
   async crash(): Promise<void> {
     const proc = this.proc;
     if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
@@ -165,7 +158,6 @@ describe("threads survive a daemon restart", () => {
 
       const second = daemonOn(first.dir);
       await second.start(env);
-      // Dormant: listed, readable, no process. The terminal session is gone.
       const all = await second.list();
       expect(all.map((s) => s.id)).toEqual([id]);
       expect(all.some((s) => s.id === shell.id)).toBe(false);
@@ -181,15 +173,12 @@ describe("threads survive a daemon restart", () => {
       expect(dormant.rev).toBeGreaterThan(before.rev);
       expect(dormant.state).toMatchObject({ activeTurn: false, queued: [] });
       expect(dormant.state.commands.map((c) => c.name)).toEqual(["review", "compact"]);
-      expect((await second.thread(id, before.rev)).items).toEqual([]); // nothing changed since the page last looked
-      // Dormant threads are searched too.
+      expect((await second.thread(id, before.rev)).items).toEqual([]);
       expect(await second.request<SearchMatch[]>({ type: "search", query: "WHOAMI" })).toEqual([
         { id, itemId: dormant.items[0]!.id, role: "user", snippet: "whoami" },
       ]);
-      // Things that need a running agent say so.
       await expect(second.request({ type: "setConfig", sessionId: id, configId: "model", value: "smart" })).rejects.toThrow("This session has ended");
 
-      // A prompt wakes it.
       expect(await second.prompt(id, "whoami")).toEqual({ queued: true });
       const waking = await second.meta(id);
       expect(["starting", "running"]).toContain(waking!.status);
@@ -210,20 +199,16 @@ describe("threads survive a daemon restart", () => {
         expect(answer).toBe(`agent:acp=${acpId}`);
         expect(notices(woke)).toEqual([]);
       }
-      // The thread was renamed before the restart: the user's name stays and the
-      // title the agent sends while loading is not shown (CONTRACT.md, rename).
       if (how === "load") {
         const woken = await second.meta(id);
         expect(woken!.name).toBe("Kept thread");
         expect(woken!.title).toBeUndefined();
       }
-      // The session works as before, and a new one gets a new id.
       expect(await second.ask(id, "again")).toBe("echo: again");
       const next = await second.request<SessionMeta>({ type: "spawn", options: { agent: "fake", transport: "acp", cwd: first.dir } });
       expect(Number(next.id.slice(1))).toBeGreaterThan(Number(shell.id.slice(1)));
       await second.shutdown();
 
-      // A third start has everything the second one added.
       const third = daemonOn(first.dir);
       await third.start(env);
       expect((await third.list()).map((s) => s.id).sort()).toEqual([id, next.id].sort());
@@ -242,7 +227,6 @@ describe("threads survive a daemon restart", () => {
     expect(await first.prompt(id, "for later")).toEqual({ queued: true });
     const live = await first.thread(id);
     expect(live.state.activeTurn).toBe(true);
-    // Nothing flushes during a turn; the debounced write has to get it to disk.
     const file = path.join(first.dir, "threads", `${id}.json`);
     await waitFor("debounced write", () => {
       const text = readFileSync(file, "utf8");
@@ -259,13 +243,11 @@ describe("threads survive a daemon restart", () => {
     expect(t.items.find((i) => i.kind === "tool")).toMatchObject({ status: "failed", title: "Run rm" });
     expect(t.items.find((i) => i.kind === "permission")).toMatchObject({ resolved: "cancelled" });
     expect(t.items.filter((i) => i.kind === "message").every((m) => m.kind === "message" && !m.streaming)).toBe(true);
-    // A page that last saw the live thread gets the settled items with newer revs.
     const changed = await second.thread(id, live.rev);
     expect(changed.rev).toBeGreaterThan(live.rev);
     expect(changed.items.map((i) => i.kind).sort()).toEqual(["permission", "tool"]);
     expect(await second.request<string>({ type: "screen", sessionId: id })).toContain("> hello");
 
-    // Waking without a new message sends what was waiting.
     await second.request({ type: "resume", sessionId: id });
     const woke = await waitFor("queued message answered", async () => {
       const r = await second.thread(id);
@@ -287,12 +269,12 @@ describe("threads survive a daemon restart", () => {
 
     const threads = path.join(first.dir, "threads");
     const good = readFileSync(path.join(threads, `${b.id}.json`), "utf8");
-    writeFileSync(path.join(threads, `${b.id}.json`), good.slice(0, Math.floor(good.length / 2))); // cut off
+    writeFileSync(path.join(threads, `${b.id}.json`), good.slice(0, Math.floor(good.length / 2)));
     writeFileSync(path.join(threads, "t40.json"), "not json at all");
     writeFileSync(path.join(threads, "t41.json"), JSON.stringify({ version: 1, meta: { id: "t41", agent: "fake", command: "node", cwd: first.dir }, thread: { items: "nope" } }));
     writeFileSync(path.join(threads, "index.json"), "\0\0\0");
     writeFileSync(path.join(threads, `${a.id}.json.999.1.tmp`), "{\"version\":1,");
-    rmSync(path.join(first.dir, "counter.json")); // the id counter is lost as well
+    rmSync(path.join(first.dir, "counter.json"));
 
     const second = daemonOn(first.dir);
     await second.start();
@@ -305,7 +287,6 @@ describe("threads survive a daemon restart", () => {
     expect(pty.id).toBe("t43");
     await second.ask(fresh.id, "hi");
     await second.shutdown();
-    // The damaged files were left alone, the temp file is gone, the index is whole again.
     expect(readFileSync(path.join(threads, "t40.json"), "utf8")).toBe("not json at all");
     expect(existsSync(path.join(threads, `${a.id}.json.999.1.tmp`))).toBe(false);
     expect(JSON.parse(readFileSync(path.join(threads, "index.json"), "utf8")).sessions.map((s: { id: string }) => s.id)).toEqual([a.id, "t42"]);
@@ -319,7 +300,6 @@ describe("threads survive a daemon restart", () => {
     await first.ask(id, "before");
     await first.shutdown();
 
-    // The agent is not installed any more.
     const second = daemonOn(first.dir);
     await second.start({ FAKE_ACP_RESTORE: "resume" }, { command: "no-such-acp-agent-bin", args: [] });
     expect(await second.prompt(id, "are you there")).toEqual({ queued: true });
@@ -335,7 +315,6 @@ describe("threads survive a daemon restart", () => {
     expect(t.state).toMatchObject({ error: failed!.error, queued: [{ text: "are you there" }] });
     await second.shutdown();
 
-    // It is there again but wants a sign-in.
     const third = daemonOn(first.dir);
     await third.start({ FAKE_ACP_RESTORE: "resume", FAKE_ACP_AUTH: "1" });
     expect(await third.meta(id)).toMatchObject({ status: "exited", resumable: true, error: failed!.error });
@@ -350,7 +329,6 @@ describe("threads survive a daemon restart", () => {
     expect(notices(t)).toHaveLength(2);
     await third.shutdown();
 
-    // All good again: the message that waited through both failures is answered.
     const fourth = daemonOn(first.dir);
     await fourth.start({ FAKE_ACP_RESTORE: "resume" });
     await fourth.request({ type: "resume", sessionId: id });
@@ -373,7 +351,6 @@ describe("threads survive a daemon restart", () => {
     const shell = await d.request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: d.dir } });
     await waitFor("running", async () => (await d.meta(one.id))!.status === "running");
 
-    // rename
     await d.request({ type: "rename", sessionId: one.id, name: "  Renamed  " });
     await d.request({ type: "rename", sessionId: shell.id, name: "shell" });
     expect((await d.meta(one.id))!.name).toBe("Renamed");
@@ -382,14 +359,12 @@ describe("threads survive a daemon restart", () => {
     await expect(d.request({ type: "rename", sessionId: one.id, name: "x".repeat(121) })).rejects.toThrow("The name must be 1 to 120 characters");
     await expect(d.request({ type: "rename", sessionId: "t999", name: "x" })).rejects.toThrow("No session t999");
 
-    // files in a prompt
     expect(await d.ask(one.id, "links @note.txt", ["note.txt"])).toBe(`links=[{"name":"note.txt","uri":"file://${d.dir}/note.txt"}]`);
     await expect(d.prompt(one.id, "links", ["../outside.txt"])).rejects.toThrow("The path is outside the working folder: ../outside.txt");
     await expect(d.prompt(one.id, "links", ["missing.txt"])).rejects.toThrow("File not found: missing.txt");
     await expect(d.prompt(one.id, "links", Array.from({ length: 21 }, () => "note.txt"))).rejects.toThrow("At most 20 files");
-    expect(messages(await d.thread(one.id))).toHaveLength(2); // refused prompts left nothing behind
+    expect(messages(await d.thread(one.id))).toHaveLength(2);
 
-    // queue over the socket
     expect(await d.prompt(one.id, "slow")).toEqual({ queued: false });
     expect(await d.prompt(one.id, "a")).toEqual({ queued: true });
     expect(await d.prompt(one.id, "b")).toEqual({ queued: true });
@@ -401,11 +376,10 @@ describe("threads survive a daemon restart", () => {
     await waitFor("b answered", async () => messages(await d.thread(one.id)).at(-1) === "agent:echo: b");
     expect(messages(await d.thread(one.id)).slice(-4)).toEqual(["user:slow", "agent:slow done", "user:b", "agent:echo: b"]);
 
-    // remove: a running structured session, a terminal session
     const file = path.join(d.dir, "threads", `${one.id}.json`);
     expect(existsSync(file)).toBe(true);
     const pid = (await d.meta(one.id))!.pid!;
-    await d.prompt(one.id, "hang"); // a write is pending when it is removed
+    await d.prompt(one.id, "hang");
     await d.request({ type: "remove", sessionId: one.id });
     await d.request({ type: "remove", sessionId: shell.id });
     await expect(d.request({ type: "remove", sessionId: one.id })).rejects.toThrow(`No session ${one.id}`);
@@ -420,14 +394,13 @@ describe("threads survive a daemon restart", () => {
         return true;
       }
     });
-    await new Promise((r) => setTimeout(r, 700)); // longer than the debounce: no late write
+    await new Promise((r) => setTimeout(r, 700));
     expect(existsSync(file)).toBe(false);
     await d.shutdown();
 
     const again = daemonOn(d.dir);
     await again.start();
     expect((await again.list()).map((s) => [s.id, s.name])).toEqual([[two.id, "two"]]);
-    // remove works on a dormant session too
     await again.request({ type: "remove", sessionId: two.id });
     expect(await again.list()).toEqual([]);
     expect(readdirSync(path.join(d.dir, "threads"))).toEqual(["index.json"]);

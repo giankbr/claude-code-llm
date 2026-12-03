@@ -1,12 +1,8 @@
-// Automations: a prompt an agent is given on a schedule, in a new thread each
-// time. This file holds the list (one JSON file) and the rule for when one is due.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export type Schedule =
-  /** Every `minutes`, counted from the last run. */
   | { kind: "interval"; minutes: number }
-  /** Once a day at `at` ("HH:MM", local time). */
   | { kind: "daily"; at: string };
 
 export type Automation = {
@@ -18,10 +14,8 @@ export type Automation = {
   schedule: Schedule;
   enabled: boolean;
   createdAt: number;
-  /** When it last started a thread, and which. */
   lastRunAt?: number;
   lastThreadId?: string;
-  /** Why the last try started nothing. */
   lastError?: string;
 };
 
@@ -41,7 +35,6 @@ export function readSchedule(v: unknown): Schedule | undefined {
   return undefined;
 }
 
-/** A stored or submitted automation, checked. Undefined when a needed part is missing. */
 export function readAutomation(v: unknown, now: number): Automation | undefined {
   if (!isObj(v)) return undefined;
   const schedule = readSchedule(v.schedule);
@@ -59,14 +52,12 @@ export function readAutomation(v: unknown, now: number): Automation | undefined 
   return a;
 }
 
-/** When the automation should next start, as a time. It is due when that is not after `now`. */
 export function nextRun(a: Pick<Automation, "schedule" | "createdAt" | "lastRunAt">, now: number): number {
   if (a.schedule.kind === "interval") return Math.max(a.lastRunAt ?? 0, a.createdAt) + a.schedule.minutes * 60_000;
   const [h, m] = a.schedule.at.split(":").map(Number) as [number, number];
   const today = new Date(now);
   today.setHours(h, m, 0, 0);
   const slot = today.getTime();
-  // Today's slot counts when nothing ran since it and the automation existed before it.
   if ((a.lastRunAt ?? 0) < slot && a.createdAt <= slot) return slot;
   const tomorrow = new Date(slot);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -75,7 +66,6 @@ export function nextRun(a: Pick<Automation, "schedule" | "createdAt" | "lastRunA
 
 export const isDue = (a: Automation, now: number): boolean => a.enabled && nextRun(a, now) <= now;
 
-/** The automations file. Every change is written at once: there are few and they change rarely. */
 export class AutomationStore {
   private list: Automation[] = [];
   private readonly file: string;
@@ -87,19 +77,17 @@ export class AutomationStore {
     try {
       const raw = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as unknown) : [];
       this.list = (Array.isArray(raw) ? raw : []).flatMap((v) => readAutomation(v, now()) ?? []).slice(0, AUTOMATIONS_MAX);
-    } catch { /* an unreadable file is an empty list */ }
+    } catch {  }
   }
 
   all(): Automation[] { return this.list.map((a) => ({ ...a })); }
   get(id: string): Automation | undefined { return this.list.find((a) => a.id === id); }
 
-  /** Add or change one. What the daemon recorded about its runs is kept. */
   save(input: unknown): Automation {
     const wanted = readAutomation(isObj(input) && !input.id ? { ...input, id: `a${this.now().toString(36)}` } : input, this.now());
     if (!wanted) throw new Error("An automation needs an agent, a folder, a prompt and a schedule.");
     const had = this.get(wanted.id);
     const next: Automation = { ...wanted, createdAt: had?.createdAt ?? this.now(), lastRunAt: had?.lastRunAt, lastThreadId: had?.lastThreadId, lastError: had?.lastError };
-    // Switched on again, or given a new schedule: count from now, not from a run long ago.
     if (had && ((!had.enabled && next.enabled) || JSON.stringify(had.schedule) !== JSON.stringify(next.schedule))) next.createdAt = this.now();
     if (!had && this.list.length >= AUTOMATIONS_MAX) throw new Error(`There can be at most ${AUTOMATIONS_MAX} automations.`);
     this.list = had ? this.list.map((a) => (a.id === next.id ? next : a)) : [...this.list, next];
@@ -112,7 +100,6 @@ export class AutomationStore {
     this.write();
   }
 
-  /** Record a run, or why there was none. */
   ran(id: string, result: { threadId?: string; error?: string }): void {
     const a = this.get(id);
     if (!a) return;
@@ -126,6 +113,6 @@ export class AutomationStore {
     try {
       mkdirSync(path.dirname(this.file), { recursive: true });
       writeFileSync(this.file, JSON.stringify(this.list, null, 2));
-    } catch { /* kept in memory; the next change tries again */ }
+    } catch {  }
   }
 }

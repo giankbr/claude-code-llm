@@ -1,16 +1,7 @@
-/**
- * Git status / diff / commit-push-PR for the web GUI (see CONTRACT.md, "Git").
- *
- * Everything here is async (`execFile`, never a shell string) so a slow git or
- * `gh` call never blocks the server. All paths are relative to the root of the
- * repository that contains the working folder.
- */
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { SessionMeta } from "./protocol.ts";
-
-// ---------------------------------------------------------------- types
 
 export type GitFileStatus = "modified" | "added" | "deleted" | "renamed" | "untracked";
 
@@ -39,10 +30,8 @@ export type GitStep = { step: GitStepName; ok: boolean; message: string };
 
 export type GitActionResult = { ok: boolean; steps: GitStep[]; prUrl?: string };
 
-/** Binaries to run. Tests point `gh` at a missing file; defaults come from PATH. */
 export type GitDeps = { git?: string; gh?: string };
 
-/** Bad input from the caller (bad path, not a repository, ...). Maps to HTTP 400. */
 export class GitInputError extends Error {
   constructor(message: string) {
     super(message);
@@ -50,7 +39,6 @@ export class GitInputError extends Error {
   }
 }
 
-/** A git/gh failure with a message that can be shown to the user. Maps to HTTP 500. */
 export class GitFailure extends Error {
   constructor(message: string) {
     super(message);
@@ -69,17 +57,12 @@ const GIT_TIMEOUT_MS = 30_000;
 const MSG_GH_MISSING = "Install the GitHub CLI (gh) to open pull requests.";
 const MSG_NOT_REPO = "Not a git repository.";
 
-// ---------------------------------------------------------------- process runner
-
 type Run = {
-  /** Exit code; null when the process did not run or was killed. */
   code: number | null;
   stdout: string;
   stderr: string;
-  /** The binary was not found. */
   missing: boolean;
   timedOut: boolean;
-  /** Output was larger than maxBuffer; stdout holds the part that fitted. */
   overflow: boolean;
 };
 
@@ -105,7 +88,6 @@ function run(bin: string, args: string[], opts: RunOptions): Promise<Run> {
           const errOut = typeof stderr === "string" ? stderr : "";
           if (!err) return resolve({ code: 0, stdout: out, stderr: errOut, missing: false, timedOut: false, overflow: false });
           const e = err as NodeJS.ErrnoException & { killed?: boolean; signal?: string | null };
-          // A missing cwd also reports ENOENT; only call the binary missing when the folder is there.
           const missing = e.code === "ENOENT" && fs.existsSync(opts.cwd);
           const overflow = e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
           const timedOut = !overflow && !!e.killed;
@@ -122,7 +104,6 @@ function run(bin: string, args: string[], opts: RunOptions): Promise<Run> {
 
 const READ_ENV = { GIT_OPTIONAL_LOCKS: "0" };
 
-/** Root of the repository containing `cwd`, or null. */
 async function topLevel(git: string, cwd: string): Promise<string | null> {
   const r = await run(git, ["rev-parse", "--show-toplevel"], { cwd, env: READ_ENV });
   const out = r.stdout.replace(/\r?\n$/, "");
@@ -134,7 +115,6 @@ async function hasHead(git: string, root: string): Promise<boolean> {
   return r.code === 0;
 }
 
-/** HEAD, or the empty tree when the repository has no commits yet. */
 async function headOrEmptyTree(git: string, root: string): Promise<string | null> {
   if (await hasHead(git, root)) return "HEAD";
   const r = await run(git, ["hash-object", "-t", "tree", "--stdin"], { cwd: root, env: READ_ENV });
@@ -142,12 +122,9 @@ async function headOrEmptyTree(git: string, root: string): Promise<string | null
   return r.code === 0 && hash ? hash : null;
 }
 
-// ---------------------------------------------------------------- parsing (pure)
-
 export type ParsedStatus = {
   branch?: string;
   detached: boolean;
-  /** No commits yet. */
   initial: boolean;
   upstream?: string;
   ahead: number;
@@ -164,7 +141,6 @@ function statusFromXY(xy: string, renameEntry: boolean): GitFileStatus {
   return "modified";
 }
 
-/** Parse `git status --porcelain=2 --branch -z`. */
 export function parsePorcelainV2(out: string): ParsedStatus {
   const res: ParsedStatus = { detached: false, initial: false, ahead: 0, behind: 0, files: [] };
   const tokens = out.split("\0");
@@ -202,14 +178,12 @@ export function parsePorcelainV2(out: string): ParsedStatus {
     } else if (kind === "?") {
       res.files.push({ path: t.slice(2), status: "untracked" });
     }
-    // "!" (ignored) entries are skipped.
   }
   return res;
 }
 
 export type NumstatEntry = { path: string; origPath?: string; added: number; removed: number };
 
-/** Parse `git diff --numstat -z`. Binary files ("-") count as 0. */
 export function parseNumstat(out: string): NumstatEntry[] {
   const entries: NumstatEntry[] = [];
   const tokens = out.split("\0");
@@ -225,7 +199,6 @@ export function parseNumstat(out: string): NumstatEntry[] {
     const p = t.slice(t2 + 1);
     if (p) entries.push({ path: p, added, removed });
     else {
-      // Rename/copy: the two paths follow as their own NUL-terminated fields.
       const origPath = tokens[++i] ?? "";
       const newPath = tokens[++i] ?? "";
       entries.push({ path: newPath, origPath, added, removed });
@@ -234,7 +207,6 @@ export function parseNumstat(out: string): NumstatEntry[] {
   return entries;
 }
 
-/** Parse `gh pr view --json url,number,state`. Null when it is not a PR. */
 export function parsePrView(out: string): GitPr | null {
   try {
     const j = JSON.parse(out) as { url?: unknown; number?: unknown; state?: unknown };
@@ -242,18 +214,15 @@ export function parsePrView(out: string): GitPr | null {
       return { url: j.url, number: j.number, state: j.state };
     }
   } catch {
-    // not JSON
   }
   return null;
 }
 
-/** The pull request URL in `gh pr create` output (stdout or an "already exists" error), or null. */
 export function parsePrUrl(out: string): string | null {
   const all = out.match(/https?:\/\/[^\s"'<>]+\/pull\/\d+/g);
   return all?.[all.length - 1] ?? null;
 }
 
-/** Lines in a text buffer the way `git diff --numstat` counts them; 0 for binary (contains NUL). */
 export function countLines(buf: Uint8Array): number {
   if (buf.length === 0) return 0;
   let n = 0;
@@ -265,10 +234,6 @@ export function countLines(buf: Uint8Array): number {
   return buf[buf.length - 1] === 10 ? n : n + 1;
 }
 
-/**
- * One short sentence from a failed git/gh run: git's own explanation when
- * there is one ("rejected: non-fast-forward"), else `fallback`.
- */
 export function explainFailure(prefix: string, r: { stdout: string; stderr: string; timedOut?: boolean }): string {
   if (r.timedOut) return `${prefix}: timed out.`;
   const lines = `${r.stderr}\n${r.stdout}`
@@ -280,14 +245,11 @@ export function explainFailure(prefix: string, r: { stdout: string; stderr: stri
   const pick = lines.find((l) => /^(fatal|error):/i.test(l)) ?? lines[lines.length - 1] ?? "";
   const clean = pick
     .replace(/^((fatal|error|remote|warning):\s*)+/i, "")
-    // a remote URL can carry a token (https://user:token@host/...); never show it
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, "$1")
     .trim();
   if (!clean) return `${prefix}.`;
   return `${prefix}: ${clean.length > 300 ? clean.slice(0, 299) + "…" : clean}`;
 }
-
-// ---------------------------------------------------------------- status
 
 async function countUntracked(root: string, rel: string): Promise<number> {
   try {
@@ -313,15 +275,9 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-/**
- * `gh pr view` is a network call and status is polled every few seconds, so the
- * answer is kept per branch for a short while. An action on the repository
- * drops it (a PR may just have been opened).
- */
 const PR_CACHE_MS = 60_000;
 const prCache = new Map<string, { at: number; pr: GitPr | null }>();
 
-/** Drop the cached pull-request lookup of a repository (after anything that may have changed it). */
 export function forgetPr(root: string): void {
   for (const key of prCache.keys()) if (key.startsWith(root + "\0")) prCache.delete(key);
 }
@@ -338,10 +294,6 @@ async function viewPr(gh: string, git: string, root: string, branch: string): Pr
   return pr;
 }
 
-/**
- * Uncommitted changes against HEAD for the repository containing `cwd`.
- * Paths are relative to the repository root.
- */
 export async function gitStatus(cwd: string, base?: string, deps: GitDeps = {}): Promise<GitStatus> {
   const git = deps.git ?? "git";
   const gh = deps.gh ?? "gh";
@@ -370,7 +322,6 @@ export async function gitStatus(cwd: string, base?: string, deps: GitDeps = {}):
     const direct = byPath.get(f.path);
     let added = direct?.added ?? 0;
     let removed = direct?.removed ?? 0;
-    // A rename that the diff reported as delete + add: fold the old side in.
     if (f.origPath && !direct?.origPath) {
       const old = byPath.get(f.origPath);
       if (old) {
@@ -396,14 +347,11 @@ export async function gitStatus(cwd: string, base?: string, deps: GitDeps = {}):
   return result;
 }
 
-// ---------------------------------------------------------------- diff
-
 function inside(root: string, abs: string): boolean {
   const rel = path.relative(root, abs);
   return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
-/** Lexical check: a relative path that stays inside `root`. Returns it normalised, relative to `root`. */
 export function validateRelPath(root: string, p: unknown): string {
   if (typeof p !== "string" || !p) throw new GitInputError("A file path is required.");
   if (p.includes("\0")) throw new GitInputError("The path is not valid.");
@@ -415,7 +363,6 @@ export function validateRelPath(root: string, p: unknown): string {
   return rel;
 }
 
-/** Reject paths that leave the repository through a symlinked folder. */
 async function assertRealInside(root: string, rel: string): Promise<void> {
   let realRoot: string;
   try {
@@ -446,11 +393,6 @@ function capDiff(diff: string, forceTruncated: boolean): { diff: string; truncat
   return { diff: cut, truncated: true };
 }
 
-/**
- * Unified diff of one path against HEAD (untracked files: against nothing).
- * `relPath` is relative to the repository root, as returned by `gitStatus`.
- * Throws `GitInputError` for a bad path or when `cwd` is not a repository.
- */
 export async function gitDiff(cwd: string, relPath: string, deps: GitDeps = {}): Promise<{ diff: string; truncated: boolean }> {
   const git = deps.git ?? "git";
   validateRelPath(cwd, relPath);
@@ -467,14 +409,12 @@ export async function gitDiff(cwd: string, relPath: string, deps: GitDeps = {}):
     if (tracked.overflow || (tracked.code === 0 && tracked.stdout)) return capDiff(tracked.stdout, tracked.overflow);
   }
 
-  // Nothing against HEAD: an untracked file is diffed against nothing.
   const abs = path.join(root, rel);
   const st = await fs.promises.lstat(abs).catch(() => null);
   if (st?.isFile()) {
     const inIndex = await run(git, ["--literal-pathspecs", "ls-files", "--error-unmatch", "--", rel], { cwd: root, env: READ_ENV });
     if (inIndex.code !== 0) {
       const r = await run(git, ["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", rel], { cwd: root, env: READ_ENV, maxBuffer });
-      // Exit code 1 means "there are differences", which is the expected case.
       if (r.overflow || r.code === 0 || r.code === 1) return capDiff(r.stdout, r.overflow);
       throw new GitFailure(explainFailure("Could not read the diff", r));
     }
@@ -482,8 +422,6 @@ export async function gitDiff(cwd: string, relPath: string, deps: GitDeps = {}):
   if (tracked && tracked.code !== 0) throw new GitFailure(explainFailure("Could not read the diff", tracked));
   return { diff: "", truncated: false };
 }
-
-// ---------------------------------------------------------------- actions
 
 const STEPS: Record<GitAction, GitStepName[]> = {
   commit: ["commit"],
@@ -547,7 +485,6 @@ async function pushStep(git: string, root: string): Promise<StepOutcome> {
   return { ok: true, message: `Pushed ${branch}` };
 }
 
-/** `base` only counts when it names a branch (a session started on a detached HEAD has a sha there). */
 async function isBranchName(git: string, root: string, base: string): Promise<boolean> {
   if (!base || base.startsWith("-")) return false;
   for (const ref of [`refs/heads/${base}`, `refs/remotes/origin/${base}`]) {
@@ -585,10 +522,6 @@ async function prStep(git: string, gh: string, root: string, base: string | unde
   return { ok: false, message: explainFailure("Could not open the pull request", r) };
 }
 
-/**
- * Run the steps of `action` in order (commit → push → pr), stopping at the
- * first failure. Never throws for a git/gh failure; the step carries the reason.
- */
 export async function gitAction(
   cwd: string,
   action: GitAction,
@@ -604,8 +537,6 @@ export async function gitAction(
   const root = await topLevel(git, cwd);
   if (!root) return { ok: false, steps: [{ step: steps[0] ?? "commit", ok: false, message: MSG_NOT_REPO }] };
 
-  // One action at a time per repository: two commits racing on the same index
-  // fail with a lock error that means nothing to the user.
   const prev = actionQueue.get(root) ?? Promise.resolve();
   let release = () => {};
   const mine = new Promise<void>((r) => (release = r));
@@ -650,18 +581,12 @@ async function runSteps(
   return result;
 }
 
-// ---------------------------------------------------------------- HTTP glue
-
 const ROUTES: Record<string, "GET" | "POST"> = {
   "/api/git/status": "GET",
   "/api/git/diff": "GET",
   "/api/git/action": "POST",
 };
 
-/**
- * Handle the `/api/git/*` routes. Returns null for any other path so the
- * caller can continue routing. Never throws.
- */
 export async function handleGitRoute(
   method: string,
   pathname: string,

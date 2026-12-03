@@ -203,7 +203,6 @@ function History({ id }: { id: string }) {
     catch (e) { toast(e instanceof Error ? e.message : "Could not change the watch."); }
     finally { setWatching(false); }
   };
-  // Hand the failed checks and the comments to the thread's agent as a message.
   const sendToAgent = async () => {
     const p = pr?.pr; if (!p) return;
     const failed = p.checks.filter((c) => c.status === "fail");

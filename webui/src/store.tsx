@@ -9,19 +9,13 @@ export type Tab = { key: string; sessionId: string | null };
 export type ThreadData = { items: ThreadItem[]; state: ThreadState; rev: number };
 
 type Store = {
-  /** The agents offered: without the Claude accounts that are not used. */
   agents: AgentInfo[];
-  /** Every agent found, unused Claude accounts included. */
   allAgents: AgentInfo[];
-  /** The agent a thread really runs on: an unused Claude account stands for the one in use. */
   agentFor: (id: string | undefined) => string | undefined;
   refreshAgents: () => Promise<void>;
-  /** Plan limits per Claude account; empty until first read. */
   limits: PlanUsage[];
   refreshLimits: (force?: boolean) => Promise<void>;
-  /** Why the limits could not be read, when they could not. */
   limitsError: string;
-  /** Take settings the server returned from another route. */
   adoptSettings: (s: Settings) => void;
   sessions: SessionMeta[];
   settings: Settings | null;
@@ -39,11 +33,9 @@ type Store = {
 
   thread: (id: string) => ThreadData | undefined;
   send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string }) => Promise<void>;
-  /** Show another session in a tab (the thread continued with another agent). */
   retarget: (key: string, sessionId: string) => void;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
-  /** Change some GUI preferences, keeping the rest. */
   saveUi: (p: UiPrefs) => Promise<void>;
   saveServers: (list: Settings["mcpServers"]) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
@@ -71,7 +63,6 @@ function applyLook(s: Settings) {
   r.style.setProperty("--chat", CHAT_WIDTH[ui.chatWidth]);
   r.dataset.font = ui.font;
   r.dataset.mono = ui.monoFont;
-  // A local family goes first; the bundled symbols and the system monospace stay as fallbacks.
   if (ui.monoFont === "custom" && ui.monoFontName) r.style.setProperty("--fmono", `"${ui.monoFontName.replace(/["\\]/g, "")}", "Symbols Nerd Font Mono", ui-monospace, "SF Mono", Menlo, monospace`);
   else r.style.removeProperty("--fmono");
   if (ui.font === "custom" && ui.fontName) r.style.setProperty("--fsans", `"${ui.fontName.replace(/["\\]/g, "")}", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`);
@@ -97,7 +88,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [limitsError, setLimitsError] = useState("");
   const refreshLimits = useCallback((force?: boolean) => api.limits(force).then((r) => { setLimits(r.accounts); setLimitsError(""); }, (e) => setLimitsError(e instanceof Error ? e.message : "Could not read the limits.")), []);
   const adoptSettings = useCallback((s: Settings) => { setSettings(s); applyLook(s); }, []);
-  // The limits move slowly: read them once the page is up, then every ten minutes.
   useEffect(() => {
     const first = window.setTimeout(() => refreshLimits(), 4000);
     const t = window.setInterval(() => refreshLimits(), 600_000);
@@ -112,7 +102,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(() => { api.list().then(setSessions).catch(() => {}); }, []);
 
-  // initial load
   useEffect(() => {
     api.agents().then(setAgents).catch(() => {});
     api.openApps().then((r) => setOpenApps(r.apps)).catch(() => {});
@@ -120,7 +109,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reload();
   }, [reload]);
 
-  // poll the session list
   useEffect(() => {
     const t = window.setInterval(reload, 1600);
     return () => window.clearInterval(t);
@@ -129,7 +117,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const activeTab = tabs.find((t) => t.key === activeKey);
   const activeSession = activeTab?.sessionId ?? null;
 
-  // poll the active thread incrementally
   useEffect(() => {
     if (!activeSession) return;
     let stop = false;
@@ -146,7 +133,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const items = [...byId.values()].sort((a, b) => a.ts - b.ts || a.rev - b.rev);
           return { ...prev, [activeSession]: { items, state: r.state, rev: Math.max(old?.rev ?? 0, r.rev) } };
         });
-      } catch { /* keep trying */ }
+      } catch {  }
     };
     tick();
     const t = window.setInterval(tick, 900);
@@ -210,7 +197,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload, toast]);
 
   const saveSettings = useCallback(async (p: Partial<Settings>) => {
-    // Apply right away so theme/accent/text size change without waiting on the round-trip.
     setSettings((prev) => {
       const merged = prev ? { ...prev, ...p } : prev;
       if (merged) applyLook(merged);
@@ -219,7 +205,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const s = await api.saveSettings(p);
       setSettings(s); applyLook(s);
-    } catch { /* keep the optimistic value */ }
+    } catch {  }
   }, []);
 
   const settingsRef = useRef(settings);
@@ -227,7 +213,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshAgents = useCallback(() => api.agents().then(setAgents).catch(() => {}), []);
   const saveUi = useCallback((p: UiPrefs) => saveSettings({ ui: { ...(settingsRef.current?.ui ?? {}), ...p } }), [saveSettings]);
 
-  // Throws on a rejected value so the MCP editor can show the server's message.
   const saveServers = useCallback(async (list: Settings["mcpServers"]) => {
     const s = await api.saveSettings({ mcpServers: list });
     setSettings(s); applyLook(s);

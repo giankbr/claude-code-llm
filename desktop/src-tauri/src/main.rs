@@ -1,12 +1,4 @@
-// Desktop window for podyum.
-//
-// The app is a thin shell: it starts `podyum web` on a free local port, waits
-// for it to answer, and shows that page in a window. The page is the same one
-// the browser gets, so there is one GUI to maintain. The web server belongs to
-// this app and stops with it; the podyum daemon is a separate process and
-// keeps running, so threads survive closing the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 use std::ffi::OsString;
 use std::io::Read;
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -18,21 +10,16 @@ use std::time::{Duration, Instant};
 
 use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
-/// How long a start may take while podyum is still running. The first launch of a new
-/// build can sit behind a macOS check or a permission prompt for well over half a minute.
 const START_TIMEOUT: Duration = Duration::from_secs(300);
-/// After this long the start screen says that it is taking a while, and what to look for.
 const SLOW_AFTER: Duration = Duration::from_secs(12);
 const STDERR_KEEP: usize = 4000;
 
-/// The `podyum web` process this app started.
 struct Server(Mutex<Option<Child>>);
 
 fn free_port() -> std::io::Result<u16> {
     Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
 }
 
-/// Run a command and give up after `limit`; returns its stdout.
 fn output_with_timeout(mut cmd: Command, limit: Duration) -> Option<String> {
     let mut child = cmd
         .stdin(Stdio::null())
@@ -61,16 +48,12 @@ fn output_with_timeout(mut cmd: Command, limit: Duration) -> Option<String> {
     reader.join().ok()
 }
 
-/// PATH as the user's login shell sees it. An app started from the Dock or
-/// Finder gets a bare PATH without Homebrew, `~/.local/bin` and the like, so
-/// neither `podyum`, `node` nor the agent CLIs would be found.
 #[cfg(unix)]
 fn login_shell_path() -> Option<OsString> {
     const OPEN: &str = "__PODYUM_PATH_OPEN__";
     const CLOSE: &str = "__PODYUM_PATH_CLOSE__";
     let shell = std::env::var_os("SHELL").unwrap_or_else(|| OsString::from("/bin/zsh"));
     let mut cmd = Command::new(shell);
-    // Markers, because an interactive shell may print a banner around it.
     cmd.args(["-ilc", &format!("printf '%s%s%s' {OPEN} \"$PATH\" {CLOSE}")]);
     let out = output_with_timeout(cmd, Duration::from_secs(8))?;
     let start = out.rfind(OPEN)? + OPEN.len();
@@ -94,7 +77,6 @@ fn find_in(path: &OsString, name: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// Where `podyum` is (or `maestro`, its name before the rename), and the PATH to run it with.
 fn resolve_podyum() -> Result<(PathBuf, OsString), String> {
     let own_path = std::env::var_os("PATH").unwrap_or_default();
     if let Some(bin) = std::env::var_os("PODYUM_BIN").or_else(|| std::env::var_os("MAESTRO_BIN")) {
@@ -123,15 +105,11 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    // An app opened from the Dock runs in `/`. The server (and the daemon it may
-    // start) should live in the home folder, where a thread with no folder belongs.
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         if PathBuf::from(&home).is_dir() {
             cmd.current_dir(home);
         }
     }
-    // Its own process group, so stopping it also stops the node process the
-    // launcher script starts (see stop_server).
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -141,7 +119,6 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
         .spawn()
         .map_err(|e| format!("Could not start {}: {e}", bin.display()))?;
 
-    // Keep the end of stderr: it is the only explanation when startup fails.
     let tail = Arc::new(Mutex::new(String::new()));
     if let Some(mut stderr) = child.stderr.take() {
         let tail = Arc::clone(&tail);
@@ -168,7 +145,6 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
     Ok((child, tail))
 }
 
-/// Wait until the server accepts connections, or say why it will not.
 fn wait_ready(port: u16, server: &Server, tail: &Arc<Mutex<String>>, on_slow: impl Fn()) -> Result<(), String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let started = Instant::now();
@@ -203,7 +179,6 @@ fn stop_server(server: &Server) {
     let Some(mut child) = guard.take() else { return };
     #[cfg(unix)]
     {
-        // Negative pid = the whole process group.
         let _ = Command::new("kill")
             .args(["-TERM", &format!("-{}", child.id())])
             .stdout(Stdio::null())
@@ -226,8 +201,6 @@ fn stop_server(server: &Server) {
     let _ = child.wait();
 }
 
-/// Open a link in the user's browser. Only web links: nothing else from a page
-/// should reach the system opener.
 fn open_external(url: &Url) {
     if url.scheme() != "http" && url.scheme() != "https" {
         return;
@@ -245,8 +218,6 @@ fn open_external(url: &Url) {
     let _ = cmd.arg(url.as_str()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
 }
 
-/// The window may show the bundled start page and podyum's own page; every
-/// other address belongs in the browser.
 fn is_own_page(url: &Url, port: u16) -> bool {
     match url.scheme() {
         "tauri" | "about" => true,
@@ -259,8 +230,6 @@ fn is_own_page(url: &Url, port: u16) -> bool {
     }
 }
 
-/// Links that ask for a new window (pull request links, links in agent output)
-/// are turned into a normal navigation, which the handler above sends to the browser.
 const LINK_SCRIPT: &str = r#"
 document.addEventListener("click", function (event) {
   var a = event.target && event.target.closest ? event.target.closest("a[href]") : null;
@@ -288,9 +257,6 @@ fn main() {
                     open_external(url);
                     false
                 });
-            // macOS: the page draws up to the top edge and the traffic lights sit
-            // over the sidebar header. The page leaves room for them and marks its
-            // empty header areas as drag regions when it sees the `desktop-mac` class.
             #[cfg(target_os = "macos")]
             let builder = builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -318,7 +284,6 @@ fn main() {
                     }
                     Err(message) => {
                         stop_server(&server);
-                        // JSON-encoded, so the text cannot break out of the call.
                         let arg = serde_json::to_string(&message).unwrap_or_else(|_| "\"\"".into());
                         let _ = window.eval(&format!("window.podyumStartFailed({arg})"));
                     }

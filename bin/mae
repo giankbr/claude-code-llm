@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# mae — short alias for podyum. Resolves through symlinks so it works on PATH.
 SOURCE="${BASH_SOURCE[0]:-$0}"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"

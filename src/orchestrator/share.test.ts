@@ -30,7 +30,6 @@ test("only the right cookie gets through, and only from this origin", () => {
   expect(call("/api/list", { cookie: `a=1; podyum_key=${KEY}` }).passed).toBe(true);
   expect(call("/api/list", { cookie: `podyum_key=${KEY}`, origin: "http://192.168.1.5:4124" }).passed).toBe(true);
   expect(call("/api/list", { cookie: `podyum_key=${KEY}`, origin: "http://evil.example" }).status).toBe(403);
-  // A new key ends the old cookie.
   expect(call("/api/list", { cookie: `podyum_key=${KEY}` }, "n".repeat(32)).status).toBe(401);
 });
 

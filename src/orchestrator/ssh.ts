@@ -4,7 +4,6 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-/** Resolve the remote $HOME so we can locate its ~/.podyum/daemon.sock. */
 export function remoteHome(target: string): string {
   const out = execFileSync("ssh", ["-o", "BatchMode=yes", target, "echo $HOME"], {
     encoding: "utf8",
@@ -15,7 +14,6 @@ export function remoteHome(target: string): string {
   return home;
 }
 
-/** Best-effort: make sure the remote daemon is up (needs podyum on its PATH). */
 export function ensureRemoteDaemon(target: string): void {
   try {
     execFileSync("ssh", ["-o", "BatchMode=yes", target, "podyum daemon start"], {
@@ -23,16 +21,11 @@ export function ensureRemoteDaemon(target: string): void {
       timeout: 10000,
     });
   } catch {
-    // ignore — the tunnel step will report if nothing is listening
   }
 }
 
 export type Tunnel = { localSocket: string; close: () => void };
 
-/**
- * Forward a remote unix socket to a fresh local one over SSH (`ssh -L`), and
- * resolve once the local socket accepts connections.
- */
 export function openTunnel(target: string, remoteSocket: string): Promise<Tunnel> {
   const localSocket = path.join(os.tmpdir(), `podyum-${process.pid}-${Date.now()}.sock`);
   rmSync(localSocket, { force: true });
@@ -48,13 +41,12 @@ export function openTunnel(target: string, remoteSocket: string): Promise<Tunnel
     ],
     { stdio: "ignore" }
   );
-  ssh.unref(); // don't keep the node process alive on its own
+  ssh.unref();
 
   const close = () => {
     try {
       ssh.kill("SIGTERM");
     } catch {
-      // ignore
     }
     rmSync(localSocket, { force: true });
   };

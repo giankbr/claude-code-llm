@@ -3,13 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import type { SessionMeta } from "./protocol.ts";
 
-/**
- * Structured chat for a session, read from the agent's own transcript.
- *
- * The PTY only gives us a terminal screen. Claude Code also writes every turn
- * to `<config>/projects/<cwd-slug>/<session-id>.jsonl`, so a claude session
- * spawned with a known `--session-id` can be shown as real messages.
- */
 export type ChatItem =
   | { kind: "user"; text: string }
   | { kind: "text"; text: string }
@@ -34,7 +27,6 @@ type Entry = {
   message?: { content?: string | Block[] };
 };
 
-/** Text Claude Code injects on the user's side that the user never typed. */
 export function isInjected(text: string): boolean {
   return /^\s*<(command-|local-command-|system-reminder|task-notification|podyum\b|maestro\b)/.test(text);
 }
@@ -45,7 +37,6 @@ function oneLine(v: unknown): string {
   return flat.length > DETAIL_MAX ? flat.slice(0, DETAIL_MAX - 1) + "…" : flat;
 }
 
-/** The one input worth showing next to a tool name. */
 function toolDetail(input: Record<string, unknown> | undefined): string {
   if (!input) return "";
   for (const key of ["file_path", "path", "command", "pattern", "query", "url", "description", "skill"]) {
@@ -55,7 +46,6 @@ function toolDetail(input: Record<string, unknown> | undefined): string {
   return "";
 }
 
-/** Parse transcript JSONL into display items. Pure, so it is tested directly. */
 export function parseTranscript(jsonl: string): ChatItem[] {
   const items: ChatItem[] = [];
   const toolById = new Map<string, Extract<ChatItem, { kind: "tool" }>>();
@@ -66,7 +56,7 @@ export function parseTranscript(jsonl: string): ChatItem[] {
     try {
       e = JSON.parse(line) as Entry;
     } catch {
-      continue; // a line still being written
+      continue;
     }
     if (e.isSidechain || e.isMeta) continue;
     const content = e.message?.content;
@@ -100,7 +90,6 @@ export function parseTranscript(jsonl: string): ChatItem[] {
   return items.length > MAX_ITEMS ? items.slice(-MAX_ITEMS) : items;
 }
 
-/** The `--session-id` a claude session was spawned with, if any. */
 export function claudeSessionId(meta: Pick<SessionMeta, "agent" | "args">): string | undefined {
   if (meta.agent !== "claude") return undefined;
   const i = meta.args.indexOf("--session-id");
@@ -111,31 +100,23 @@ function projectsDir(): string {
   return path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "projects");
 }
 
-/** Where Claude Code keeps this session's transcript, or undefined if not written yet. */
 export function findTranscript(cwd: string, sessionId: string): string | undefined {
   const root = projectsDir();
   const file = `${sessionId}.jsonl`;
   const direct = path.join(root, cwd.replace(/[^a-zA-Z0-9]/g, "-"), file);
   if (existsSync(direct)) return direct;
-  // The slug comes from the resolved cwd, which can differ from ours (symlinks).
   try {
     for (const dir of readdirSync(root)) {
       const p = path.join(root, dir, file);
       if (existsSync(p)) return p;
     }
   } catch {
-    // no projects dir yet
   }
   return undefined;
 }
 
 const cache = new Map<string, { stamp: string; items: ChatItem[] }>();
 
-/**
- * Chat items for a session. `available` is false when the session has no
- * readable transcript (not claude, spawned without a session id, or nothing
- * written yet) and the caller should show the terminal instead.
- */
 export function readChat(meta: SessionMeta): { available: boolean; items: ChatItem[] } {
   const sessionId = claudeSessionId(meta);
   if (!sessionId) return { available: false, items: [] };

@@ -1,10 +1,3 @@
-/**
- * The runnable scripts of a thread's working folder (`GET /api/scripts`).
- * See CONTRACT.md, "Scripts". This only lists; the client runs
- * `<runner> run <name>` in the thread's terminal.
- *
- * A missing or malformed package.json is not an error: the list is empty.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,7 +15,6 @@ async function fileExists(p: string): Promise<boolean> {
   }
 }
 
-/** The package manager by lockfile; `npm` when a package.json has no lockfile. */
 async function detectRunner(folder: string): Promise<string> {
   if ((await fileExists(path.join(folder, "bun.lockb"))) || (await fileExists(path.join(folder, "bun.lock")))) return "bun";
   if (await fileExists(path.join(folder, "pnpm-lock.yaml"))) return "pnpm";
@@ -30,7 +22,6 @@ async function detectRunner(folder: string): Promise<string> {
   return "npm";
 }
 
-/** `GET /api/scripts`: the `scripts` of the folder's package.json, and the runner to use. */
 export async function readScripts(folder: string): Promise<ScriptList> {
   let raw: string;
   try {
@@ -53,7 +44,6 @@ export async function readScripts(folder: string): Promise<ScriptList> {
       }
     }
   } catch {
-    // malformed package.json: no scripts, but a package.json is there so the runner stays
   }
   return { runner, scripts };
 }

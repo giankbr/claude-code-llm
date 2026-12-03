@@ -5,7 +5,6 @@ import { Icon, useOutside } from "./ui";
 
 type Match = { id: string; itemId: string; role: string; snippet: string };
 
-/** Something the palette can do besides opening a search match. */
 export type Command = { label: string; hint?: string; run: () => void };
 
 export function SearchOverlay({ onClose, commands = [] }: { onClose: () => void; commands?: Command[] }) {
@@ -28,7 +27,6 @@ export function SearchOverlay({ onClose, commands = [] }: { onClose: () => void;
 
   const titleOf = (id: string) => { const m = s.sessions.find((x) => x.id === id); return m?.name || m?.title || "Thread"; };
   const open = (m: Match) => { s.openSession(m.id); onClose(); };
-  // Commands come first: all of them before anything is typed, then those whose name has every typed word.
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const cmds = commands.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
   const total = cmds.length + matches.length;

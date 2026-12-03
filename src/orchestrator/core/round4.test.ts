@@ -7,7 +7,6 @@ import { followSession } from "./daemon.ts";
 import { AgentSession } from "./session.ts";
 import { TestDaemon, waitFor } from "./testing/harness.ts";
 
-// Real daemon processes on a private state dir (see testing/harness.ts).
 const running: TestDaemon[] = [];
 const dirs: string[] = [];
 function daemonOn(dir?: string): TestDaemon {
@@ -27,7 +26,6 @@ afterEach(async () => {
 
 describe("followSession (the daemon's stream wiring)", () => {
   test("attaches data + exit listeners and removes every one of them again", () => {
-    // A real PTY session, constructed directly (no state dir touched).
     const session = new AgentSession({
       id: "t1",
       agent: "bash",
@@ -48,13 +46,11 @@ describe("followSession (the daemon's stream wiring)", () => {
       expect(session.listenerCount("data")).toBe(2);
       expect(session.listenerCount("exit")).toBe(2);
 
-      // The forwarding works and tags the event with the session id.
       session.emit("data", "hi");
       expect(seen).toEqual([{ event: "data", sessionId: "t1", chunk: "hi" }]);
 
       off1();
       off2();
-      // No listener is left behind when the follows go away.
       expect(session.listenerCount("data")).toBe(0);
       expect(session.listenerCount("exit")).toBe(0);
     } finally {
@@ -79,17 +75,15 @@ describe("pins and archive in the daemon", () => {
 
     await first.request({ type: "flag", sessionId: s.id, archived: true });
     expect((await meta()).archived).toBe(true);
-    expect((await meta()).pinned).toBe(true); // one flag does not clear the other
+    expect((await meta()).pinned).toBe(true);
 
     await first.request({ type: "flag", sessionId: s.id, pinned: false });
     expect((await meta()).pinned).toBeUndefined();
     expect((await meta()).archived).toBe(true);
 
-    // A new message brings the thread back out of the archive.
     await first.ask(s.id, "hello");
     expect((await meta()).archived).toBeUndefined();
 
-    // Set both, then restart: the flags come back with the dormant thread.
     await first.request({ type: "flag", sessionId: s.id, pinned: true, archived: true });
     expect(await first.shutdown()).toBe(0);
 

@@ -7,7 +7,6 @@ import { Dropdown, Icon } from "./ui";
 import { AgentIcon } from "./agentIcons";
 import { ModelPicker } from "./ModelPicker";
 
-// The "@token" immediately before the caret, or null. Used for file mentions.
 function mentionAt(text: string, caret: number): { query: string; start: number } | null {
   const before = text.slice(0, caret);
   const m = /(^|\s)@([^\s@]*)$/.exec(before);
@@ -15,23 +14,18 @@ function mentionAt(text: string, caret: number): { query: string; start: number 
   return { query: m[2], start: caret - m[2].length };
 }
 
-// Composer in Troupe's shape: an outer tray holding a raised input card, with a
-// 40px foot row under it (folder / worktree on the left, actions on the right).
 export function Composer(props: {
   mode: "launch" | "thread";
   agents?: AgentInfo[];
   agentId?: string;
   onAgent?: (id: string, model?: string) => void;
-  /** Thread mode: the roles a message can go to, and which one is chosen ("main", "auto" or a role id). */
   roles?: Role[];
   role?: string;
   onRole?: (id: string) => void;
   folderLabel?: string;
-  /** Thread mode: the user's enabled MCP servers, which of them this thread goes without, and the switch. */
   mcp?: { id: string; name: string }[];
   mcpOff?: string[];
   onMcp?: (off: string[]) => void;
-  /** Thread mode: what the user sent before, oldest first, for recall with the up arrow. */
   recall?: string[];
   onHome?: () => void;
   onPickFolder?: () => void;
@@ -46,8 +40,6 @@ export function Composer(props: {
   const store = useStore();
   const modSend = uiPrefs(store.settings).sendKey === "mod-enter";
   const [changing, setChanging] = useState(false);
-  // Change model / mode / effort. A stopped agent cannot take the change, so it is
-  // started again first; failures are shown instead of being dropped.
   const changeConfig = async (configId: string, value: string) => {
     const id = props.sessionId;
     if (!id || changing) return;
@@ -79,11 +71,9 @@ export function Composer(props: {
   const [text, setText] = useState("");
   const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
-  // How far back the recalled prompt is: -1 is the user's own text, 0 the last prompt sent.
   const back = useRef(-1);
   const activeTurn = props.state?.activeTurn ?? false;
 
-  // @-file mention (thread mode only, needs a session to list files)
   const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
   const [files, setFiles] = useState<string[]>([]);
   const [fsel, setFsel] = useState(0);
@@ -114,7 +104,6 @@ export function Composer(props: {
     setText(next); setMention(null); setFiles([]);
     requestAnimationFrame(() => { el.focus(); const p = mention.start + path.length + 1; el.setSelectionRange(p, p); });
   };
-  // The paperclip starts a file mention at the caret.
   const startMention = () => {
     const el = ta.current; if (!el) return;
     const at = el.selectionStart ?? text.length;
@@ -158,7 +147,6 @@ export function Composer(props: {
   const u = props.state?.usage;
   const ctx = u && u.size > 0 ? { used: u.used, size: u.size, pct: Math.round((u.used / u.size) * 100) } : null;
   const plan = store.limits.find((l) => l.agent === props.agentId)?.limits.find((l) => l.label === "Current session");
-  // Offered only when the agent has a /compact command of its own.
   const canCompact = !!props.sessionId && (props.state?.commands ?? []).some((c) => c.name === "compact");
   const [compacting, setCompacting] = useState(false);
   const compact = () => {
@@ -169,7 +157,6 @@ export function Composer(props: {
       .finally(() => window.setTimeout(() => setCompacting(false), 1500));
   };
   const roles = props.roles ?? [];
-  // Model and effort live in the model picker; what is left (the permission mode, agent-specific switches) stays as pills.
   const configPills = (props.state?.configOptions ?? []).filter((c) => (c.category === "mode" || !c.category) && c.id !== "model");
 
   const sendBtn = activeTurn ? (

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# podyum — control plane for coding agents. Runs under Node (node-pty needs it).
-# Resolve through symlinks so `podyum` works when linked onto PATH.
 SOURCE="${BASH_SOURCE[0]:-$0}"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"

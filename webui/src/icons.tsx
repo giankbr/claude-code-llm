@@ -1,4 +1,3 @@
-// Inline stroke icons (lucide geometry), sized by the parent's font/box via width:1em in CSS.
 import type { CSSProperties, JSX } from "react";
 
 type IconProps = { className?: string; style?: CSSProperties };

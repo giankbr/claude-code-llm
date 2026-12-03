@@ -20,14 +20,12 @@ import {
 } from "./gitapi.ts";
 import type { SessionMeta } from "./protocol.ts";
 
-/** A gh that does not exist: no test ever reaches GitHub. */
 const NO_GH = { gh: path.join(os.tmpdir(), "podyum-no-such-gh-binary") };
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeAll(() => {
-  // Keep the user's global/system git config (signing, hooks, templates) out of the throwaway repos.
   for (const k of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"]) savedEnv[k] = process.env[k];
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_NOSYSTEM = "1";
@@ -53,7 +51,6 @@ function dir(name: string): string {
   return d;
 }
 
-/** Empty repository on branch `main` with a local identity. */
 function initRepo(name = "repo"): string {
   const d = dir(name);
   g(d, "init", "-q", "-b", "main");
@@ -69,7 +66,6 @@ function write(repo: string, rel: string, content: string | Uint8Array): void {
   fs.writeFileSync(abs, content);
 }
 
-/** Repository with one commit: a.txt (3 lines), b.txt (2 lines), old name.txt (4 lines). */
 function seededRepo(name = "repo"): string {
   const d = initRepo(name);
   write(d, "a.txt", "one\ntwo\nthree\n");
@@ -92,8 +88,6 @@ const file = (s: GitStatus, p: string) => s.files.find((f) => f.path === p);
 function meta(cwd: string, extra: Partial<SessionMeta> = {}): SessionMeta {
   return { id: "s1", agent: "bash", command: "bash", args: [], cwd, status: "running", createdAt: 0, transport: "pty", ...extra } as SessionMeta;
 }
-
-// ---------------------------------------------------------------- parsing
 
 describe("parsing", () => {
   test("porcelain v2: headers, ordinary, rename, unmerged, untracked", () => {
@@ -193,8 +187,6 @@ describe("parsing", () => {
   });
 });
 
-// ---------------------------------------------------------------- status
-
 describe("gitStatus", () => {
   test("clean repo", async () => {
     const repo = seededRepo();
@@ -209,12 +201,12 @@ describe("gitStatus", () => {
 
   test("modified, added, deleted, renamed, untracked with counts", async () => {
     const repo = seededRepo();
-    write(repo, "a.txt", "one\nTWO\nthree\nfour\n"); // +2 -1
+    write(repo, "a.txt", "one\nTWO\nthree\nfour\n");
     write(repo, "added.txt", "n1\nn2\n");
-    g(repo, "add", "added.txt"); // +2
-    fs.rmSync(path.join(repo, "b.txt")); // -2
-    g(repo, "mv", "old name.txt", "new name.txt"); // rename, no content change
-    write(repo, "untracked file.txt", "u1\nu2\nu3"); // 3 lines, no trailing newline
+    g(repo, "add", "added.txt");
+    fs.rmSync(path.join(repo, "b.txt"));
+    g(repo, "mv", "old name.txt", "new name.txt");
+    write(repo, "untracked file.txt", "u1\nu2\nu3");
     write(repo, "sub/dir/ünï.txt", "x\n");
     write(repo, "bin.dat", new Uint8Array([1, 0, 2, 10]));
 
@@ -291,8 +283,6 @@ describe("gitStatus", () => {
     expect(s.files).toEqual([{ path: "sub/x.txt", status: "untracked", added: 1, removed: 0 }]);
   });
 });
-
-// ---------------------------------------------------------------- diff
 
 describe("gitDiff", () => {
   test("tracked file", async () => {
@@ -376,8 +366,6 @@ describe("gitDiff", () => {
     await expect(gitDiff(dir("plain"), "a.txt")).rejects.toThrow("Not a git repository.");
   });
 });
-
-// ---------------------------------------------------------------- actions
 
 describe("gitAction", () => {
   test("commit with a message", async () => {
@@ -516,8 +504,6 @@ describe("gitAction", () => {
     expect(all.prUrl).toBeUndefined();
   });
 });
-
-// ---------------------------------------------------------------- route glue
 
 describe("handleGitRoute", () => {
   const q = (o: Record<string, string> = {}) => new URLSearchParams(o);

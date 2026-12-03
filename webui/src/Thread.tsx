@@ -14,7 +14,6 @@ function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const running = it.status === "in_progress" || it.status === "pending";
   const failed = it.status === "failed";
   const Glyph = Icon[TOOL_ICON[it.toolKind] ?? "terminal"];
-  // A command's title is the command itself: do not print it twice.
   const squash = (t: string) => t.replace(/\s+/g, " ").replace(/…$/, "").trim();
   const dup = !!it.detail && (squash(it.title).startsWith(squash(it.detail).slice(0, 24)) || squash(it.detail).startsWith(squash(it.title).slice(0, 24)));
   const detail = dup ? "" : it.detail;
@@ -50,14 +49,12 @@ function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) 
   );
 }
 
-// An error from the agent or its provider: what went wrong in one line, the raw text on demand.
 function ErrorNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const clean = text.trim();
   const first = clean.split(/(?<=[.!?])\s|\n/)[0] ?? clean;
   const head = first.length > 140 ? first.slice(0, 137) + "…" : first;
   const more = clean.length > head.length + 1;
-  // Providers word a missing or busy model in a few known ways: say what to do about it.
   const hint = /no deployments available|model.*(not found|unavailable|overloaded)|rate.?limit|quota|429|529/i.test(clean)
     ? "The provider cannot serve this model right now. Pick another model in the model menu, or try again later."
     : /not signed in|authentication|unauthor|401|403/i.test(clean) ? "Sign in to this agent in a terminal, then send the message again." : "";
@@ -78,7 +75,6 @@ function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live
   if (it.kind === "message") {
     if (it.role === "user") return <div className="msg user"><div className="bubble">{it.text}</div></div>;
     if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
-    // The working line under the thread already says a turn is running; no second spinner here.
     return <div className="msg"><Markdown text={it.text} /></div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
@@ -99,7 +95,6 @@ function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live
   return null;
 }
 
-// The agent is busy: a line at the end of the conversation, with how long the turn has run.
 function Working({ agent, since, blocked }: { agent?: string; since: number; blocked: boolean }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t); }, []);
@@ -122,7 +117,6 @@ function Skeleton() {
   );
 }
 
-// What a role did for this thread: its task, live status and answer.
 function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
   const s = useStore();
   const [open, setOpen] = useState(true);
@@ -169,7 +163,6 @@ function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
 export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: string; data: ThreadData | undefined; meta: SessionMeta | undefined; tasks?: SessionMeta[] }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const items = data?.items ?? [];
-  // Role tasks sit where they started in the conversation.
   const rows: ({ ts: number; it: ThreadItem } | { ts: number; task: SessionMeta })[] = [
     ...items.map((it) => ({ ts: it.ts, it })),
     ...tasks.map((task) => ({ ts: task.createdAt ?? 0, task })),
@@ -189,7 +182,6 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   };
 
-  // Find in thread: Cmd/Ctrl+F, or the "podyum:find" event from the palette.
   const [find, setFind] = useState<{ q: string; at: number } | null>(null);
   const findInput = useRef<HTMLInputElement>(null);
   useEffect(() => {

@@ -34,7 +34,6 @@ function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
 function AgentMark({ agent }: { agent?: string }) { return <AgentIcon agent={agent} />; }
 
-// `grouped`: the row sits under its folder heading, so the folder is not repeated.
 function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
   const s = useStore();
   const [menu, setMenu] = useState(false);
@@ -74,8 +73,6 @@ function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
 
 type SideProps = { sessionId?: string; folder?: string; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void };
 
-// The one sidebar: the brand and quick actions on top, threads or the files of
-// the open thread's folder in the middle, and the tools along the bottom.
 function Sidebar(p: SideProps) {
   const s = useStore();
   const [tab, setTab] = useState<"threads" | "files">("threads");
@@ -227,7 +224,6 @@ function Main() {
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
   const hasSession = !!tab?.sessionId;
-  // Who gets the next message of each thread: its own agent, a role, or whichever role fits.
   const [roleBy, setRoleBy] = useState<Record<string, string>>({});
   const roles = s.settings?.roles ?? [];
   const isTask = !!meta && isRoleTask(meta);
@@ -236,7 +232,6 @@ function Main() {
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
   const recall = useMemo(() => (data?.items ?? []).flatMap((it) => (it.kind === "message" && it.role === "user" && it.text.trim() ? [it.text] : [])), [data?.items]);
 
-  // Moving a thread: the same agent and model start in the new folder and get the conversation.
   const [moving, setMoving] = useState(false);
   const moveFolder = async (cwd: string) => {
     setMoving(false);
@@ -289,12 +284,10 @@ function Main() {
     }
   };
   const showPanel = panel !== null && hasSession;
-  // Narrow windows: the thread list folds away on its own, and the details panel floats over the chat instead of taking a column.
   const narrow = useMedia("(max-width: 820px)");
   const tight = useMedia("(max-width: 1120px)");
   useEffect(() => { setMini(narrow); }, [narrow]);
   const cols = `${mini ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
-  // The rail and status bar open the panel on a given tab; the same button closes it again.
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
   const toggleTerm = () => setTerm((v) => !v);
 

@@ -1,15 +1,3 @@
-/**
- * Structured sessions on disk, so threads survive a daemon restart (see
- * CONTRACT.md, "Threads survive a daemon restart").
- *
- *   <dir>/<session id>.json   one session: metadata, the agent's own session id, its thread
- *   <dir>/index.json          a summary of all of them (derived; rebuilt on every start)
- *
- * The session files are the truth: loading scans the folder, so a missing or
- * broken index loses nothing. Every write goes to a temp file first and is
- * then renamed over the target, so a reader never sees half a file. Writes of
- * one session run one after another, in the order they were asked for.
- */
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -24,20 +12,14 @@ const ID = /^t\d+$/;
 export type StoredMeta = {
   id: string;
   agent: string;
-  /** The launch command last used. */
   command: string;
   args: string[];
-  /** True when the session was started with a raw command instead of a catalog agent. */
   custom?: boolean;
   cwd: string;
   name?: string;
-  /** The user renamed the thread, so `name` is shown instead of the agent's title. */
   renamed?: boolean;
-  /** The user pinned/archived the thread. */
   pinned?: boolean;
-  /** Ids of the user's MCP servers this thread does not get. */
   mcpOff?: string[];
-  /** The pull request is watched; what the watch has seen. */
   prWatch?: { failed: string[]; since: number };
   archived?: boolean;
   parentId?: string;
@@ -46,26 +28,21 @@ export type StoredMeta = {
   lastDataAt?: number;
   exitCode?: number;
   task?: TaskLink;
-  /** Text still to be put in front of the next message sent to the agent. */
   preface?: string;
 };
 
-/** One session file. */
 export type StoredSession = {
   version: typeof STORE_VERSION;
   meta: StoredMeta;
-  /** The agent's own id for the session; absent when it never got one. */
   acpSessionId?: string;
   thread: ThreadData;
 };
 
-/** A session file as read: the thread is checked by `Thread.restore`, not here. */
 export type LoadedSession = { meta: StoredMeta; acpSessionId?: string; thread: unknown };
 
 type IndexEntry = { id: string; agent: string; name?: string; title?: string; cwd: string; createdAt: number };
 
 export type StoreOptions = {
-  /** How long after a change the session is written. */
   debounceMs?: number;
   log?: (line: string) => void;
 };
@@ -79,7 +56,6 @@ function readGit(raw: unknown): GitInfo | undefined {
   return { repo, branch, worktree, base };
 }
 
-/** A parsed session file as a `LoadedSession`. Throws with the reason when it is not one. */
 export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (!isObj(raw)) throw new Error("not an object");
   if (raw.version !== STORE_VERSION) throw new Error(`unknown version ${JSON.stringify(raw.version)}`);
@@ -134,26 +110,18 @@ export class ThreadStore {
   private readonly log: (line: string) => void;
 
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  /** The last write (or removal) of each session; the next one waits for it. */
   private readonly chains = new Map<string, Promise<void>>();
-  /** Removed sessions. Ids are never reused, so a late change must not bring the file back. */
   private readonly gone = new Set<string>();
   private readonly index = new Map<string, IndexEntry>();
   private indexChain: Promise<void> = Promise.resolve();
   private indexWritten = "";
   private tmpSeq = 0;
-  /**
-   * The highest session number among the files `load()` saw, including files it
-   * skipped: a new session must never get the id (and so the file) of one of them.
-   */
   highestId = 0;
 
-  /** `source` returns what to write for a session right now, or undefined when there is nothing to keep. */
   constructor(dir: string, source: (id: string) => StoredSession | undefined, options: StoreOptions = {}) {
     this.dir = dir;
     this.source = source;
     this.debounceMs = options.debounceMs ?? DEBOUNCE_MS;
-    // eslint-disable-next-line no-console
     this.log = options.log ?? ((line) => console.error(line));
   }
 
@@ -161,12 +129,6 @@ export class ThreadStore {
     return path.join(this.dir, `${id}.json`);
   }
 
-  /**
-   * Read every session file, oldest session first. A file that cannot be used
-   * is skipped with a log line and left where it is. Leftover temp files of a
-   * daemon that died while writing are deleted. Synchronous: it runs once,
-   * before the daemon serves anything.
-   */
   load(): LoadedSession[] {
     let names: string[];
     try {
@@ -196,7 +158,6 @@ export class ThreadStore {
     return out.sort((a, b) => idNumber(a.meta.id) - idNumber(b.meta.id));
   }
 
-  /** Write the session about `debounceMs` from now. Changes until then go into the same write. */
   schedule(id: string): void {
     if (this.gone.has(id) || this.timers.has(id)) return;
     const timer = setTimeout(() => {
@@ -207,7 +168,6 @@ export class ThreadStore {
     this.timers.set(id, timer);
   }
 
-  /** Write the session now (after any write of it already under way). */
   flush(id: string): Promise<void> {
     const timer = this.timers.get(id);
     if (timer) {
@@ -217,7 +177,6 @@ export class ThreadStore {
     return this.write(id);
   }
 
-  /** Write every session that has a write pending, and wait for all writes to finish. */
   async flushAll(ids: Iterable<string> = []): Promise<void> {
     const all = new Set<string>([...ids, ...this.timers.keys()]);
     await Promise.all([...all].map((id) => this.flush(id)));
@@ -225,7 +184,6 @@ export class ThreadStore {
     await this.indexChain;
   }
 
-  /** Delete the session for good. A write that is pending or under way does not bring it back. */
   remove(id: string): Promise<void> {
     this.gone.add(id);
     const timer = this.timers.get(id);
@@ -240,7 +198,6 @@ export class ThreadStore {
     });
   }
 
-  /** True while the session has a write scheduled or running (for tests). */
   pending(id: string): boolean {
     return this.timers.has(id);
   }
@@ -262,14 +219,12 @@ export class ThreadStore {
       if (this.gone.has(id)) return;
       const record = this.source(id);
       if (!record) return;
-      // Turned into text at once: the record shares the live thread.
       const text = JSON.stringify(record);
       const entry: IndexEntry = { id, agent: record.meta.agent, cwd: record.meta.cwd, createdAt: record.meta.createdAt };
       if (record.meta.name) entry.name = record.meta.name;
       if (record.thread.title) entry.title = record.thread.title;
       await this.atomicWrite(this.file(id), text);
       if (this.gone.has(id)) {
-        // Removed while the write ran; the removal queued behind this deletes the file.
         return;
       }
       this.index.set(id, entry);

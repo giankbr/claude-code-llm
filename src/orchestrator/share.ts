@@ -1,6 +1,3 @@
-// Phone access: a second listener of the web server, on the local network, that
-// answers only a browser holding the secret key from the share link. The key is
-// stored in the state folder; a new key ends every phone's access at once.
 import { execFile } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +20,7 @@ export function readShare(file = SHARE_PATH): ShareState {
       const port = typeof raw.port === "number" && raw.port >= 1024 && raw.port < 65536 ? raw.port : SHARE_PORT;
       return { on: raw.on === true, key: raw.key, port };
     }
-  } catch { /* no file yet */ }
+  } catch {  }
   return { on: false, key: newKey(), port: SHARE_PORT };
 }
 
@@ -34,21 +31,17 @@ export function writeShare(state: ShareState, file = SHARE_PATH): void {
 
 export const newKey = (): string => randomBytes(24).toString("base64url");
 
-/** The addresses a phone can reach this machine on: the local network, and Tailscale when it is set up. */
 export function shareLinks(state: ShareState, nets = os.networkInterfaces()): ShareLink[] {
   const out: ShareLink[] = [];
   for (const [name, list] of Object.entries(nets)) {
     for (const a of list ?? []) {
       if (a.family !== "IPv4" || a.internal) continue;
-      // Tailscale hands out 100.64.0.0/10.
       const [p, q] = a.address.split(".").map(Number) as [number, number];
       const tailscale = p === 100 && q >= 64 && q <= 127;
-      // Networks of virtual machines and containers on this computer: a phone cannot reach them.
       if (!tailscale && /^(bridge|vmnet|vboxnet|docker|veth|utun|llw|awdl|anpi|ap\d)/.test(name)) continue;
       out.push({ label: tailscale ? "Tailscale" : `Local network (${name})`, url: `http://${a.address}:${state.port}/?key=${state.key}` });
     }
   }
-  // Tailscale first: it works away from home and its traffic is encrypted.
   return out.sort((a, b) => Number(b.label === "Tailscale") - Number(a.label === "Tailscale"));
 }
 
@@ -65,11 +58,6 @@ function cookieKey(header: string | undefined): string | undefined {
   return undefined;
 }
 
-/**
- * Let a request to the phone listener through, or answer it here. The link's
- * `?key=` is swapped for a cookie the browser keeps; after that the cookie is
- * the pass. A page from another site cannot call in: its Origin is not this one.
- */
 export function shareGate(req: http.IncomingMessage, res: http.ServerResponse, key: string): boolean {
   const url = new URL(req.url || "/", "http://phone");
   const given = url.searchParams.get("key");
@@ -98,7 +86,6 @@ function deny(res: http.ServerResponse, status: number): false {
   return false;
 }
 
-/** A QR code of `text` as PNG, drawn by macOS itself. Undefined where that is not available. */
 export function qrPng(text: string): Promise<Buffer | undefined> {
   if (process.platform !== "darwin") return Promise.resolve(undefined);
   const dir = mkdtempSync(path.join(os.tmpdir(), "podyum-qr-"));

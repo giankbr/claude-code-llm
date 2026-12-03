@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# maestro — the old name of podyum, kept so it still works. Control plane for coding agents. Runs under Node (node-pty needs it).
-# Resolve through symlinks so `maestro` works when linked onto PATH.
 SOURCE="${BASH_SOURCE[0]:-$0}"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"

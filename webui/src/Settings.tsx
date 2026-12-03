@@ -46,13 +46,11 @@ function McpEditor({ draft, onChange, onSave, onCancel, err }: { draft: Draft; o
   );
 }
 
-// Servers the agent CLIs on this machine already have: one click adds a local one to Podyum.
 function FoundServers({ added }: { added: McpServer[] }) {
   const s = useStore();
   const [found, setFound] = useState<FoundMcp[] | null>(null);
   const [busy, setBusy] = useState("");
   useEffect(() => { api.mcpFound().then((r) => setFound(r.servers)).catch(() => setFound([])); }, []);
-  // The same server is often set up for several CLIs: show it once, with where it was found.
   const groups = useMemo(() => {
     const by = new Map<string, { first: FoundMcp; sources: string[] }>();
     for (const f of found ?? []) {
@@ -93,7 +91,6 @@ function FoundServers({ added }: { added: McpServer[] }) {
   );
 }
 
-// Conversations of the Claude CLI on this machine: one click makes one a thread that can be continued.
 function ImportSection({ onClose }: { onClose: () => void }) {
   const s = useStore();
   const [list, setList] = useState<ClaudeConversation[] | null>(null);
@@ -144,7 +141,6 @@ function ImportSection({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Phone access: open Podyum from a phone or another computer on the same network, or over Tailscale.
 function PhoneSection() {
   const s = useStore();
   const [v, setV] = useState<ShareView | null>(null);
@@ -250,7 +246,6 @@ function AutomationCard({ auto, onSaved, onGone, onOpen, onCancel }: { auto: Aut
   );
 }
 
-// Prompts an agent is given on a schedule. Each run is a new thread.
 function AutomationsSection({ onClose }: { onClose: () => void }) {
   const s = useStore();
   const [list, setList] = useState<Automation[] | null>(null);
@@ -344,14 +339,12 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   return <button role="switch" aria-checked={on} aria-label={label} className={"toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><i /></button>;
 }
 
-// The installed fonts are fetched once per page load and shared by every picker.
 let fontsOnce: Promise<FontFamily[]> | null = null;
 function loadFonts(): Promise<FontFamily[]> {
   fontsOnce ??= api.fonts().then((r) => r.fonts).catch((err) => { fontsOnce = null; throw err; });
   return fontsOnce;
 }
 
-/** `value`, but only after it has stopped changing for `ms`. */
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => { const t = window.setTimeout(() => setV(value), ms); return () => window.clearTimeout(t); }, [value, ms]);
@@ -360,9 +353,6 @@ function useDebounced<T>(value: T, ms: number): T {
 
 const FONT_ROWS = 40;
 
-// Searchable list of the fonts installed on this machine. Each row is drawn in its
-// own face, which makes the browser load that font, so the list stays short and
-// the search waits for a pause in typing.
 function FontPicker({ value, mono, onPick }: { value: string; mono: boolean; onPick: (family: string) => void }) {
   const [open, setOpen] = useState(false);
   const [fonts, setFonts] = useState<FontFamily[] | null>(null);
@@ -372,9 +362,7 @@ function FontPicker({ value, mono, onPick }: { value: string; mono: boolean; onP
   const [monoOnly, setMonoOnly] = useState(mono);
   const fallback = mono ? "var(--fmono)" : "var(--fsans)";
   const ref = useOutside(() => setOpen(false));
-  // Start reading as soon as the picker is on screen, not when it is opened.
   useEffect(() => { loadFonts().then(setFonts, () => setFailed(true)); }, []);
-  // The server keeps adding families for a few seconds after it starts, so each opening asks again (it answers from memory).
   useEffect(() => { if (open) api.fonts().then((r) => { if (r.fonts.length) setFonts(r.fonts); }).catch(() => {}); }, [open]);
   const match = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -409,7 +397,6 @@ function FontPicker({ value, mono, onPick }: { value: string; mono: boolean; onP
   );
 }
 
-// What to run in a terminal to install or sign in to each agent.
 const SETUP: Record<string, { install: string; login: string }> = {
   claude: { install: "npm install -g @anthropic-ai/claude-code", login: "claude auth login" },
   codex: { install: "npm install -g @openai/codex", login: "codex login" },
@@ -437,7 +424,6 @@ function AgentsSection() {
   const agents = s.allAgents.filter((a) => a.transport === "acp");
   const usable = agents.filter((a) => !a.hidden);
   const claudes = agents.filter((a) => a.id === "claude" || a.login !== undefined);
-  // One Claude account for everything, or all of them again.
   const pin = (id: string) => s.saveSettings({ claudeAccount: id, ...(st.defaultAgent && agents.find((a) => a.id === st.defaultAgent && (a.id === "claude" || a.login !== undefined)) ? { defaultAgent: id || st.defaultAgent } : {}) }).then(() => { s.refreshAgents(); s.refreshLimits(true); });
   useEffect(() => { s.refreshAgents(); }, []);
   const recheck = () => { setBusy(true); s.refreshAgents().finally(() => setBusy(false)); };
@@ -460,7 +446,6 @@ function AgentsSection() {
       <div className="shead"><span>Installed agents</span><button className="btn sm" onClick={recheck} disabled={busy}>{busy ? "Checking…" : "Check again"}</button></div>
       <div className="alist">
         {agents.map((a) => {
-          // A Claude profile installs like Claude and signs in with its own config folder.
           const base = SETUP[a.id] ?? (a.login ? SETUP.claude : undefined);
           const setup = base && a.login ? { ...base, login: a.login } : base;
           const shown = open === a.id || (!a.available && open === null && agents.find((x) => !x.available)?.id === a.id);
@@ -498,7 +483,6 @@ function AgentsSection() {
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
 
-// One role being edited. Nothing is saved until Save.
 function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isNew?: boolean; onSave: (r: Role) => Promise<void>; onDelete?: () => void; onCancel?: () => void }) {
   const s = useStore();
   const agents = s.agents.filter((a) => a.transport === "acp");
@@ -536,7 +520,6 @@ function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isN
   );
 }
 
-// Ready-made roles. `tier` picks a Claude model: the cheap ones do the reading and checking.
 const PRESETS: { name: string; blurb: string; tier?: "haiku" | "sonnet" | "opus"; when: string; instructions: string }[] = [
   { name: "Planner", blurb: "Breaks a task into steps before any code", tier: "opus", when: "plan, architecture, rencana, rancang",
     instructions: "Plan the work, do not write or change code. Read what you need, then answer with: the goal in one sentence, the files to touch, numbered steps small enough to do one at a time, and the risks or open questions. Keep it short." },
@@ -552,7 +535,6 @@ const PRESETS: { name: string; blurb: string; tier?: "haiku" | "sonnet" | "opus"
     instructions: "Research the question: read the code and the documentation, search the web when you can. Change nothing. Answer with a recommendation first, then the options you compared and their sources." },
 ];
 
-// Roles: who does what, the review after changes, and automatic routing.
 function RolesSection() {
   const s = useStore();
   const st = s.settings!;
@@ -560,13 +542,11 @@ function RolesSection() {
   const team = st.team ?? {};
   const [adding, setAdding] = useState(false);
   const firstAgent = s.agents.find((a) => a.transport === "acp" && a.available)?.id ?? "";
-  // Saved through the API directly so a refused value shows its reason; the store then takes the result.
   const saveRoles = async (next: Role[]) => {
     const saved = await api.saveSettings({ roles: next });
     await s.saveSettings({ roles: saved.roles ?? [], team: saved.team ?? {} });
   };
   const saveTeam = (p: Team) => s.saveSettings({ team: { ...team, ...p } });
-  // A preset runs on the default agent when it is ready, else the first ready one; the model hint only fits Claude.
   const presetAgent = s.agents.find((a) => a.id === st.defaultAgent && a.available && a.transport === "acp")?.id ?? firstAgent;
   const fromPreset = (p: (typeof PRESETS)[number]): Role => ({
     id: slug(p.name), name: p.name, agent: presetAgent, instructions: p.instructions, when: p.when,
@@ -630,7 +610,6 @@ function RolesSection() {
   );
 }
 
-// Install skills from a GitHub repository or a folder on this machine.
 function AddSkill({ onDone }: { onDone: () => void }) {
   const [source, setSource] = useState("");
   const [target, setTarget] = useState<"claude" | "shared">("claude");
@@ -724,16 +703,13 @@ function SkillsSection() {
 }
 
 const fmtTok = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
-// Fresh tokens: what was sent and written new. Cache reads are counted apart, they cost about a tenth.
 const fresh = (t: Tokens) => t.input + t.output + t.cacheWrite;
-// "claude-opus-5-5" reads better as "Opus 5.5".
 const modelName = (id: string) => {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(id);
   return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id;
 };
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-// Plan limits per Claude account, as Claude's own /usage reports them.
 function PlanLimits() {
   const s = useStore();
   const [busy, setBusy] = useState(false);
@@ -783,7 +759,6 @@ function PlanLimits() {
   );
 }
 
-// Tokens the Claude CLI used on this machine, from its own session logs.
 function UsageSection() {
   const [r, setR] = useState<UsageReport | null>(null);
   const [err, setErr] = useState("");

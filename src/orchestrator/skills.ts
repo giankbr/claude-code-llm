@@ -1,7 +1,3 @@
-// Skills installed on this machine, for the settings page: every SKILL.md the
-// supported agents would load from their user-level folders. Listing is
-// read-only and returns only each file's name and description; installing
-// (below) copies skill folders in from a repository or a local folder.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
@@ -10,18 +6,14 @@ import path from "node:path";
 export type SkillInfo = {
   name: string;
   description: string;
-  /** Which agent(s) load it, e.g. "Claude", "Codex", "Shared". */
   source: string;
-  /** The plugin it ships in, for plugin skills. */
   plugin?: string;
-  /** Folder holding SKILL.md, with the home folder shortened to "~". */
   path: string;
 };
 
 const MAX_SKILLS = 2000;
 const HEAD_BYTES = 8192;
 
-/** `name` and `description` from a SKILL.md front matter (plain, quoted, or folded `>` / `|` values). */
 export function parseSkillHead(text: string): { name?: string; description?: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!m) return {};
@@ -55,7 +47,6 @@ function children(dir: string): string[] {
   try { return readdirSync(dir).filter((n) => n !== ".trash" && n !== "node_modules").map((n) => path.join(dir, n)); } catch { return []; }
 }
 
-/** Every user-level skill, deduplicated by real path, sorted by name. */
 export function listSkills(home = os.homedir()): SkillInfo[] {
   const seen = new Set<string>();
   const out: SkillInfo[] = [];
@@ -72,10 +63,8 @@ export function listSkills(home = os.homedir()): SkillInfo[] {
     let head = "";
     try { head = readFileSync(real, "utf8").slice(0, HEAD_BYTES); } catch { return; }
     const meta = parseSkillHead(head);
-    // The real folder: plugin manifests can record a path through another profile's symlink.
     out.push({ name: meta.name || path.basename(dir), description: meta.description || "", source, plugin, path: tilde(path.dirname(real)) });
   };
-  // A skills folder holds one folder per skill; Codex also nests its built-ins under ".system".
   const scan = (root: string, source: string, plugin?: string): void => {
     for (const dir of children(root)) {
       if (!isDir(dir)) continue;
@@ -91,7 +80,6 @@ export function listSkills(home = os.homedir()): SkillInfo[] {
   scan(path.join(home, ".config", "opencode", "skill"), "OpenCode");
   scan(path.join(home, ".gemini", "skills"), "Gemini");
 
-  // Claude plugins: only the installed ones, at the path the manifest records.
   try {
     const manifest = JSON.parse(readFileSync(path.join(home, ".claude", "plugins", "installed_plugins.json"), "utf8"));
     const plugins = manifest && typeof manifest.plugins === "object" && manifest.plugins ? manifest.plugins : {};
@@ -103,13 +91,10 @@ export function listSkills(home = os.homedir()): SkillInfo[] {
         if (at) scan(path.join(at, "skills"), "Claude", plugin);
       }
     }
-  } catch { /* no plugins installed */ }
+  } catch {  }
 
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
-
-// ---------------------------------------------------------------------------
-// Installing skills from outside: a git repository or a folder on this machine.
 
 export class SkillInstallError extends Error {}
 
@@ -123,7 +108,6 @@ const FIND_DEPTH = 5;
 const FIND_MAX = 60;
 const CLONE_TIMEOUT_MS = 90_000;
 
-/** Where a kind of skill lives. "shared" is the cross-agent folder several agents read. */
 export function skillRoot(target: SkillTarget, home = os.homedir()): string {
   return target === "shared" ? path.join(home, ".agents", "skills") : path.join(home, ".claude", "skills");
 }
@@ -132,10 +116,6 @@ export type SkillSource =
   | { kind: "dir"; dir: string }
   | { kind: "git"; url: string; branch?: string; subpath?: string };
 
-/**
- * What the user typed: a folder path, `owner/repo`, a GitHub page URL (with an
- * optional `/tree/<branch>/<folder>`), or an https git URL. Anything else is refused.
- */
 export function parseSkillSource(input: string, home = os.homedir()): SkillSource {
   const text = input.trim();
   if (!text) throw new SkillInstallError("Enter a GitHub repository or a folder path.");
@@ -153,7 +133,6 @@ export function parseSkillSource(input: string, home = os.homedir()): SkillSourc
     if (!owner || !repo) throw new SkillInstallError("That GitHub URL does not name a repository.");
     const base = `https://github.com/${owner}/${repo.replace(/\.git$/, "")}.git`;
     if ((kind === "tree" || kind === "blob") && branch) {
-      // A link to SKILL.md itself means its folder.
       const folder = rest.at(-1) === "SKILL.md" ? rest.slice(0, -1) : rest;
       return { kind: "git", url: base, branch, subpath: folder.length ? folder.join("/") : undefined };
     }
@@ -162,12 +141,11 @@ export function parseSkillSource(input: string, home = os.homedir()): SkillSourc
   return { kind: "git", url: url.toString() };
 }
 
-/** Folders under `root` that hold a SKILL.md (the root itself counts), nearest first. */
 export function findSkillDirs(root: string): string[] {
   const found: string[] = [];
   const walk = (dir: string, depth: number): void => {
     if (found.length >= FIND_MAX) return;
-    if (existsSync(path.join(dir, "SKILL.md"))) { found.push(dir); return; } // a skill's own subfolders are its files
+    if (existsSync(path.join(dir, "SKILL.md"))) { found.push(dir); return; }
     if (depth >= FIND_DEPTH) return;
     for (const child of children(dir)) {
       const name = path.basename(child);
@@ -185,7 +163,6 @@ function safeName(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 64);
 }
 
-/** Copy every skill found in `from` into the target folder. Existing skills are never overwritten. */
 export function copySkills(from: string, target: SkillTarget, home = os.homedir()): SkillInstallResult {
   const dirs = findSkillDirs(from);
   if (!dirs.length) throw new SkillInstallError("No SKILL.md was found there.");
@@ -194,12 +171,11 @@ export function copySkills(from: string, target: SkillTarget, home = os.homedir(
   const result: SkillInstallResult = { installed: [], skipped: [] };
   for (const dir of dirs) {
     let head = "";
-    try { head = readFileSync(path.join(dir, "SKILL.md"), "utf8").slice(0, HEAD_BYTES); } catch { /* unreadable */ }
+    try { head = readFileSync(path.join(dir, "SKILL.md"), "utf8").slice(0, HEAD_BYTES); } catch {  }
     const name = safeName(parseSkillHead(head).name || path.basename(dir));
     if (!name) { result.skipped.push({ name: path.basename(dir), reason: "It has no usable name." }); continue; }
     const dest = path.join(root, name);
     if (existsSync(dest)) { result.skipped.push({ name, reason: "A skill with this name is already installed." }); continue; }
-    // Symlinks are left out: a repository must not plant links that point elsewhere on this machine.
     cpSync(dir, dest, { recursive: true, filter: (src) => path.basename(src) !== ".git" && !lstatSync(src).isSymbolicLink() });
     result.installed.push({ name, path: dest === home || dest.startsWith(home + path.sep) ? "~" + dest.slice(home.length) : dest });
   }
@@ -216,7 +192,6 @@ function git(args: string[]): Promise<void> {
   });
 }
 
-/** Install the skills a repository or folder holds. The download is shallow and is removed afterwards. */
 export async function installSkills(input: string, target: SkillTarget, home = os.homedir()): Promise<SkillInstallResult> {
   const source = parseSkillSource(input, home);
   if (source.kind === "dir") {

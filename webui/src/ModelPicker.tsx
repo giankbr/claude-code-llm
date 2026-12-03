@@ -5,14 +5,12 @@ import { Icon, useOutside } from "./ui";
 
 type Model = { agent: string; value: string; name: string };
 
-// What each agent offered the last time one of its threads was open, so the
-// picker can list another agent's models before a thread of it exists here.
 const KNOWN_KEY = "podyum.models";
 const FAV_KEY = "podyum.favModels";
 function load<T>(key: string, fallback: T): T {
   try { const v = JSON.parse(localStorage.getItem(key) ?? ""); return v ?? fallback; } catch { return fallback; }
 }
-const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off */ } };
+const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {  } };
 
 const Star = ({ on }: { on: boolean }) => (
   <svg viewBox="0 0 24 24" width="14" height="14" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
@@ -21,19 +19,13 @@ const Star = ({ on }: { on: boolean }) => (
 );
 const fmt = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n));
 
-/**
- * The model control of a thread: one pill that names the model and effort, and
- * a panel to search models, switch agent, set effort, and see the context.
- */
 export function ModelPicker(props: {
   agents: AgentInfo[];
   agentId?: string;
   state?: ThreadState;
   busy: boolean;
   changing: boolean;
-  /** Change a setting of this thread's agent (model, effort). */
   onConfig: (configId: string, value: string) => void;
-  /** Continue the thread with another agent, on `model` when given. Absent: the agent cannot be switched here. */
   onAgent?: (agent: string, model?: string) => void;
   roles: Role[];
   role?: string;
@@ -57,7 +49,6 @@ export function ModelPicker(props: {
 
   const [known, setKnown] = useState<Record<string, Model[]>>(() => load(KNOWN_KEY, {}));
   const [favs, setFavs] = useState<Model[]>(() => load(FAV_KEY, []));
-  // Remember this agent's models for the next time its tab is opened from elsewhere.
   const live = useMemo<Model[]>(() => (agentId && modelOpt ? modelOpt.options.map((o) => ({ agent: agentId, value: o.value, name: o.name })) : []), [agentId, modelOpt]);
   useEffect(() => {
     if (!agentId || !live.length) return;
@@ -110,7 +101,6 @@ export function ModelPicker(props: {
     );
   };
 
-  // The effort choices open right under the model they belong to, once.
   let placed = false;
   const rows = (list: Model[], prefix: string) => list.flatMap((m) => {
     const out = [<Row key={prefix + m.agent + m.value} m={m} />];

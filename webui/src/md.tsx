@@ -1,6 +1,3 @@
-// Minimal, safe Markdown renderer returning React nodes (no dangerouslySetInnerHTML).
-// Handles fenced/indented code, inline code/bold/italic/strikethrough/links,
-// headings, unordered + ordered lists, GFM tables, blockquotes, and horizontal rules.
 import type { JSX } from "react";
 
 function inline(text: string, keyBase: string): (string | JSX.Element)[] {
@@ -35,21 +32,18 @@ export function Markdown({ text }: { text: string }) {
     const line = lines[i];
     const t = line.trim();
 
-    // blank
     if (!t) { i++; continue; }
 
-    // fenced code block
     const fence = /^```(\w*)/.exec(t);
     if (fence) {
       const body: string[] = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i].trim())) { body.push(lines[i]); i++; }
-      i++; // closing fence
+      i++;
       blocks.push(<pre key={k()}><code>{body.join("\n")}</code></pre>);
       continue;
     }
 
-    // heading
     const h = /^(#{1,6})\s+(.*)$/.exec(t);
     if (h) {
       const level = h[1].length;
@@ -59,10 +53,8 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
 
-    // horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { blocks.push(<hr key={k()} />); i++; continue; }
 
-    // table: header row + separator row
     if (t.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
       const header = splitRow(t);
       i += 2;
@@ -79,7 +71,6 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
 
-    // blockquote
     if (/^>\s?/.test(t)) {
       const body: string[] = [];
       while (i < lines.length && /^>\s?/.test(lines[i].trim())) { body.push(lines[i].trim().replace(/^>\s?/, "")); i++; }
@@ -87,7 +78,6 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
 
-    // list (unordered or ordered)
     const listM = /^([-*+]|\d+[.)])\s+/.exec(t);
     if (listM) {
       const ordered = /\d/.test(listM[1]);
@@ -103,7 +93,6 @@ export function Markdown({ text }: { text: string }) {
       continue;
     }
 
-    // paragraph: gather consecutive non-blank, non-structural lines
     const para: string[] = [];
     while (i < lines.length) {
       const pt = lines[i].trim();

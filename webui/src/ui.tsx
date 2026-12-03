@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-// The mark: a "P" standing on its podium.
 export function Mark({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--logo)" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -13,12 +12,10 @@ export function Mark({ size = 20 }: { size?: number }) {
 
 export type MenuItem = { label: string; sub?: string; icon?: ReactNode; on?: boolean; disabled?: boolean; onClick: () => void } | "sep";
 
-// A click-to-open dropdown anchored under its trigger.
 export function Dropdown({ trigger, items, align = "left", width }: { trigger: (open: boolean) => ReactNode; items: MenuItem[]; align?: "left" | "right"; width?: number }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  // Keep the menu inside the window: nudge it sideways when it would cross an edge, and re-check on resize.
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
@@ -55,7 +52,6 @@ export function Dropdown({ trigger, items, align = "left", width }: { trigger: (
   );
 }
 
-// Close helper for custom popovers.
 export function useOutside(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -1,7 +1,3 @@
-// Typed client for the podyum web API (see src/orchestrator/CONTRACT.md).
-// Every route is 127.0.0.1-only and same-origin; the React app is served by the
-// same server, so plain fetch to a relative path works.
-
 export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; available: boolean; reason?: string; detail?: string; login?: string; hidden?: boolean; use?: string };
 
 export type SessionMeta = {
@@ -24,18 +20,13 @@ export type SessionMeta = {
   ts?: number;
   createdAt?: number;
   git?: { worktree?: string; base?: string };
-  /** This session works for (delegate, review) or continues (handoff) the thread `of`. */
   task?: { of: string; kind: "delegate" | "review" | "handoff"; role?: string; ask?: string; result?: string };
 };
-/** A session a role runs for a thread: shown inside that thread, not as a thread. */
-/** Phone access: the local network listener and its links. */
 export type ShareView = { on: boolean; live: boolean; port: number; error?: string; links: { label: string; url: string }[] };
 
-/** A prompt an agent is given on a schedule, in a new thread each time. */
 export type Schedule = { kind: "interval"; minutes: number } | { kind: "daily"; at: string };
 export type Automation = { id: string; name: string; agent: string; cwd: string; prompt: string; schedule: Schedule; enabled: boolean; createdAt: number; lastRunAt?: number; lastThreadId?: string; lastError?: string };
 
-/** A conversation of the Claude CLI on this machine that can be brought in as a thread. */
 export type ClaudeConversation = { sessionId: string; cwd: string; title: string; updatedAt: number; size: number; threadId?: string };
 
 export const isRoleTask = (m: SessionMeta) => !!m.task && m.task.kind !== "handoff";
@@ -95,7 +86,6 @@ export type UiPrefs = {
   monoFont?: "paper" | "system" | "jetbrains" | "custom";
   monoFontName?: string;
 };
-/** The GUI preferences with every default filled in. */
 export function uiPrefs(s: Settings | null | undefined): Required<UiPrefs> {
   return { statusBar: "slate", bubble: "accent", chatWidth: "normal", termFontSize: 12.5, sendKey: "enter", font: "inter", fontName: "", monoFont: "paper", monoFontName: "", ...(s?.ui ?? {}) };
 }

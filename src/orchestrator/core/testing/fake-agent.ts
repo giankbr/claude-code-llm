@@ -1,32 +1,3 @@
-/**
- * A fake ACP agent for tests: `node fake-agent.ts`. It speaks real ACP over
- * stdio through the SDK's agent side and never calls a model.
- *
- * The prompt text picks the scenario:
- *   "edit <abs path>"  thought + message chunks, a plan, an edit tool call that
- *                      asks for permission, then a diff and "Done." (end_turn)
- *   "hang"             one chunk, a permission request, then waits for cancel
- *   "crash"            one chunk, then the process exits with code 3
- *   "refuse"           stops with `refusal`
- *   "fail"             the prompt request fails with an error
- *   "env"              answers with PODYUM_SESSION from its environment
- *   "whoami"           answers with the ACP session id it was called with
- *   "slow"             answers after 300 ms (or stops at once on cancel)
- *   "links"            answers with the `resource_link` blocks it received, as JSON
- *   "images"           answers with the `image` blocks it received (type and decoded size), as JSON
- *   "mcp"              answers with how its session was opened and the MCP servers it was given, as JSON
- *   anything else      echoes the text (end_turn)
- * After a session is opened it sends an `available_commands_update`.
- * Env: FAKE_ACP_AUTH=1 makes opening a session fail with "auth required";
- *      FAKE_ACP_LEGACY_MODES=1 sends only the legacy mode list;
- *      FAKE_ACP_RESTORE=resume advertises `session/resume`;
- *      FAKE_ACP_RESTORE=load advertises `session/load` only, and replays a
- *        fixed history (a user message, an agent message, a tool call, a title)
- *        before it answers;
- *      FAKE_ACP_RESTORE unset advertises neither;
- *      FAKE_ACP_RESTORE_FAIL=1 makes resume and load fail (the session is unknown).
- * Args: `--images` advertises that it accepts images in a prompt.
- */
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 
@@ -39,7 +10,6 @@ let counter = 0;
 const legacy = !!process.env.FAKE_ACP_LEGACY_MODES;
 const restore = process.env.FAKE_ACP_RESTORE || "";
 const images = process.argv.includes("--images");
-/** How the session was opened and with which MCP servers. */
 let openedWith: { via: string; servers: acp.McpServer[] } = { via: "", servers: [] };
 
 const commands: acp.AvailableCommand[] = [
@@ -49,7 +19,6 @@ const commands: acp.AvailableCommand[] = [
 
 type Client = { notify: (method: typeof update, params: acp.SessionNotification) => Promise<void> };
 
-/** What every way of opening a session answers with; the command list follows right after. */
 function opened(client: Client, sessionId: string) {
   if (process.env.FAKE_ACP_AUTH) throw acp.RequestError.authRequired(undefined, "run `fake login`");
   setTimeout(() => {
@@ -194,7 +163,6 @@ const app = acp
     }
     if (text === "hang") {
       await say("Working");
-      // Not awaited: a cancel must also settle this request on the client side.
       client
         .request(acp.methods.client.session.requestPermission, {
           sessionId,

@@ -1,18 +1,11 @@
-// MCP servers the agent CLIs on this machine already have configured, so the
-// settings page can offer them instead of asking the user to type them again.
-// Read-only. A found server's env values (which can be secrets) never leave
-// this module except into Podyum's own settings on import.
 import { readFileSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 export type FoundMcp = {
-  /** Stable handle for importing: `<source>:<name>`. */
   key: string;
   name: string;
-  /** The CLI it is configured for, e.g. "Claude", "Claude (.claude-akun2)", "Codex". */
   source: string;
-  /** "stdio" servers can be added to Podyum; "remote" ones (http, sse) stay with their CLI. */
   kind: "stdio" | "remote";
   command?: string;
   args?: string[];
@@ -33,7 +26,6 @@ function readJson(file: string): unknown {
   try { return JSON.parse(readFileSync(file, "utf8")); } catch { return undefined; }
 }
 
-/** One server entry in the shape Claude, Gemini and OpenCode use (OpenCode puts the command and its args in one list). */
 export function readEntry(source: string, name: string, raw: unknown): Full | undefined {
   if (!isObj(raw) || !name) return undefined;
   const key = `${source}:${name}`;
@@ -45,7 +37,6 @@ export function readEntry(source: string, name: string, raw: unknown): Full | un
   return { key, name, source, kind: "stdio", command, args, env: strMap(raw.env) ?? strMap(raw.environment) };
 }
 
-/** `[mcp_servers.<name>]` tables of a Codex config.toml: command, args and the env sub-table. Other TOML is skipped. */
 export function readCodexToml(text: string): Full[] {
   const found = new Map<string, Full>();
   let current: Full | undefined;
@@ -68,7 +59,7 @@ export function readCodexToml(text: string): Full[] {
     const kv = /^([\w-]+)\s*=\s*(.+)$/.exec(line);
     if (!current || !kv) continue;
     let value: unknown;
-    try { value = JSON.parse(kv[2] ?? ""); } catch { continue; } // strings and string lists are JSON too
+    try { value = JSON.parse(kv[2] ?? ""); } catch { continue; }
     if (inEnv) { if (typeof value === "string") (current.env ??= {})[kv[1] ?? ""] = value; continue; }
     if (kv[1] === "command" && typeof value === "string") current.command = value;
     else if (kv[1] === "args") current.args = strings(value);
@@ -86,11 +77,10 @@ function all(home: string): Full[] {
       if (entry) out.push(entry);
     }
   };
-  // Claude: the default account keeps its file in the home folder, a profile inside its config folder.
   const claude = readJson(path.join(home, ".claude.json"));
   if (isObj(claude)) from("Claude", claude.mcpServers);
   let names: string[] = [];
-  try { names = readdirSync(home); } catch { /* unreadable home */ }
+  try { names = readdirSync(home); } catch {  }
   for (const dir of names.filter((n) => n.startsWith(".claude-")).sort()) {
     const profile = readJson(path.join(home, dir, ".claude.json"));
     if (isObj(profile)) from(`Claude (${dir})`, profile.mcpServers);
@@ -99,16 +89,14 @@ function all(home: string): Full[] {
   if (isObj(gemini)) from("Gemini", gemini.mcpServers);
   const opencode = readJson(path.join(home, ".config", "opencode", "opencode.json"));
   if (isObj(opencode)) from("OpenCode", opencode.mcp);
-  try { out.push(...readCodexToml(readFileSync(path.join(home, ".codex", "config.toml"), "utf8"))); } catch { /* no codex config */ }
+  try { out.push(...readCodexToml(readFileSync(path.join(home, ".codex", "config.toml"), "utf8"))); } catch {  }
   return out;
 }
 
-/** What the page lists: no env values. */
 export function foundMcpServers(home = os.homedir()): FoundMcp[] {
   return all(home).map(({ env: _env, ...rest }) => rest);
 }
 
-/** The full entry for an import, env included; undefined when it is gone or not a stdio server. */
 export function foundMcpServer(key: string, home = os.homedir()): { name: string; command: string; args: string[]; env: Record<string, string> } | undefined {
   const hit = all(home).find((s) => s.key === key && s.kind === "stdio" && s.command);
   return hit ? { name: hit.name, command: hit.command!, args: hit.args ?? [], env: hit.env ?? {} } : undefined;

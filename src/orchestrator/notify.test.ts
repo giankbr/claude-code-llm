@@ -51,7 +51,6 @@ describe("decideNotification", () => {
     expect(decideNotification(done(MIN_TURN_MS - 1), ctx())).toBeNull();
     expect(decideNotification(done(0), ctx())).toBeNull();
     expect(decideNotification(done(500), ctx({ minTurnMs: 200 }))).not.toBeNull();
-    // the turn rule is not applied to permissions
     expect(decideNotification(needs, ctx({ minTurnMs: 1e9 }))).not.toBeNull();
   });
 
@@ -71,10 +70,9 @@ describe("decideNotification", () => {
     expect(decideNotification(needs, ctx({ presence: at(0, false) }))).not.toBeNull();
     expect(decideNotification(needs, ctx({ presence: at(0, true, "t2") }))).not.toBeNull();
     expect(decideNotification(needs, ctx({ presence: at(0, true, null) }))).not.toBeNull();
-    // one of several pages is enough
     expect(decideNotification(done(60_000), ctx({ presence: [...at(0, false), ...at(5, true, "t2"), ...at(10)] }))).toBeNull();
     expect(isVisible("t1", at(0), now)).toBe(true);
-    expect(isVisible("t1", at(-5), now)).toBe(false); // a report from the future is not trusted
+    expect(isVisible("t1", at(-5), now)).toBe(false);
   });
 
   test("at most one notification per thread per 5 seconds", () => {
@@ -108,7 +106,6 @@ describe("the command that shows a notification", () => {
       const cmd = notificationCommand({ title: hostile, text: `Needs you: ${hostile}` }, "darwin")!;
       expect(cmd.command).toBe("/usr/bin/osascript");
       const split = cmd.args.indexOf("--");
-      // Everything before -- is the same for every input: nothing of the text is in the script.
       expect(cmd.args.slice(0, split)).toEqual([
         "-e", "on run argv",
         "-e", "display notification (item 1 of argv) with title (item 2 of argv)",
@@ -127,8 +124,6 @@ describe("the command that shows a notification", () => {
   });
 
   test.skipIf(process.platform !== "darwin")("osascript hands hostile values back unchanged and runs none of them", () => {
-    // The same argument builder with a statement that returns its arguments
-    // instead of showing them: no notification appears.
     const marker = path.join(tmp, "pwned");
     const values = [...HOSTILE, `" & (do shell script "touch ${marker}") & "`, `"; do shell script "touch ${marker}"; "`].map((v) => v.replace(/\u0000/g, ""));
     for (const value of values) {
@@ -145,7 +140,6 @@ describe("the command that shows a notification", () => {
 
 describe("senders", () => {
   test("under a test runner nothing real is shown; a log file records instead", () => {
-    // bun sets NODE_ENV=test, and the daemons the tests start inherit it.
     expect(process.env.NODE_ENV).toBe("test");
     expect(senderFromEnv({ NODE_ENV: "test" })).not.toBe(systemSender);
     expect(senderFromEnv({ PODYUM_NOTIFY: "off" })).not.toBe(systemSender);
@@ -157,7 +151,6 @@ describe("senders", () => {
     send({ title: "a", text: "b" });
     send({ title: 'q"', text: "c\\" });
     expect(readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l))).toEqual([{ title: "a", text: "b" }, { title: 'q"', text: "c\\" }]);
-    // a log file that cannot be written is ignored
     expect(() => senderFromEnv({ PODYUM_NOTIFY_LOG: path.join(tmp, "no", "dir", "log") })({ title: "a", text: "b" })).not.toThrow();
   });
 });
@@ -175,10 +168,8 @@ describe("Notifier", () => {
     const { sent, clock, notifier } = make();
     notifier.presence({ visible: true, sessionId: "t1", page: "a" });
     expect(notifier.event(needs)).toBeNull();
-    // another page in the background does not undo it
     notifier.presence({ visible: false, sessionId: "t1", page: "b" });
     expect(notifier.event(needs)).toBeNull();
-    // the same page moving to another thread does
     notifier.presence({ visible: true, sessionId: "t2", page: "a" });
     expect(notifier.event(needs)).toEqual({ title: "Fix the build", text: "Needs you: Run rm" });
     expect(sent).toHaveLength(1);
@@ -189,7 +180,6 @@ describe("Notifier", () => {
     expect(notifier.event(needs)).toBeNull();
     clock.now += 1;
     expect(notifier.event(needs)).not.toBeNull();
-    // a page that says it is hidden replaces its own earlier report
     clock.now += THREAD_LIMIT_MS;
     notifier.presence({ visible: true, sessionId: "t1" });
     notifier.presence({ visible: false, sessionId: "t1" });
@@ -212,7 +202,6 @@ describe("Notifier", () => {
     expect(notifier.event(done(60_000))).toBeNull();
     settings.notify = { needsYou: true, done: false };
     expect(notifier.event(needs)).not.toBeNull();
-    // a suppressed event does not start the 5 seconds
     notifier.forget("t1");
     expect(notifier.event(needs)).not.toBeNull();
     expect(sent).toHaveLength(5);

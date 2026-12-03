@@ -1,4 +1,3 @@
-/* Start screen shown while `maestro web` comes up. Same canvas and ink as the app. */
 html, body { margin: 0; height: 100%; }
 body {
   background: #08090a;
@@ -28,5 +27,4 @@ pre {
 }
 p { margin: 12px 0 0; color: #8a8f98; font-size: 12px; line-height: 16px; text-align: center; }
 
-/* the window has no title bar on macOS: the top strip moves it */
 .drag { position: fixed; inset: 0 0 auto 0; height: 44px; }
