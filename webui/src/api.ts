@@ -36,6 +36,7 @@ export const isRoleTask = (m: SessionMeta) => !!m.task && m.task.kind !== "hando
 
 export type Role = { id: string; name: string; agent: string; model?: string; instructions?: string; when?: string };
 export type Team = { review?: string; sendBack?: boolean; auto?: boolean };
+export type Checks = { on: boolean; command?: string; rounds?: number; format?: string };
 
 export type ToolContent =
   | { type: "text"; text: string }
@@ -76,6 +77,7 @@ export type Settings = {
   mcpServers: McpServer[];
   roles?: Role[];
   team?: Team;
+  checks?: Checks;
   ui?: UiPrefs;
 };
 export type UiPrefs = {
@@ -188,6 +190,7 @@ export const api = {
   gitDiff: (id: string, path: string) => req<{ diff: string; truncated: boolean }>("GET", "/api/git/diff" + qs({ id, path })),
   gitAction: (id: string, action: string, message?: string) => req<{ ok: boolean; steps: { step: string; ok: boolean; message: string }[]; prUrl?: string }>("POST", "/api/git/action", { id, action, message }),
   tree: (id: string, path?: string) => req<{ entries: TreeEntry[]; truncated: boolean }>("GET", "/api/fs/tree" + qs({ id, path })),
+  scripts: (id: string) => req<{ runner: string | null; scripts: { name: string; command: string }[]; check: string | null }>("GET", "/api/scripts" + qs({ id })),
   openApps: () => req<{ apps: { id: string; name: string }[] }>("GET", "/api/open/apps"),
   open: (id: string, app: string, path?: string) => req<{ ok: true }>("POST", "/api/open", { id, app, path }),
   gitLog: (id: string, q?: string) => req<{ commits: Commit[] }>("GET", "/api/git/log" + qs({ id, q })),

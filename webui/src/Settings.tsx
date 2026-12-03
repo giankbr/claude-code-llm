@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { Automation, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { Automation, Checks, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -590,14 +590,14 @@ function RolesSection() {
       )}
       {roles.length > 0 && (
         <>
-          <Row title="Review after changes" hint="When the main agent changes files, this role reviews them.">
+          <Row title="Review after changes" hint="When the main agent changes files, this role reviews them, after the checks pass.">
             <select className="sselect" value={team.review ?? ""} onChange={(e) => saveTeam({ review: e.target.value })}>
               <option value="">Off</option>
               {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </Row>
           {team.review && (
-            <Row title="Send the review back" hint="The main agent gets the findings and fixes them (one round).">
+            <Row title="Send the review back" hint="The main agent gets the high and medium findings and fixes them (one round).">
               <Toggle on={team.sendBack !== false} onChange={(v) => saveTeam({ sendBack: v })} label="Send the review back" />
             </Row>
           )}
@@ -831,12 +831,57 @@ function UsageSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "automations" | "phone" | "skills" | "notifications" | "mcp";
+function ChecksSection() {
+  const s = useStore();
+  const checks: Checks = s.settings?.checks ?? { on: false };
+  const sid = s.activeTab?.sessionId ?? null;
+  const [detected, setDetected] = useState<string | null>(null);
+  const [command, setCommand] = useState(checks.command ?? "");
+  const [format, setFormat] = useState(checks.format ?? "");
+  useEffect(() => {
+    setDetected(null);
+    if (!sid) return;
+    let live = true;
+    api.scripts(sid).then((r) => { if (live) setDetected(r.check); }, () => {});
+    return () => { live = false; };
+  }, [sid]);
+  const save = (p: Partial<Checks>) =>
+    api.saveSettings({ checks: { ...checks, ...p } }).then(s.adoptSettings, (e) => s.toast(e instanceof Error ? e.message : "Could not save the checks."));
+  const commit = (key: "command" | "format", value: string) => {
+    if (value.trim() === (checks[key] ?? "")) return;
+    save({ [key]: value.trim() });
+  };
+  const rounds = checks.rounds ?? 2;
+  return (
+    <>
+      <p className="rolehint">After a turn that changed files, Podyum runs a command in the thread's folder. When it fails, the agent gets the errors and fixes them. The review role only starts once the checks pass.</p>
+      <Row title="Check after each turn" hint="Runs only when the turn changed files.">
+        <Toggle on={checks.on} onChange={(v) => save({ on: v })} label="Check after each turn" />
+      </Row>
+      <Row title="Check command" hint={detected ? `Empty uses ${detected}, found in this thread's folder.` : "Empty finds one per folder: a typecheck, check or lint script, tsc, cargo check or go vet."}>
+        <input className="sinput" value={command} placeholder={detected ?? "Found per folder"} spellCheck={false}
+          onChange={(e) => setCommand(e.target.value)} onBlur={() => commit("command", command)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      </Row>
+      <Row title="Fix rounds" hint="How many times the agent is asked to fix failing checks for one message.">
+        <Seg val={String(rounds)} opts={[["1", "1"], ["2", "2"], ["3", "3"], ["5", "5"]]} onPick={(v) => save({ rounds: Number(v) })} />
+      </Row>
+      <Row title="Format command" hint="Runs on the changed files before the check. The file paths are added at the end. Off when empty.">
+        <input className="sinput" value={format} placeholder="npx prettier --write" spellCheck={false}
+          onChange={(e) => setFormat(e.target.value)} onBlur={() => commit("format", format)}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      </Row>
+    </>
+  );
+}
+
+type Section = "appearance" | "chat" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "phone" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "agents", label: "Agents", icon: "spark" },
+  { id: "checks", label: "Checks", icon: "check" },
   { id: "usage", label: "Usage", icon: "history" },
   { id: "import", label: "Import", icon: "chat" },
   { id: "automations", label: "Automations", icon: "history" },
@@ -913,6 +958,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
               </Row>
             )}
             {sec === "agents" && <AgentsSection />}
+            {sec === "checks" && <ChecksSection />}
             {sec === "usage" && <UsageSection />}
             {sec === "import" && <ImportSection onClose={onClose} />}
             {sec === "automations" && <AutomationsSection onClose={onClose} />}

@@ -53,6 +53,14 @@ export function lastAgentText(items: readonly ThreadItem[]): string {
   return "";
 }
 
+export function lastUserText(items: readonly ThreadItem[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it && it.kind === "message" && it.role === "user") return it.text.trim();
+  }
+  return "";
+}
+
 export function firstUserText(items: readonly ThreadItem[]): string {
   const first = items.find((i) => i.kind === "message" && i.role === "user");
   return first && first.kind === "message" ? first.text.trim() : "";
@@ -120,10 +128,13 @@ export function handoffPreface(fromAgent: string, items: readonly ThreadItem[], 
 
 export function reviewTask(paths: readonly string[]): string {
   const list = paths.slice(0, 40).map((p) => `- ${p}`).join("\n");
+  const more = paths.length > 40 ? `\n- and ${paths.length - 40} more` : "";
   return [
     "Review the changes the main agent just made in this folder. Do not change any file.",
-    `Changed files:\n${list}`,
-    'Look at the actual diff (for example with git diff). Report real problems only: bugs, broken behaviour, missed cases. Answer with a short list, each item naming the file and what is wrong; answer exactly "No issues" when there is nothing to fix.',
+    `Changed files:\n${list}${more}`,
+    "Review only the diff of these files: run git diff on them, and read a new file whole. Report only problems that affect correctness, security or data loss. Skip style, naming, formatting and suggestions.",
+    "Write one finding per line, starting with its level in brackets, then the file and what is wrong. For example:\n[high] src/auth.ts: the token is never checked for expiry\nUse [high] for a bug, crash, security hole or data loss in normal use, [medium] for a case that can really happen, [low] for an unlikely edge case.",
+    'When there is nothing to report, answer exactly "No issues found."',
   ].join("\n\n");
 }
 
@@ -131,8 +142,44 @@ export function reviewIsClean(text: string): boolean {
   return !text.trim() || /^\W*(no issues|lgtm|looks good)\b/i.test(text.trim());
 }
 
+export type Finding = { level: "high" | "medium" | "low"; text: string };
+
+const LEVEL =
+  /^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*|__)?(?:\[(high|medium|low)\]|\((high|medium|low)\)|(high|medium|low)(?=\s*(?::|\s[-\u2013\u2014]\s|\*\*|__)))(?:\*\*|__)?\s*(?::|[-\u2013\u2014](?=\s))?\s*(?:\*\*|__)?\s*/i;
+const NEW_ITEM = /^\s*(?:[-*+]|\d+[.)]|#{1,6})\s/;
+
+export function reviewFindings(text: string): Finding[] {
+  const out: Finding[] = [];
+  let current: Finding | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    const m = LEVEL.exec(line);
+    if (m) {
+      const level = (m[1] ?? m[2] ?? m[3] ?? "").toLowerCase() as Finding["level"];
+      current = { level, text: line.slice(m[0].length).trim() };
+      out.push(current);
+    } else if (current && /^\s+\S/.test(line) && !NEW_ITEM.test(line)) {
+      current.text += `\n${line.trim()}`;
+    } else {
+      current = undefined;
+    }
+  }
+  return out;
+}
+
+export function forwardedFindings(text: string): string {
+  if (reviewIsClean(text)) return "";
+  const found = reviewFindings(text);
+  if (!found.length) return text.trim();
+  return found
+    .filter((f) => f.level !== "low")
+    .map((f) => `- [${f.level}] ${f.text}`)
+    .join("\n");
+}
+
 export function feedbackPrompt(roleName: string, agent: string, text: string): string {
-  return `Review from ${roleName} (${agent}):\n\n${clip(text.trim(), 20_000)}\n\nFix what is valid. Say briefly what you left as it is and why.`;
+  const findings = forwardedFindings(text);
+  if (!findings) return "";
+  return `Review from ${roleName} (${agent}):\n\n${clip(findings, 20_000)}\n\nFix what is valid. Say briefly what you left as it is and why.`;
 }
 
 export { clip };

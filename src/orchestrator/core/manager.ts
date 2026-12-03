@@ -13,7 +13,8 @@ import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
 import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
 import os from "node:os";
 import { parseLimits } from "./limits.ts";
-import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
+import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, lastUserText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
+import { CHECK_ROUNDS, CHECK_TIMEOUT_MS, checkFixPrompt, detectCheck, formatCommand, outputTail, runCommand } from "../checks.ts";
 import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
 import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
@@ -50,13 +51,16 @@ function minTurnMs(): number | undefined {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
+type Cycle = { rounds: number; paths: string[]; reviewed: boolean; fixing: boolean };
+
 export class SessionManager {
   private readonly sessions = new Map<string, Session>();
   private counter = 0;
   private readonly store: ThreadStore;
   private readonly settingsStore: SettingsStore;
   private readonly notifier: Notifier;
-  private readonly reviewFed = new Set<string>();
+  private readonly cycles = new Map<string, Cycle>();
+  private readonly followUps = new Map<string, { text: string; cycle: Cycle }[]>();
 
   constructor(options: ManagerOptions = {}) {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
@@ -518,6 +522,32 @@ export class SessionManager {
     return session;
   }
 
+  private sendFollowUp(thread: AcpSession, text: string, cycle: Cycle): boolean {
+    const list = this.followUps.get(thread.id) ?? [];
+    const entry = { text: text.trim(), cycle };
+    list.push(entry);
+    if (list.length > 4) list.shift();
+    this.followUps.set(thread.id, list);
+    try {
+      thread.prompt(text);
+      return true;
+    } catch {
+      list.splice(list.indexOf(entry), 1);
+      return false;
+    }
+  }
+
+  private takeFollowUp(session: AcpSession): Cycle | undefined {
+    const list = this.followUps.get(session.id);
+    if (!list?.length) return undefined;
+    const asked = lastUserText(session.thread.items);
+    const at = list.findIndex((f) => f.text === asked);
+    if (at < 0) return undefined;
+    const [hit] = list.splice(at, 1);
+    if (!list.length) this.followUps.delete(session.id);
+    return hit!.cycle;
+  }
+
   private taskEnded(session: AcpSession, end: TurnEnd): void {
     const task = session.task!;
     const first = session.thread.userTurns() <= 1;
@@ -525,29 +555,102 @@ export class SessionManager {
     if (task.kind !== "review" || !first || end.outcome !== "ended") return;
     if (this.settingsStore.get().team?.sendBack === false) return;
     const thread = this.sessions.get(task.of);
-    const answer = lastAgentText(session.thread.items);
-    if (!(thread instanceof AcpSession) || reviewIsClean(answer)) return;
+    if (!(thread instanceof AcpSession)) return;
     const role = this.roles().find((r) => r.id === task.role);
-    try {
-      this.reviewFed.add(thread.id);
-      thread.prompt(feedbackPrompt(role?.name ?? "the reviewer", session.agent, answer));
-    } catch {
-      this.reviewFed.delete(thread.id);
+    const answer = lastAgentText(session.thread.items);
+    const prompt = feedbackPrompt(role?.name ?? "the reviewer", session.agent, answer);
+    if (!prompt) {
+      if (!reviewIsClean(answer)) thread.thread.notice("info", "The review found only minor points, so nothing was sent back.");
+      return;
     }
+    const cycle = this.cycles.get(thread.id) ?? { rounds: 0, paths: [], reviewed: true, fixing: false };
+    cycle.reviewed = true;
+    cycle.fixing = false;
+    this.sendFollowUp(thread, prompt, cycle);
   }
 
   private threadTurnEnded(session: AcpSession, end: TurnEnd): void {
-    if (this.reviewFed.delete(session.id) || end.outcome !== "ended") return;
+    const followed = this.takeFollowUp(session);
+    if (end.outcome !== "ended") {
+      this.cycles.delete(session.id);
+      return;
+    }
+    const root = session.workDir + path.sep;
+    const turnPaths = changedPaths(session.thread.items).map((p) => (p.startsWith(root) ? p.slice(root.length) : p));
+    const cycle: Cycle = followed ?? { rounds: 0, paths: [], reviewed: false, fixing: false };
+    this.cycles.set(session.id, cycle);
+    if (!turnPaths.length && !cycle.fixing) return;
+    cycle.paths = [...new Set([...cycle.paths, ...turnPaths])];
+    void this.afterTurn(session, cycle, turnPaths).catch((err) => {
+      session.thread.notice("error", `The checks did not run: ${err instanceof Error ? err.message : err}`);
+    });
+  }
+
+  private stillCurrent(session: AcpSession, cycle: Cycle, turns: number): boolean {
+    return (
+      this.sessions.get(session.id) === session &&
+      this.cycles.get(session.id) === cycle &&
+      session.thread.userTurns() === turns &&
+      !session.thread.activeTurn &&
+      session.thread.queue.length === 0
+    );
+  }
+
+  private async afterTurn(session: AcpSession, cycle: Cycle, turnPaths: string[]): Promise<void> {
+    const checks = this.settingsStore.get().checks;
+    const turns = session.thread.userTurns();
+    const files = turnPaths.filter((p) => !path.isAbsolute(p) && existsSync(path.join(session.workDir, p)));
+    if (checks?.format && files.length) {
+      const command = formatCommand(checks.format, files);
+      const r = await runCommand(command, session.workDir, CHECK_TIMEOUT_MS);
+      if (!this.stillCurrent(session, cycle, turns)) return;
+      if (r.timedOut) session.thread.notice("error", `Format timed out: ${checks.format}`);
+      else if (r.code !== 0) session.thread.notice("error", `Format failed (exit code ${r.code}): ${checks.format}\n${outputTail(r.output, 10, 1500)}`);
+    }
+    if (checks?.on) {
+      const command = checks.command || (await detectCheck(session.workDir));
+      if (command) {
+        if (!this.stillCurrent(session, cycle, turns)) return;
+        session.thread.notice("info", `Running checks: ${command}`);
+        const r = await runCommand(command, session.workDir, CHECK_TIMEOUT_MS);
+        if (!this.stillCurrent(session, cycle, turns)) return;
+        if (r.timedOut) {
+          session.thread.notice("error", `Checks timed out after ${Math.round(CHECK_TIMEOUT_MS / 1000)} s: ${command}`);
+          return;
+        }
+        if (r.code === 127) {
+          session.thread.notice("error", `The check command was not found: ${command}`);
+          return;
+        }
+        if (r.code !== 0) {
+          const max = checks.rounds ?? CHECK_ROUNDS;
+          if (cycle.rounds >= max) {
+            session.thread.notice("error", `Checks still failing after ${max} ${max === 1 ? "round" : "rounds"}: ${command}`);
+            return;
+          }
+          cycle.rounds++;
+          cycle.fixing = true;
+          session.thread.notice("error", `Checks failed (exit code ${r.code}): ${command}. Asking ${session.agent} to fix them.`);
+          this.sendFollowUp(session, checkFixPrompt(command, r), cycle);
+          return;
+        }
+        session.thread.notice("info", `Checks passed: ${command}`);
+      }
+    }
+    cycle.fixing = false;
+    this.startReview(session, cycle);
+  }
+
+  private startReview(session: AcpSession, cycle: Cycle): void {
+    if (cycle.reviewed || !cycle.paths.length) return;
     const roleId = this.settingsStore.get().team?.review;
     if (!roleId || !this.roles().some((r) => r.id === roleId)) return;
-    const root = session.workDir + path.sep;
-    const paths = changedPaths(session.thread.items).map((p) => (p.startsWith(root) ? p.slice(root.length) : p));
-    if (!paths.length) return;
     const busy = [...this.sessions.values()].some(
       (s) => s instanceof AcpSession && s.task?.of === session.id && s.task.kind === "review" && s.status !== "exited"
     );
     if (busy) return;
-    this.delegate(session.id, roleId, reviewTask(paths), undefined, "review").catch((err) => {
+    cycle.reviewed = true;
+    this.delegate(session.id, roleId, reviewTask(cycle.paths), undefined, "review").catch((err) => {
       session.thread.notice("info", `The review did not start: ${err instanceof Error ? err.message : err}`);
     });
   }
@@ -700,7 +803,8 @@ export class SessionManager {
       if (s instanceof AgentSession && s.attachedTo === id) this.discard(s);
     }
     this.notifier.forget(id);
-    this.reviewFed.delete(id);
+    this.cycles.delete(id);
+    this.followUps.delete(id);
     for (const s of [...this.sessions.values()]) {
       if (s instanceof AcpSession && s.task?.of === id && s.task.kind !== "handoff") await this.remove(s.id).catch(() => {});
     }

@@ -1310,7 +1310,7 @@ describe("scripts", () => {
     write(root, "package.json", JSON.stringify({ scripts: { dev: "node server" } }));
     write(root, "yarn.lock", "");
     const r = await handleWorkspaceRoute("GET", "/api/scripts", new URLSearchParams({ id: "s1" }), undefined, meta(root));
-    expect(r).toEqual({ status: 200, data: { runner: "yarn", scripts: [{ name: "dev", command: "node server" }] } });
+    expect(r).toEqual({ status: 200, data: { runner: "yarn", scripts: [{ name: "dev", command: "node server" }], check: null } });
   });
 });
 

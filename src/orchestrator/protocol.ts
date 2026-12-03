@@ -89,6 +89,13 @@ export type Team = {
   auto?: boolean;
 };
 
+export type Checks = {
+  on: boolean;
+  command?: string;
+  rounds?: number;
+  format?: string;
+};
+
 export type ToolContent =
   | { type: "text"; text: string }
   | { type: "diff"; path: string; oldText: string; newText: string };
@@ -165,6 +172,7 @@ export type Settings = {
   claudeAccount?: string;
   roles?: Role[];
   team?: Team;
+  checks?: Checks;
   ui?: UiPrefs;
 };
 

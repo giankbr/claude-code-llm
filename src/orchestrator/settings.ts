@@ -4,7 +4,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { which } from "./core/catalog.ts";
-import type { McpServer, Role, Settings, Team, UiPrefs } from "./protocol.ts";
+import type { Checks, McpServer, Role, Settings, Team, UiPrefs } from "./protocol.ts";
 
 export const MCP_SERVERS_MAX = 30;
 export const MCP_NAME_MAX = 60;
@@ -183,6 +183,30 @@ function mergeTeam(current: Team | undefined, patch: unknown): Team {
   return next;
 }
 
+export const CHECK_ROUNDS_MAX = 5;
+
+function mergeChecks(current: Checks | undefined, patch: unknown): Checks | undefined {
+  if (patch === null) return undefined;
+  if (!isObj(patch)) throw new SettingsError("checks must be an object.");
+  const next: Checks = { on: false, ...(current ?? {}) };
+  if (patch.on !== undefined) next.on = bool(patch.on, "checks.on");
+  for (const key of ["command", "format"] as const) {
+    if (!(key in patch)) continue;
+    const v = patch[key];
+    const value = v === null || v === undefined ? "" : text(v, `checks.${key}`, 500).trim();
+    if (value.includes("\n")) throw new SettingsError(`checks.${key} must be one line.`);
+    if (value) next[key] = value;
+    else delete next[key];
+  }
+  if ("rounds" in patch) {
+    const v = patch.rounds;
+    if (v === null || v === undefined) delete next.rounds;
+    else if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > CHECK_ROUNDS_MAX) throw new SettingsError(`checks.rounds must be a whole number from 1 to ${CHECK_ROUNDS_MAX}.`);
+    else next.rounds = v;
+  }
+  return next.on || next.command || next.format || next.rounds ? next : undefined;
+}
+
 export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (!isObj(patch)) throw new SettingsError("The settings must be a JSON object.");
   const next: Settings = {
@@ -237,6 +261,8 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (team.sendBack === true) delete team.sendBack;
   if (team.auto === false) delete team.auto;
   if (Object.keys(team).length) next.team = team;
+  const checks = patch.checks !== undefined ? mergeChecks(current.checks, patch.checks) : current.checks;
+  if (checks) next.checks = { ...checks };
   const ui = patch.ui !== undefined ? mergeUi(current.ui, patch.ui) : current.ui;
   if (ui) next.ui = { ...ui };
   return next;
