@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, uiPrefs } from "./api";
 import type { Automation, BuiltinReport, Checks, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
@@ -937,44 +937,76 @@ function ChecksSection() {
 }
 
 type Section = "appearance" | "chat" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "phone" | "skills" | "notifications" | "mcp";
-const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
-  { id: "appearance", label: "Appearance", icon: "palette" },
-  { id: "chat", label: "Chat", icon: "chat" },
-  { id: "terminal", label: "Terminal", icon: "terminal" },
-  { id: "agents", label: "Agents", icon: "spark" },
-  { id: "checks", label: "Checks", icon: "check" },
-  { id: "usage", label: "Usage", icon: "history" },
-  { id: "import", label: "Import", icon: "chat" },
-  { id: "automations", label: "Automations", icon: "history" },
-  { id: "phone", label: "Phone", icon: "monitor" },
-  { id: "skills", label: "Skills", icon: "file" },
-  { id: "notifications", label: "Notifications", icon: "bell" },
-  { id: "mcp", label: "MCP servers", icon: "server" },
+type SectionInfo = { id: Section; label: string; icon: keyof typeof Icon; about: string; words?: string };
+const GROUPS: { heading: string; items: SectionInfo[] }[] = [
+  { heading: "General", items: [
+    { id: "appearance", label: "Appearance", icon: "palette", about: "Theme, colours and fonts.", words: "theme dark light accent colour font text size bubble" },
+    { id: "chat", label: "Chat", icon: "message", about: "How the conversation looks and how you send.", words: "width enter send" },
+    { id: "terminal", label: "Terminal", icon: "terminal", about: "The built-in terminal.", words: "font size" },
+    { id: "notifications", label: "Notifications", icon: "bell", about: "When Podyum tells you an agent needs you or is done.", words: "needs you finished alert" },
+  ] },
+  { heading: "Agents", items: [
+    { id: "agents", label: "Agents and roles", icon: "bot", about: "The agents on this Mac, the roles you give them and how they hand work to each other.", words: "roles reviewer team route default model" },
+    { id: "checks", label: "Checks", icon: "shield", about: "Typecheck, lint or tests after each turn, with the errors sent back to the agent.", words: "typecheck lint test format prettier rounds" },
+    { id: "skills", label: "Skills", icon: "book", about: "Skills your agents can load when a task needs them.", words: "podyum skills install twin" },
+    { id: "mcp", label: "MCP servers", icon: "server", about: "Extra tools for every agent, including a browser.", words: "mcp server browser playwright tools" },
+  ] },
+  { heading: "Work", items: [
+    { id: "automations", label: "Automations", icon: "calendar", about: "Prompts that start an agent on a schedule.", words: "schedule cron daily weekly" },
+    { id: "import", label: "Import", icon: "download", about: "Bring Claude CLI conversations into Podyum.", words: "claude history conversation" },
+  ] },
+  { heading: "Account", items: [
+    { id: "usage", label: "Usage", icon: "gauge", about: "Plan limits and tokens used by the Claude CLI.", words: "limits tokens plan session week cost" },
+    { id: "phone", label: "Phone", icon: "phone", about: "Open Podyum from your phone over the local network or Tailscale.", words: "phone mobile qr tailscale share" },
+  ] },
 ];
+const SECTIONS: SectionInfo[] = GROUPS.flatMap((g) => g.items);
 
 export function SettingsModal({ onClose, initial }: { onClose: () => void; initial?: string }) {
   const s = useStore();
-  const ref = useOutside(onClose);
   const [sec, setSec] = useState<Section>(SECTIONS.find((x) => x.id === initial)?.id ?? "appearance");
+  const [q, setQ] = useState("");
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".menu, .ovl")) onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  useEffect(() => { scroll.current?.scrollTo(0, 0); }, [sec]);
   const st = s.settings;
   if (!st) return null;
   const ui = uiPrefs(st);
   const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl";
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (x: SectionInfo) => words.every((w) => `${x.label} ${x.about} ${x.words ?? ""}`.toLowerCase().includes(w));
+  const info = SECTIONS.find((x) => x.id === sec)!;
   return (
-    <div className="scrim" style={{ zIndex: 70, display: "grid", placeItems: "center", background: "rgba(0,0,0,.45)" }}>
-      <div ref={ref} className="settings">
-        <nav className="settings-nav">
-          <div className="settings-h">Settings</div>
-          {SECTIONS.map((x) => {
-            const I = Icon[x.icon];
-            return <button key={x.id} className={x.id === sec ? "on" : ""} onClick={() => setSec(x.id)}><I /> {x.label}</button>;
-          })}
-        </nav>
-        <div className="settings-body">
-          <div className="settings-top">
-            <b>{SECTIONS.find((x) => x.id === sec)!.label}</b>
-            <button className="iconbtn" onClick={onClose} title="Close"><Icon.x /></button>
-          </div>
+    <div className="settings" role="dialog" aria-label="Settings">
+      <nav className="settings-nav">
+        <button className="settings-back" onClick={onClose}><Icon.back /> Back to threads</button>
+        <label className="settings-find"><Icon.search /><input placeholder="Search settings" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { const first = SECTIONS.find(hit); if (first) { setSec(first.id); setQ(""); } } if (e.key === "Escape") { e.stopPropagation(); setQ(""); } }} /></label>
+        {GROUPS.map((g) => {
+          const items = g.items.filter(hit);
+          if (!items.length) return null;
+          return (
+            <div key={g.heading} className="settings-group">
+              <div className="settings-gh">{g.heading}</div>
+              {items.map((x) => {
+                const I = Icon[x.icon];
+                return <button key={x.id} className={x.id === sec ? "on" : ""} aria-current={x.id === sec ? "page" : undefined} onClick={() => { setSec(x.id); setQ(""); }}><I /> {x.label}</button>;
+              })}
+            </div>
+          );
+        })}
+        {words.length > 0 && !SECTIONS.some(hit) && <div className="settings-none">No settings match.</div>}
+      </nav>
+      <div className="settings-body" ref={scroll}>
+        <div className="settings-col">
+          <header className="settings-top">
+            <h1>{info.label}</h1>
+            <p>{info.about}</p>
+          </header>
           <div className="settings-scroll">
             {sec === "appearance" && (
               <>
