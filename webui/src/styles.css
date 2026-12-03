@@ -44,7 +44,10 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
-body { background: var(--bg); color: var(--fg); font: 14px/20px var(--fsans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+body { background: var(--bg); color: var(--fg); font: 14px/20px var(--fsans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow: hidden;
+  /* Inter character variants, as Troupe sets them. */
+  font-feature-settings: "cv11", "ss01", "ss03", "cv02"; font-variant-ligatures: contextual; }
+code, pre, kbd, .xterm { font-feature-settings: normal; }
 ::selection { background: rgba(59, 158, 255, .25); }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: rgba(var(--ink), .14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
