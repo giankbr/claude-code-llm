@@ -6,6 +6,7 @@ import { Thread } from "./Thread";
 import { Composer } from "./Composer";
 import { Launch } from "./Launch";
 import { Icon, Mark, useOutside } from "./ui";
+import { AgentIcon } from "./agentIcons";
 import { SettingsModal } from "./Settings";
 import { DetailsPanel } from "./DetailsPanel";
 import type { PanelTab } from "./DetailsPanel";
@@ -29,7 +30,7 @@ function folderName(m: SessionMeta) {
 }
 function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
-function AgentMark() { return <Icon.spark className="agentmark" />; }
+function AgentMark({ agent }: { agent?: string }) { return <AgentIcon agent={agent} />; }
 
 function ThreadRow({ m }: { m: SessionMeta }) {
   const s = useStore();
@@ -41,7 +42,7 @@ function ThreadRow({ m }: { m: SessionMeta }) {
 
   if (editing) return (
     <div className="trow sel">
-      <span className="mark"><AgentMark /></span>
+      <span className="mark"><AgentMark agent={m.agent} /></span>
       <input className="nm" autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setName(title(m)); setEditing(false); } }}
         style={{ border: 0, background: "transparent", color: "var(--fg)", font: "inherit", minWidth: 0 }} />
@@ -49,7 +50,7 @@ function ThreadRow({ m }: { m: SessionMeta }) {
   );
   return (
     <div className={"trow" + (s.activeTab?.sessionId === m.id ? " sel" : "")} onClick={() => s.openSession(m.id)}>
-      <span className="mark">{m.pinned ? <Icon.pin className="pinmark" /> : <AgentMark />}</span>
+      <span className="mark">{m.pinned ? <Icon.pin className="pinmark" /> : <AgentMark agent={m.agent} />}</span>
       <span className="nm">{title(m)}</span>
       <span className="meta rowmeta">{folderName(m)} {rel(m.ts)}</span>
       <span className="rowmenu" ref={ref as React.RefObject<HTMLSpanElement>}>
@@ -167,7 +168,7 @@ function TabBar({ onToggleTerm, termOn }: { onToggleTerm: () => void; termOn: bo
           const dot = m?.agentState === "blocked" ? "blocked" : m?.agentState === "working" || m?.activeTurn ? "working" : m && m.status !== "exited" ? "idle" : "";
           return (
             <button key={t.key} className={"tab" + (t.key === s.activeKey ? " sel" : "")} onClick={() => s.setActive(t.key)}>
-              <AgentMark />
+              <AgentMark agent={m?.agent} />
               <span className="nm">{m ? title(m) : "New thread"}</span>
               {dot && <span className={"dot " + dot} />}
               <span className="x" onClick={(e) => { e.stopPropagation(); s.closeTab(t.key); }}><Icon.x /></span>
@@ -201,7 +202,7 @@ function StatusBar({ meta, onTerm, onSettings, onBranch }: { meta: SessionMeta |
     <div className="statbar">
       <span className="sb static"><Icon.server /> {meta ? folderName(meta) : "Home"}</span>
       {branch && <button className="sb" onClick={onBranch} title="Branch and changes"><Icon.branch /> {branch} <Icon.chevron className="chev" /></button>}
-      <span className="sb static path"><Icon.folder /> {homeTilde(meta?.git?.worktree || meta?.cwd)}</span>
+      {meta && <span className="sb static path"><Icon.folder /> {homeTilde(meta.git?.worktree || meta.cwd)}</span>}
       <div className="sp" />
       {meta && vscode && <button className="sb" onClick={() => api.open(meta.id, vscode.id)}><Icon.ext /> Open in {vscode.name}</button>}
       <button className="sb" onClick={onTerm} title="Terminal" disabled={!meta}><Icon.monitor /></button>

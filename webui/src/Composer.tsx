@@ -4,6 +4,7 @@ import { uiPrefs } from "./api";
 import type { AgentInfo, ThreadState } from "./api";
 import { useStore } from "./store";
 import { Dropdown, Icon } from "./ui";
+import { AgentIcon } from "./agentIcons";
 
 // The "@token" immediately before the caret, or null. Used for file mentions.
 function mentionAt(text: string, caret: number): { query: string; start: number } | null {
@@ -140,8 +141,9 @@ export function Composer(props: {
             <div className="ctray">
               {props.mode === "launch" && props.agents && (
                 <Dropdown
-                  trigger={(o) => <button className="pill"><Icon.spark className="agentmark" /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
-                  items={props.agents.map((a) => ({ label: a.name, sub: a.available ? undefined : (a.reason || "unavailable"), on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
+                  trigger={(o) => <button className="pill agentpill"><AgentIcon agent={props.agentId} /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  width={230}
+                  items={props.agents.map((a) => ({ label: a.name, icon: <AgentIcon agent={a.id} />, sub: a.available ? undefined : (a.reason || "Not installed"), disabled: !a.available, on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
                 />
               )}
               {props.mode === "thread" && configPills.map((c) => (
@@ -159,12 +161,17 @@ export function Composer(props: {
             </div>
           </div>
           <div className="cfoot">
-            <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
+            {props.mode === "launch" ? (
+              <>
+                <button className="mbtn" onClick={props.onPickFolder} title="Choose the folder this thread works in"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span> <Icon.chevron className="chev" /></button>
+                {props.onHome && props.folderLabel !== "Home folder" && <button className="mbtn icon" onClick={props.onHome} title="Back to the home folder"><Icon.x /></button>}
+              </>
+            ) : (
+              <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
+            )}
             <div className="sp" />
             {props.mode === "launch" && (
               <>
-                <button className="mbtn" onClick={props.onHome}>Home folder</button>
-                <button className="mbtn" onClick={props.onPickFolder}><Icon.folder /> Choose folder</button>
                 {props.onWorktree && (
                   <button className={"mbtn" + (props.worktree ? " on" : "")} onClick={() => props.onWorktree!(!props.worktree)} title="Start in a fresh git worktree">
                     <Icon.branch /> Worktree

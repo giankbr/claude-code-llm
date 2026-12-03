@@ -266,6 +266,9 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .mbtn { display: inline-flex; align-items: center; gap: 6px; height: 24px; border: 0; background: transparent; color: var(--mfg); cursor: pointer; font-size: 12px; border-radius: 6px; padding: 0 8px; }
 .mbtn:hover { background: var(--muted); color: var(--fg); }
 .mbtn.on { background: var(--muted); color: var(--fg); }
+.mbtn.icon { width: 24px; padding: 0; justify-content: center; }
+.mbtn .chev { width: 11px; height: 11px; }
+.mbtn > span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* status bar */
 .statbar { height: 36px; flex: 0 0 auto; display: flex; align-items: center; gap: 2px; padding: 0 8px; margin: 0 8px 8px; border-radius: 8px; background: var(--sbar); color: var(--sbar-fg); border: 1px solid var(--sbar-edge, transparent); font-size: 12.5px; }
@@ -301,7 +304,13 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .menu { position: absolute; z-index: 60; background: var(--popover); border: 1px solid var(--popover-edge); border-radius: 10px; box-shadow: var(--shadow-pop); padding: 5px; min-width: 180px; max-height: 60vh; overflow: auto; }
 .menu button { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; height: 32px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--fg2); cursor: pointer; font-size: 13px; }
 .menu button:hover, .menu button.on { background: var(--muted); color: var(--fg); }
-.menu button .sub { color: var(--mfg); font-size: 11.5px; }
+.menu button .lbl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.menu button .lbl > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu button .sub { color: var(--mfg); font-size: 11.5px; line-height: 15px; }
+.menu button.two { height: 44px; }
+.menu button .tick { width: 14px; height: 14px; color: var(--mfg); flex: 0 0 auto; }
+.menu button svg { flex: 0 0 auto; }
+.menu button:disabled { opacity: .5; cursor: default; background: transparent; }
 .menu .sep { height: 1px; background: var(--border); margin: 5px 4px; }
 .scrim { position: fixed; inset: 0; z-index: 55; }
 
@@ -314,7 +323,12 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .dim { opacity: .55; }
 .flip { transform: rotate(180deg); }
-.agentmark { color: var(--ic-orange); }
+.agenticon { width: 15px; height: 15px; flex: 0 0 auto; color: var(--fg2); }
+.agenticon.ai-claude { color: #d97757; }
+.agentpill { color: var(--fg2); }
+.pill.agentpill .agenticon { width: 15px; height: 15px; }
+.pill.agentpill .agenticon.ai-claude { color: #d97757; }
+.pill.agentpill .agenticon:not(.ai-claude) { color: var(--fg2); }
 .exited svg { width: 16px; height: 16px; }
 .pill svg.flip, .pill svg { transition: transform .15s var(--ease-out); }
 

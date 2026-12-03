@@ -11,7 +11,7 @@ export function Mark({ size = 20 }: { size?: number }) {
   );
 }
 
-export type MenuItem = { label: string; sub?: string; on?: boolean; onClick: () => void } | "sep";
+export type MenuItem = { label: string; sub?: string; icon?: ReactNode; on?: boolean; disabled?: boolean; onClick: () => void } | "sep";
 
 // A click-to-open dropdown anchored under its trigger.
 export function Dropdown({ trigger, items, align = "left", width }: { trigger: (open: boolean) => ReactNode; items: MenuItem[]; align?: "left" | "right"; width?: number }) {
@@ -25,9 +25,10 @@ export function Dropdown({ trigger, items, align = "left", width }: { trigger: (
           <div className="scrim" onClick={() => setOpen(false)} />
           <div className="menu" style={{ bottom: "calc(100% + 6px)", [align]: 0, minWidth: width } as React.CSSProperties}>
             {items.map((it, i) => it === "sep" ? <div className="sep" key={i} /> : (
-              <button key={i} className={it.on ? "on" : ""} onClick={() => { it.onClick(); setOpen(false); }}>
-                <span style={{ flex: 1 }}>{it.label}</span>
-                {it.sub && <span className="sub">{it.sub}</span>}
+              <button key={i} className={(it.on ? "on" : "") + (it.sub ? " two" : "")} disabled={it.disabled} title={it.sub} onClick={() => { it.onClick(); setOpen(false); }}>
+                {it.icon}
+                <span className="lbl"><span>{it.label}</span>{it.sub && <span className="sub">{it.sub}</span>}</span>
+                {it.on && <Icon.check className="tick" />}
               </button>
             ))}
           </div>

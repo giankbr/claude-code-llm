@@ -44,7 +44,7 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
           {q.trim().length < 2 && <div className="notice" style={{ padding: 12 }}>Type at least two characters.</div>}
           {matches.map((m, i) => (
             <button key={m.id + m.itemId} className={"ores" + (i === sel ? " on" : "")} onMouseEnter={() => setSel(i)} onClick={() => open(m)}>
-              <span className="t"><Icon.spark className="agentmark" /> {titleOf(m.id)} <span className="sn" style={{ marginLeft: "auto" }}>{m.role}</span></span>
+              <span className="t"><Icon.spark /> {titleOf(m.id)} <span className="sn" style={{ marginLeft: "auto" }}>{m.role}</span></span>
               <span className="sn">{m.snippet}</span>
             </button>
           ))}

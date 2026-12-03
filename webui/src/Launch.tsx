@@ -47,7 +47,7 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
 
   useEffect(() => {
     if (agent) return;
-    const avail = agents.filter((a) => a.available);
+    const avail = agents.filter((a) => a.available && a.transport === "acp");
     const pick = defaultAgent && agents.some((a) => a.id === defaultAgent) ? defaultAgent : (avail[0]?.id || agents[0]?.id || "");
     if (pick) setAgent(pick);
   }, [agents, defaultAgent, agent]);
@@ -60,7 +60,7 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
         <h1>What should we work on?</h1>
         <Composer
           mode="launch"
-          agents={agents}
+          agents={agents.filter((a) => a.transport === "acp")}
           agentId={agent}
           onAgent={setAgent}
           folderLabel={cwd ? basename(cwd) : "Home folder"}
