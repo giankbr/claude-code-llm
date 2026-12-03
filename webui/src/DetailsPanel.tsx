@@ -251,7 +251,7 @@ export type PanelTab = "changes" | "files" | "checkpoints" | "history";
 
 export function DetailsPanel({ id, busy, onClose, tab, onTab: setTab }: { id: string; busy: boolean; onClose: () => void; tab: PanelTab; onTab: (t: PanelTab) => void }) {
   return (
-    <aside style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
+    <aside className="dpanel" style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
       <div className="ptabs">
         <button className={"ptab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
         <button className={"ptab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>

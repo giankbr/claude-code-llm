@@ -182,6 +182,18 @@ function TabBar({ onToggleTerm, termOn }: { onToggleTerm: () => void; termOn: bo
   );
 }
 
+function useMedia(q: string) {
+  const [on, setOn] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const h = () => setOn(m.matches);
+    h();
+    m.addEventListener("change", h);
+    return () => m.removeEventListener("change", h);
+  }, [q]);
+  return on;
+}
+
 function Main() {
   const s = useStore();
   const [mini, setMini] = useState(false);
@@ -202,13 +214,17 @@ function Main() {
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
   const hasSession = !!tab?.sessionId;
   const showPanel = panel !== null && hasSession;
-  const cols = `52px ${mini ? "0px" : "248px"} minmax(0,1fr)` + (showPanel ? " 400px" : "");
+  // Narrow windows: the thread list folds away on its own, and the details panel floats over the chat instead of taking a column.
+  const narrow = useMedia("(max-width: 820px)");
+  const tight = useMedia("(max-width: 1120px)");
+  useEffect(() => { setMini(narrow); }, [narrow]);
+  const cols = `52px ${mini ? "0px" : "248px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
   // The rail and status bar open the panel on a given tab; the same button closes it again.
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
   const toggleTerm = () => setTerm((v) => !v);
 
   return (
-    <div className="app" style={{ gridTemplateColumns: cols }}>
+    <div className={"app" + (tight ? " tight" : "")} style={{ gridTemplateColumns: cols }}>
       <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
       <Rail sideOn={!mini} onSide={() => setMini((v) => !v)} hasSession={hasSession} panel={showPanel ? panel : null} onPanel={openPanel}
         onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => setSettingsOpen(true)} />

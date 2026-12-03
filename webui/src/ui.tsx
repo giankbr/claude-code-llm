@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
@@ -17,13 +17,30 @@ export type MenuItem = { label: string; sub?: string; icon?: ReactNode; on?: boo
 export function Dropdown({ trigger, items, align = "left", width }: { trigger: (open: boolean) => ReactNode; items: MenuItem[]; align?: "left" | "right"; width?: number }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  // Keep the menu inside the window: nudge it sideways when it would cross an edge, and re-check on resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const el = menu.current; if (!el) return;
+      el.style.transform = "";
+      const r = el.getBoundingClientRect(), pad = 8;
+      let dx = 0;
+      if (r.right > window.innerWidth - pad) dx = window.innerWidth - pad - r.right;
+      if (r.left + dx < pad) dx = pad - r.left;
+      if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, items.length]);
   return (
     <div ref={wrap} style={{ position: "relative", display: "inline-flex" }}>
       <span onClick={() => setOpen((v) => !v)} style={{ display: "inline-flex" }}>{trigger(open)}</span>
       {open && (
         <>
           <div className="scrim" onClick={() => setOpen(false)} />
-          <div className="menu" style={{ bottom: "calc(100% + 6px)", [align]: 0, minWidth: width } as React.CSSProperties}>
+          <div ref={menu} className="menu" style={{ bottom: "calc(100% + 6px)", [align]: 0, minWidth: width } as React.CSSProperties}>
             {items.map((it, i) => it === "sep" ? <div className="sep" key={i} /> : (
               <button key={i} className={(it.on ? "on" : "") + (it.sub ? " two" : "")} disabled={it.disabled} title={it.sub} onClick={() => { it.onClick(); setOpen(false); }}>
                 {it.icon}
