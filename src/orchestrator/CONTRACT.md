@@ -501,6 +501,9 @@ at once (the page lays them out as tabs).
 
 ## MCP servers per thread
 
+- `Settings.browser` is `"off"`, `"auto"` (the default, left out of the file) or `"always"`. Podyum adds a Playwright MCP server named `browser` (id `podyum-browser`, screenshots in `~/.podyum/shots`) unless the user already has an enabled Playwright server. With `"auto"` a thread gets it once a message is about a website (a non-local link, or words like website, clone, research, screenshot); `SessionMeta.browserOn` reports it and it is stored with the thread. An idle running agent is restarted in the same conversation to pick it up.
+- `GET /api/shot?name=` → an image from `~/.podyum/shots`, by file name only.
+- `POST /api/preview { port } | { url } | { path }` → `{ url, path }`: a local proxy for a dev server port or a web address (frame-blocking headers removed), or a static server for a local folder or file. Refused from the phone.
 - `POST /api/thread/mcp { id, off: string[] }` → `{ ok: true }`. `off` holds the ids of the user's MCP servers this thread goes without; it replaces the list. `SessionMeta.mcpOff` reports it and it is stored with the thread. An agent gets its servers when it starts: an idle running agent is stopped at once and the next message starts it again in the same conversation; during a turn the change waits for the next start and the thread says so.
 
 ## Automations

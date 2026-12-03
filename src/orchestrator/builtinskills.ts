@@ -19,6 +19,7 @@ export const SAME_AS: Record<string, string[]> = {
   "podyum-frontend-design": ["frontend-design"],
   "podyum-ui-audit": ["interface-review", "web-design-guidelines", "ui-audit", "better-interface"],
   "podyum-webapp-testing": ["webapp-testing", "playwright", "playwright-testing"],
+  "podyum-clone-site": ["clone-website", "website-clone", "clone-site", "site-clone", "web-clone"],
 };
 
 export function sameSkills(have: readonly string[]): Record<string, string[]> {
@@ -130,6 +131,24 @@ export function removeBuiltin(home = os.homedir(), from = BUILTIN_DIR, only?: re
     }
   }
   return kept;
+}
+
+export function updateBuiltin(stateDir: string, home = os.homedir(), from = BUILTIN_DIR): string[] {
+  installBuiltin(home, from, true);
+  const file = path.join(stateDir, "skills-known.json");
+  const names = builtinNames(from);
+  const report = builtinReport(home, from);
+  let known: string[];
+  try { known = JSON.parse(readFileSync(file, "utf8")); if (!Array.isArray(known)) throw new Error(); }
+  catch { known = report.skills.filter((s) => s.state !== "missing").map((s) => s.name); }
+  const fresh = report.installed ? names.filter((n) => !known.includes(n)) : [];
+  if (fresh.length) {
+    installBuiltin(home, from, false, fresh);
+    parkTwins(fresh, stateDir, home);
+  }
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(file, JSON.stringify(names) + "\n");
+  return fresh;
 }
 
 export type Parked = { skill: string; twin: string; from: string; to: string };

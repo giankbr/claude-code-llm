@@ -111,6 +111,24 @@ describe("MCP servers reach the agent", () => {
   }
 });
 
+describe("browser for agents", () => {
+  test("a thread gets the browser once a message is about a website, and keeps it", async () => {
+    const d = daemonOn();
+    await d.start({ FAKE_ACP_RESTORE: "resume" });
+    const { id } = await d.spawn("fake");
+    const names = async () => (JSON.parse((await d.ask(id, "mcp")).replace("mcp=", "")).servers as { name: string }[]).map((s) => s.name);
+    expect(await names()).toEqual([]);
+    await d.ask(id, "tolong amati tiru website https://example.com");
+    expect(notices(await d.thread(id))).toContain("Gave the agent a browser for this thread. It starts again with it, in the same conversation.");
+    expect(await names()).toEqual(["browser"]);
+    expect(await d.meta(id)).toMatchObject({ browserOn: true });
+    await d.setSettings({ browser: "off" });
+    const { id: other } = await d.spawn("fake");
+    await d.ask(other, "clone https://example.com");
+    expect(JSON.parse((await d.ask(other, "mcp")).replace("mcp=", "")).servers).toEqual([]);
+  }, 40000);
+});
+
 describe("notifications", () => {
   const by = (dir: string, title: string) => notifications(dir).filter((n) => n.title === title).map((n) => n.text);
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { McpServer } from "./api";
+import type { McpServer, ThreadItem } from "./api";
 import { Icon } from "./icons";
 import { useStore } from "./store";
 
@@ -8,21 +8,22 @@ type Port = { port: number; command: string; cwd?: string; here?: boolean };
 const KEY = "podyum.preview.";
 const SIZES = [{ id: "fit", label: "Fit" }, { id: "phone", label: "Phone", w: 390 }, { id: "tablet", label: "Tablet", w: 820 }] as const;
 
-export const BROWSER_MCP: McpServer = { id: "browser", name: "Browser for agents", enabled: true, command: "npx", args: ["-y", "@playwright/mcp@latest", "--headless", "--isolated"], env: {} };
 export const hasBrowserMcp = (list: McpServer[] | undefined) => !!list?.some((m) => m.enabled && m.args.some((a) => a.includes("@playwright/mcp")));
+export type BrowserMode = "off" | "auto" | "always";
+export const BROWSER_MODES: { id: BrowserMode; label: string; hint: string }[] = [
+  { id: "off", label: "Off", hint: "Agents get no browser." },
+  { id: "auto", label: "When needed", hint: "A thread gets the browser once a message names a website, a link, cloning or research. Other threads skip it and its tokens." },
+  { id: "always", label: "Always", hint: "Every thread gets the browser. Its tools add tokens to each message." },
+];
 
-export function useBrowserMcp() {
+export function useBrowserMode() {
   const s = useStore();
-  const on = hasBrowserMcp(s.settings?.mcpServers);
-  const add = async () => {
-    const list = s.settings?.mcpServers ?? [];
-    const off = list.find((m) => m.args.some((a) => a.includes("@playwright/mcp")));
-    try {
-      await s.saveServers(off ? list.map((m) => m === off ? { ...m, enabled: true } : m) : [...list, BROWSER_MCP]);
-      s.toast("Agents get a browser in new and woken threads. They can open, click and screenshot pages.");
-    } catch (e) { s.toast(e instanceof Error ? e.message : "Could not add the browser."); }
+  const own = hasBrowserMcp(s.settings?.mcpServers);
+  const mode: BrowserMode = s.settings?.browser ?? "auto";
+  const set = async (m: BrowserMode) => {
+    try { await s.saveSettings({ browser: m }); } catch (e) { s.toast(e instanceof Error ? e.message : "Could not save."); }
   };
-  return { on, add };
+  return { own, mode, set, on: own || mode !== "off" };
 }
 
 type Target = { port: number } | { url: string } | { path: string };
@@ -40,8 +41,20 @@ export function parseAddress(raw: string): Target | null {
   return null;
 }
 
+function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string } | null {
+  if (!items) return null;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i]!;
+    if (it.kind === "tool" && /navigate/i.test(it.title) && /^https?:\/\//i.test(it.detail)) return { id: it.id, url: it.detail };
+  }
+  return null;
+}
+
 export function Browser({ id }: { id: string }) {
-  const mcp = useBrowserMcp();
+  const mcp = useBrowserMode();
+  const s = useStore();
+  const visit = agentVisit(s.thread(id)?.items);
+  const seen = useRef<string | null | undefined>(undefined);
   const saved = (() => { try { const v = JSON.parse(localStorage.getItem(KEY + id) || "null"); return v && typeof v === "object" && ("port" in v || "url" in v || "path" in v) ? v as Target : null; } catch { return null; } })();
   const [ports, setPorts] = useState<Port[] | null>(null);
   const [target, setTarget] = useState<Target | null>(saved);
@@ -51,6 +64,15 @@ export function Browser({ id }: { id: string }) {
   const [nonce, setNonce] = useState(0);
   const [err, setErr] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (seen.current === undefined) {
+      seen.current = visit?.id ?? null;
+      if (!visit || saved) return;
+    } else if (!visit || visit.id === seen.current) return;
+    seen.current = visit.id;
+    setTarget({ url: visit.url }); setTyped(visit.url); setNonce((n) => n + 1);
+  }, [visit?.id]);
 
   const scan = () => api.previewPorts(id).then((r) => {
     setPorts(r.ports);
@@ -102,7 +124,7 @@ export function Browser({ id }: { id: string }) {
           <div className="brw-empty">
             <Icon.monitor />
             <p>{ports === null ? "Looking for running servers…" : ports.some((p) => p.here) ? "Pick a server above." : "No dev server runs in this folder yet. Type an address or a file path above, or start a server and press reload."}</p>
-            {mcp.on ? <p className="brw-note">Agents have a browser too: they can open, click and screenshot pages.</p> : <button className="pill" onClick={() => void mcp.add()}>Give agents a browser too</button>}
+            {mcp.on ? <p className="brw-note">{mcp.mode === "auto" && !mcp.own ? "Agents get a browser when a message is about a website. Pages they open show up here." : "Agents have a browser too. Pages they open show up here."}</p> : <button className="pill" onClick={() => void mcp.set("auto")}>Give agents a browser when needed</button>}
           </div>
         )}
       </div>

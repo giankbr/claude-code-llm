@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentState, GitInfo, McpServer, PromptImage, PromptResult, SessionMeta, SessionStatus, TaskLink, ThreadResponse } from "../protocol.ts";
 import { resolveMcpServers } from "../settings.ts";
+import { BROWSER_ID, isPlaywright, wantsBrowser, withBrowser, type BrowserMode } from "../agentbrowser.ts";
 import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { RESULT_MAX, clip, firstUserText, lastAgentText, matchOption } from "./roles.ts";
@@ -32,6 +33,7 @@ export type AcpSessionSpec = {
   custom?: boolean;
   relaunch?: () => Promise<{ command: string; args: string[] }>;
   mcpServers?: () => readonly McpServer[];
+  browserMode?: () => BrowserMode;
   checkpoint?: (cwd: string, sessionId: string, turn: number, label: string) => Promise<void>;
   checkpointTimeoutMs?: number;
   restored?: {
@@ -44,6 +46,7 @@ export type AcpSessionSpec = {
     pinned?: boolean;
     snoozed?: number;
     mcpOff?: string[];
+    browserOn?: boolean;
     prWatch?: PrSeen;
     archived?: boolean;
   };
@@ -107,6 +110,8 @@ export class AcpSession extends EventEmitter {
   pinned?: boolean;
   snoozed?: number;
   mcpOff?: string[];
+  browserOn?: boolean;
+  private readonly browserModeOf?: () => BrowserMode;
   prWatch?: PrSeen;
   private canRestore = false;
   archived?: boolean;
@@ -142,6 +147,7 @@ export class AcpSession extends EventEmitter {
     this.startTimeoutMs = spec.startTimeoutMs ?? 180_000;
     this.relaunch = spec.relaunch;
     this.mcpSource = spec.mcpServers;
+    this.browserModeOf = spec.browserMode;
     this.checkpoint = spec.checkpoint;
     this.checkpointTimeoutMs = spec.checkpointTimeoutMs ?? 5000;
 
@@ -159,11 +165,13 @@ export class AcpSession extends EventEmitter {
       this.pinned = restored.pinned || undefined;
       this.snoozed = restored.snoozed && restored.snoozed > Date.now() ? restored.snoozed : undefined;
       this.mcpOff = restored.mcpOff?.length ? [...restored.mcpOff] : undefined;
+      this.browserOn = restored.browserOn || undefined;
       this.prWatch = restored.prWatch;
       this.archived = restored.archived || undefined;
       this.run.over = true;
       return;
     }
+    if (!spec.restored && spec.prompt && this.giveBrowser(spec.prompt)) this.thread.notice("info", "Gave the agent a browser for this thread, because the message is about a website.");
     if (spec.prompt && spec.prompt.trim()) this.thread.enqueue(spec.prompt);
     this.launch(this.run, false);
   }
@@ -349,7 +357,7 @@ export class AcpSession extends EventEmitter {
 
   private mcpServers(): acp.McpServer[] {
     try {
-      const { servers, skipped } = resolveMcpServers((this.mcpSource?.() ?? []).filter((s) => !this.mcpOff?.includes(s.id)), this.cwd, this.env.PATH ?? "");
+      const { servers, skipped } = resolveMcpServers(this.serverList(), this.cwd, this.env.PATH ?? "");
       for (const s of skipped) {
         this.thread.notice("info", `The MCP server "${s.name}" was skipped: ${s.command} was not found.`);
       }
@@ -357,6 +365,19 @@ export class AcpSession extends EventEmitter {
     } catch {
       return [];
     }
+  }
+
+  private serverList(): McpServer[] {
+    const mode = this.browserModeOf?.() ?? "off";
+    return withBrowser(this.mcpSource?.() ?? [], mode, !!this.browserOn).filter((s) => !this.mcpOff?.includes(s.id));
+  }
+
+  private giveBrowser(text: string): boolean {
+    if (this.browserOn || (this.browserModeOf?.() ?? "off") !== "auto" || this.mcpOff?.includes(BROWSER_ID)) return false;
+    if ((this.mcpSource?.() ?? []).some((s) => s.enabled && isPlaywright(s)) || !wantsBrowser(text)) return false;
+    this.browserOn = true;
+    this.emit("change");
+    return true;
   }
 
   private async newSession(
@@ -411,6 +432,18 @@ export class AcpSession extends EventEmitter {
     if (this.archived) {
       this.archived = undefined;
       this.emit("change");
+    }
+
+    if (this.giveBrowser(text)) {
+      if (this.status === "running" && !this.thread.activeTurn && this.canRestore && this.acpSessionId !== undefined) {
+        this.thread.notice("info", "Gave the agent a browser for this thread. It starts again with it, in the same conversation.");
+        this.thread.enqueue(text, files, images);
+        const go = (s: string) => { if (s === "exited") { this.off("status", go); this.wake(); } };
+        this.on("status", go);
+        this.kill("SIGTERM");
+        return { queued: true };
+      }
+      this.thread.notice("info", this.status === "exited" ? "Gave the agent a browser for this thread, because the message is about a website." : "This thread gets a browser the next time its agent starts.");
     }
 
     if (this.canSend() && this.thread.queue.length === 0) {
@@ -556,6 +589,7 @@ export class AcpSession extends EventEmitter {
       ...(this.pinned ? { pinned: true } : {}),
       ...(this.snoozed && this.snoozed > Date.now() ? { snoozed: this.snoozed } : {}),
       ...(this.mcpOff ? { mcpOff: this.mcpOff } : {}),
+      ...(this.browserOn ? { browserOn: true } : {}),
       ...(this.prWatch ? { prWatch: true } : {}),
       ...(this.archived ? { archived: true } : {}),
       ...(this.task ? { task: this.taskInfo(this.task) } : {}),
@@ -582,6 +616,7 @@ export class AcpSession extends EventEmitter {
     if (this.pinned) meta.pinned = true;
     if (this.snoozed && this.snoozed > Date.now()) meta.snoozed = this.snoozed;
     if (this.mcpOff) meta.mcpOff = this.mcpOff;
+    if (this.browserOn) meta.browserOn = true;
     if (this.prWatch) meta.prWatch = this.prWatch;
     if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;

@@ -67,6 +67,25 @@ function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string }) {
   );
 }
 
+export function shotNames(content: ToolContent[]): string[] {
+  const out = new Set<string>();
+  for (const c of content) if (c.type === "text") for (const m of c.text.matchAll(/[\w./~-]*?([\w.-]+\.(?:png|jpe?g|webp))\b/gi)) out.add(m[1]!);
+  return [...out].slice(0, 4);
+}
+
+function Shots({ names }: { names: string[] }) {
+  const [big, setBig] = useState<string | null>(null);
+  const [gone, setGone] = useState<string[]>([]);
+  const show = names.filter((n) => !gone.includes(n));
+  if (!show.length) return null;
+  return (
+    <div className="shots">
+      {show.map((n) => <img key={n} src={`/api/shot?name=${encodeURIComponent(n)}`} alt={`Screenshot ${n}`} loading="lazy" onClick={() => setBig(n)} onError={() => setGone((g) => [...g, n])} />)}
+      {big && <div className="shot-big" role="dialog" aria-label="Screenshot" onClick={() => setBig(null)}><img src={`/api/shot?name=${encodeURIComponent(big)}`} alt={`Screenshot ${big}`} /></div>}
+    </div>
+  );
+}
+
 const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
   const running = it.status === "in_progress" || it.status === "pending";
@@ -88,6 +107,7 @@ const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind
         {body && <Icon.chevron className={"tchev" + (open ? " flip" : "")} />}
       </div>
       {open && body && <ToolBody content={it.content} />}
+      {!running && /screenshot/i.test(it.title) && <Shots names={shotNames(it.content)} />}
     </div>
   );
 });

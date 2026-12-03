@@ -21,6 +21,7 @@ import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
 import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
+import { browserMode } from "../agentbrowser.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
@@ -114,6 +115,7 @@ export class SessionManager {
       env: this.sessionEnv(meta.id),
       relaunch: meta.custom ? undefined : () => resolveAcpLaunch(agent),
       mcpServers: this.mcpServers,
+      browserMode: this.browserMode,
       checkpoint: takeCheckpoint,
       restored: {
         thread: Thread.restore(stored.thread),
@@ -125,6 +127,7 @@ export class SessionManager {
         pinned: meta.pinned,
         snoozed: meta.snoozed,
         mcpOff: meta.mcpOff,
+        browserOn: meta.browserOn,
         prWatch: meta.prWatch,
         archived: meta.archived,
       },
@@ -172,6 +175,7 @@ export class SessionManager {
   }
 
   private readonly mcpServers = () => this.settingsStore.get().mcpServers;
+  private readonly browserMode = () => browserMode(this.settingsStore.get());
 
   private loadCounter(): number {
     try {
@@ -335,6 +339,7 @@ export class SessionManager {
       model: extra.model,
       env: this.sessionEnv(id, options.env),
       mcpServers: this.mcpServers,
+      browserMode: this.browserMode,
       checkpoint: takeCheckpoint,
     });
   }

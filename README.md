@@ -22,11 +22,12 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 - **Checks after each turn.** After a turn that changed files, Podyum runs the project's typecheck, lint or tests (found per folder, or your own command). When they fail, the agent gets the errors and fixes them, up to a set number of rounds.
 - **Plan first.** The agent replies with a plan (goal, files, acceptance criteria, risks) and edits nothing. Build from the plan in a fresh thread; the reviewer checks the work against it.
 - **Review.** A reviewer role reads the diff once the checks pass and sends only high and medium findings back.
-- **Podyum skills.** Eight short skills for verifying, debugging, tests, plans, reviews, UI design, UI audits and browser checks, installed for Claude, Codex, OpenCode and Gemini. While one is on, your own skill that does the same job is set aside and comes back when you turn it off.
+- **Podyum skills.** Nine short skills for verifying, debugging, tests, plans, reviews, UI design, UI audits, browser checks and recreating a website from a reference, installed for Claude, Codex, OpenCode and Gemini. While one is on, your own skill that does the same job is set aside and comes back when you turn it off.
 
 **Browser**
 - A Browser panel finds the dev servers running in the thread's folder and shows them inside the app, at desktop, tablet or phone width.
-- One click gives agents a headless browser (Playwright MCP) to open pages, click through them, read console errors and take screenshots.
+- Type a port, a web address or a file path (`~/site/index.html`) to open it there.
+- Agents get a headless browser (Playwright MCP) when a message is about a website, a link, cloning or research. They open pages, click through them, read console errors and take screenshots. The screenshots show in the thread and the pages they open show in the Browser panel. Set it to Off, When needed or Always in Settings, MCP servers.
 
 **Work around the agents**
 - **Roles.** Give agents a job (Planner, Coder, Reviewer, Tester). Send a message to one with `@role`, or let Podyum route it.
@@ -93,7 +94,6 @@ They are off until you turn them on, because they run commands in your projects 
 
 1. **Settings → Checks**: check after each turn.
 2. **Settings → Skills**: Podyum skills.
-3. **Browser panel** or **Settings → MCP servers**: give agents a browser.
 
 ## Layout
 

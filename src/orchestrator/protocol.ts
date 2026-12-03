@@ -63,6 +63,7 @@ export type SessionMeta = {
   pinned?: boolean;
   snoozed?: number;
   mcpOff?: string[];
+  browserOn?: boolean;
   prWatch?: boolean;
   archived?: boolean;
   task?: TaskInfo;
@@ -173,6 +174,7 @@ export type Settings = {
   roles?: Role[];
   team?: Team;
   checks?: Checks;
+  browser?: "off" | "auto" | "always";
   ui?: UiPrefs;
 };
 

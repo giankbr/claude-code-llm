@@ -80,6 +80,7 @@ export type Settings = {
   roles?: Role[];
   team?: Team;
   checks?: Checks;
+  browser?: "off" | "auto" | "always";
   ui?: UiPrefs;
 };
 export type UiPrefs = {

@@ -3,7 +3,7 @@ import { usageReport } from "./usage.ts";
 
 export const STALE_DAEMON = "The background service is older than this window. Restart it to use this.";
 import { foundMcpServer, foundMcpServers } from "./mcpfound.ts";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { PID_PATH, STATE_DIR } from "./paths.ts";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -21,6 +21,7 @@ import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { builtinNames, builtinReport, installBuiltin, parkTwins, removeBuiltin, restoreTwins } from "./builtinskills.ts";
 import { listenPorts, previewProxy, previewTarget } from "./preview.ts";
+import { shotFile } from "./agentbrowser.ts";
 import { readChat } from "./transcript.ts";
 import { planAsk } from "./core/plan.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
@@ -274,6 +275,13 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (get && pathname === "/api/skills") {
       return json(res, 200, { skills: listSkills() });
+    }
+    if (get && pathname === "/api/shot") {
+      const file = shotFile(query.get("name") || "");
+      if (!file) throw new HttpError(404, "No such screenshot");
+      res.writeHead(200, { "content-type": /\.png$/i.test(file) ? "image/png" : /\.webp$/i.test(file) ? "image/webp" : "image/jpeg", "cache-control": "private, max-age=86400" });
+      createReadStream(file).pipe(res);
+      return;
     }
     if (get && pathname === "/api/preview/ports") {
       const id = query.get("id") || "";

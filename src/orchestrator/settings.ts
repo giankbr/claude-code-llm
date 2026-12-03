@@ -218,6 +218,11 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (current.defaultAgent) next.defaultAgent = current.defaultAgent;
   if (current.accent) next.accent = current.accent;
   if (current.claudeAccount) next.claudeAccount = current.claudeAccount;
+  if (current.browser) next.browser = current.browser;
+  if (patch.browser !== undefined) {
+    const b = oneOf(patch.browser, ["off", "auto", "always"] as const, "browser");
+    if (b === "auto") delete next.browser; else next.browser = b;
+  }
   if ("claudeAccount" in patch) {
     const v = patch.claudeAccount;
     if (v === null || v === undefined || v === "") delete next.claudeAccount;

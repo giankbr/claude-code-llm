@@ -116,6 +116,8 @@ function toolDetail(u: ToolCallUpdate): string | undefined {
   if (loc) return loc;
   const raw = u.rawInput;
   if (raw && typeof raw === "object") {
+    const url = (raw as { url?: unknown }).url;
+    if (typeof url === "string" && /^https?:\/\//i.test(url)) return url.slice(0, 300);
     const cmd = (raw as { command?: unknown }).command;
     const text = typeof cmd === "string" ? cmd : Array.isArray(cmd) ? cmd.join(" ") : "";
     if (text) {

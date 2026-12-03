@@ -21,6 +21,7 @@ export type StoredMeta = {
   pinned?: boolean;
   snoozed?: number;
   mcpOff?: string[];
+  browserOn?: boolean;
   prWatch?: { failed: string[]; since: number };
   archived?: boolean;
   parentId?: string;
@@ -87,6 +88,7 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
     meta.prWatch = { failed: Array.isArray(w.failed) ? w.failed.filter((x): x is string => typeof x === "string") : [], since: typeof w.since === "number" ? w.since : 0 };
   }
   if (Array.isArray(m.mcpOff)) { const off = m.mcpOff.filter((x): x is string => typeof x === "string" && !!x); if (off.length) meta.mcpOff = off; }
+  if (m.browserOn === true) meta.browserOn = true;
   if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;
   const git = readGit(m.git);

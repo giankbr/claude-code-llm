@@ -1,4 +1,4 @@
-import { installBuiltin } from "../builtinskills.ts";
+import { updateBuiltin } from "../builtinskills.ts";
 import net from "node:net";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { SessionManager, type Session } from "./manager.ts";
@@ -262,7 +262,7 @@ class Daemon {
   async start(): Promise<void> {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
     await this.ensureSingleInstance();
-    try { installBuiltin(undefined, undefined, true); } catch {  }
+    if (process.env.NODE_ENV !== "test") try { updateBuiltin(STATE_DIR); } catch {  }
 
     await new Promise<void>((resolve, reject) => {
       this.server.once("error", reject);

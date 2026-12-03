@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, parkTwins, readParked, removeBuiltin, restoreTwins, sameSkills } from "./builtinskills.ts";
+import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, parkTwins, readParked, removeBuiltin, restoreTwins, sameSkills, updateBuiltin } from "./builtinskills.ts";
 import { parseSkillHead } from "./skills.ts";
 
 const home = () => mkdtempSync(path.join(os.tmpdir(), "podyum-skills-"));
@@ -108,4 +108,19 @@ test("a twin is not restored over a folder the user made again", () => {
   expect(r.kept.length).toBe(1);
   expect(readFileSync(path.join(mine, "SKILL.md"), "utf8")).toBe("new");
   expect(readParked(state).length).toBe(1);
+});
+
+test("updateBuiltin adds a new skill only when the skills are on", () => {
+  const h = mkdtempSync(path.join(os.tmpdir(), "ub-"));
+  const state = path.join(h, ".podyum");
+  expect(updateBuiltin(state, h)).toEqual([]);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-clone-site"))).toBe(false);
+  const names = builtinNames().filter((n) => n !== "podyum-clone-site");
+  installBuiltin(h, undefined, false, names);
+  rmSync(path.join(state, "skills-known.json"), { force: true });
+  expect(updateBuiltin(state, h)).toEqual(["podyum-clone-site"]);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-clone-site", "SKILL.md"))).toBe(true);
+  removeBuiltin(h, undefined, ["podyum-clone-site"]);
+  expect(updateBuiltin(state, h)).toEqual([]);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-clone-site"))).toBe(false);
 });

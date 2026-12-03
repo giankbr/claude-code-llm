@@ -830,3 +830,10 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .bicard-same { font-style: normal; color: var(--warn, #d9a441); }
 .bicard-t { display: inline-flex; align-items: center; gap: 8px; }
 .toggle { flex: none; min-width: 36px; box-sizing: border-box; }
+
+.shots { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0 4px 28px; }
+.shots img { max-width: 240px; max-height: 160px; border-radius: 8px; border: 1px solid var(--border); cursor: zoom-in; object-fit: cover; object-position: top; }
+.shot-big { position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / .75); display: grid; place-items: center; padding: 32px; cursor: zoom-out; }
+.shot-big img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: var(--shadow-pop); }
+.bicard .seg { flex: none; }
+.bicard .seg button { white-space: nowrap; padding: 0 10px; }
