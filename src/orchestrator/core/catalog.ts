@@ -86,6 +86,14 @@ async function resolveGemini(): Promise<Resolved> {
   return { reason: "this gemini version is too old (no --acp); update it" };
 }
 
+/** The environment for one Claude account: its config folder, or none for the default account. */
+function profileEnv(configDir?: string): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  if (configDir) env.CLAUDE_CONFIG_DIR = configDir;
+  else delete env.CLAUDE_CONFIG_DIR;
+  return env;
+}
+
 export const CLAUDE_SIGNED_OUT = "Not signed in. Run `claude auth login` in a terminal.";
 const SIGN_IN_CACHE_MS = 60_000;
 const SIGN_IN_TIMEOUT_MS = 3_000;
@@ -103,7 +111,7 @@ export function claudeSignedOut(bin: string, timeoutMs = SIGN_IN_TIMEOUT_MS, con
       const child = execFile(
         bin,
         ["auth", "status", "--json"],
-        { timeout: timeoutMs, encoding: "utf8", maxBuffer: 1024 * 1024, windowsHide: true, env: configDir ? { ...process.env, CLAUDE_CONFIG_DIR: configDir } : process.env },
+        { timeout: timeoutMs, encoding: "utf8", maxBuffer: 1024 * 1024, windowsHide: true, env: profileEnv(configDir) },
         (err, stdout) => {
           if (!err || (err as { code?: unknown }).code !== 1) return resolve(false);
           try {
@@ -206,9 +214,15 @@ const BUILT_IN: Entry[] = [
     id: "claude",
     name: "Claude",
     transport: "acp",
-    resolve: () => npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION),
+    // "Claude" is always the default account. A CLAUDE_CONFIG_DIR inherited from the
+    // shell that started Maestro would silently turn it into another profile, so it is dropped.
+    resolve: () => {
+      const r = npmAdapter("claude-agent-acp", CLAUDE_ACP_PKG, CLAUDE_ACP_VERSION);
+      if ("reason" in r || !process.env.CLAUDE_CONFIG_DIR) return r;
+      return { launch: { command: "/usr/bin/env", args: ["-u", "CLAUDE_CONFIG_DIR", r.launch.command, ...r.launch.args] } };
+    },
     signedOut: async () => ((await claudeSignedOutCached()) ? CLAUDE_SIGNED_OUT : undefined),
-    detail: () => claudeAccount(process.env.CLAUDE_CONFIG_DIR ? path.join(process.env.CLAUDE_CONFIG_DIR, ".claude.json") : path.join(os.homedir(), ".claude.json")),
+    detail: () => claudeAccount(path.join(os.homedir(), ".claude.json")),
   },
   {
     id: "codex",
