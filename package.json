@@ -1,5 +1,5 @@
 {
-  "name": "agent-ai-llm",
+  "name": "podyum",
   "version": "2.1.96",
   "module": "index.ts",
   "bin": {
@@ -47,6 +47,7 @@
     "commitlint": "commitlint --edit",
     "eval": "bun run src/eval/index.ts",
     "daemon": "node src/orchestrator/core/daemon.ts",
+    "podyum": "node src/orchestrator/cli/maestro.ts",
     "maestro": "node src/orchestrator/cli/maestro.ts",
     "desktop": "cd desktop && tauri dev",
     "desktop:build": "cd desktop && tauri build"

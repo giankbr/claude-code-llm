@@ -2,12 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-// The italic "m" wordmark.
+// The mark: a "P" standing on its podium.
 export function Mark({ size = 20 }: { size?: number }) {
   return (
-    <span style={{ fontWeight: 800, fontStyle: "italic", fontSize: size, lineHeight: 1, letterSpacing: "-.04em", color: "var(--logo)", fontFamily: "var(--fsans)" }}>
-      m
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--logo)" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 19V5h4.5a4.5 4.5 0 0 1 0 9H9M5 19h14" />
+    </svg>
   );
 }
 

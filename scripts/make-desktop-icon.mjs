@@ -1,4 +1,4 @@
-// Draws the Maestro app icon (the "M" mark on a dark rounded square) as a
+// Draws the Podyum app icon (the "P on a podium" mark on a dark rounded square) as a
 // 1024px PNG with no dependencies. Run it, then let Tauri cut the sizes:
 //   node scripts/make-desktop-icon.mjs && (cd desktop && bunx tauri icon app-icon.png)
 import { deflateSync, crc32 } from "node:zlib";
@@ -11,11 +11,16 @@ const out = new URL("../desktop/app-icon.png", import.meta.url);
 const MARGIN = 100, RADIUS = 186;
 const TILE = [0x0f, 0x10, 0x11], EDGE = [0x3e, 0x3f, 0x40], INK = [0xe5, 0xe5, 0xe6];
 
-// The mark from the GUI (path "M4 18V7l8 7 8-7v11" in a 24 box), scaled into the tile.
-const box = SIZE - 2 * MARGIN, pad = box * 0.2, unit = (box - 2 * pad) / 16;
-const pt = (x, y) => [MARGIN + pad + (x - 4) * unit, MARGIN + pad + (y - 4.5) * unit];
-const points = [pt(4, 18), pt(4, 7), pt(12, 14), pt(20, 7), pt(20, 18)];
-const STROKE = unit * 1.6;
+// The mark from the GUI (path "M9 19V5h4.5a4.5 4.5 0 0 1 0 9H9M5 19h14" in a 24 box), scaled into the tile.
+const box = SIZE - 2 * MARGIN, pad = box * 0.21, unit = (box - 2 * pad) / 14;
+const pt = (x, y) => [MARGIN + pad + (x - 5) * unit, MARGIN + pad + (y - 5) * unit];
+const bowl = Array.from({ length: 33 }, (_, i) => {
+  const a = -Math.PI / 2 + (Math.PI * i) / 32;
+  return pt(13.5 + 4.5 * Math.cos(a), 9.5 + 4.5 * Math.sin(a));
+});
+// Strokes: the stem and bowl of the "P", then the podium it stands on.
+const strokes = [[pt(9, 19), pt(9, 5), ...bowl, pt(9, 14)], [pt(5, 19), pt(19, 19)]];
+const STROKE = unit * 1.7;
 
 function distToSegment(px, py, [ax, ay], [bx, by]) {
   const dx = bx - ax, dy = by - ay;
@@ -41,7 +46,7 @@ for (let y = 0; y < SIZE; y++) {
     const alpha = cover(d);
     let rgb = mix(TILE, EDGE, cover(Math.abs(d + 1.5) - 1.5)); // hairline just inside the edge
     let mark = Infinity;
-    for (let i = 0; i < points.length - 1; i++) mark = Math.min(mark, distToSegment(px, py, points[i], points[i + 1]));
+    for (const points of strokes) for (let i = 0; i < points.length - 1; i++) mark = Math.min(mark, distToSegment(px, py, points[i], points[i + 1]));
     rgb = mix(rgb, INK, cover(mark - STROKE / 2));
     const o = y * row + 1 + x * 4;
     raw[o] = Math.round(rgb[0]); raw[o + 1] = Math.round(rgb[1]); raw[o + 2] = Math.round(rgb[2]);

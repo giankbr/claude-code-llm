@@ -3,7 +3,7 @@ import pc from "picocolors";
 import type { AgentState, SessionMeta, SessionStatus } from "./protocol.ts";
 
 /**
- * Output styling for `maestro`, inspired by Herdr (framed terminal panes, bold
+ * Output styling for `podyum`, inspired by Herdr (framed terminal panes, bold
  * numbers) and T3 Code (black base, one electric-blue accent, colored status
  * sparks, right-aligned elapsed timers).
  */
@@ -199,18 +199,18 @@ function forest(sessions: SessionMeta[]): Array<{ s: SessionMeta; depth: number 
   return out;
 }
 
-/** Render the full `maestro ls` panel. */
+/** Render the full `podyum ls` panel. */
 export function renderSessionList(sessions: SessionMeta[]): string {
   const running = sessions.filter((s) => s.status === "running").length;
-  const title = `maestro · ${sessions.length} agents · ${running} running`;
+  const title = `podyum · ${sessions.length} agents · ${running} running`;
 
   const rows = forest(sessions).map(({ s, depth }) => sessionRow(s, depth));
   const width = Math.max(title.length + 4, ...rows.map((r) => r.rawLen), 46);
 
   const out: string[] = [panelTop(title, width)];
   if (rows.length === 0) {
-    const empty = pc.dim("no sessions — spawn one with " + pc.reset(accent("maestro run claude")));
-    out.push(panelLine(empty, "no sessions — spawn one with maestro run claude".length, width));
+    const empty = pc.dim("no sessions — spawn one with " + pc.reset(accent("podyum run claude")));
+    out.push(panelLine(empty, "no sessions — spawn one with podyum run claude".length, width));
   } else {
     for (const r of rows) out.push(panelLine(r.line, r.rawLen, width));
   }
@@ -233,6 +233,6 @@ export function spawnedCard(s: SessionMeta): string {
     (s.git ? "\n" + pc.dim("  branch ") + accent(s.git.branch) + pc.dim(` ← ${s.git.base}`) : "") +
     "\n" +
     pc.dim("  follow: ") +
-    accent(`maestro logs ${s.id} --follow`)
+    accent(`podyum logs ${s.id} --follow`)
   );
 }

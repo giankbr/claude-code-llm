@@ -90,7 +90,7 @@ export async function runTui(): Promise<void> {
   await ensureDaemon();
   const control = await OrchestratorClient.connect();
 
-  const screen = blessed.screen({ smartCSR: true, title: "maestro", fullUnicode: true });
+  const screen = blessed.screen({ smartCSR: true, title: "podyum", fullUnicode: true });
 
   // T3 Code language on the terminal: black base, hairline grey borders, one
   // electric-blue accent on the focused pane and selected row.
@@ -153,7 +153,7 @@ export async function runTui(): Promise<void> {
 
   const renderSidebar = () => {
     if (items.length === 0) {
-      sidebar.setContent("{gray-fg}no sessions{/}\n{gray-fg}maestro run claude{/}");
+      sidebar.setContent("{gray-fg}no sessions{/}\n{gray-fg}podyum run claude{/}");
       screen.render();
       return;
     }

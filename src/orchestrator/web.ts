@@ -680,6 +680,6 @@ export async function runWeb(port = 4123): Promise<http.Server> {
 
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   // eslint-disable-next-line no-console
-  console.log(`maestro web → http://127.0.0.1:${port}`);
+  console.log(`podyum web → http://127.0.0.1:${port}`);
   return server;
 }
