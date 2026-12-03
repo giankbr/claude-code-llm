@@ -190,7 +190,7 @@ class Daemon {
         return ok((await this.manager.handoff(req.sessionId, req.agent, req.model, req.cwd)).meta());
 
       case "fork":
-        return ok((await this.manager.fork(req.sessionId, req.model)).meta());
+        return ok((await this.manager.fork(req.sessionId, req.model, req.upTo)).meta());
 
       case "terminal":
         return ok(this.manager.terminal(String(req.sessionId)).meta());

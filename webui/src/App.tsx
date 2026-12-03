@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { isRoleTask } from "./api";
 import type { SessionMeta } from "./api";
@@ -214,9 +214,20 @@ function Main() {
   const [search, setSearch] = useState(false);
   const tab = s.activeTab;
 
+  const live = useRef(s);
+  live.current = s;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearch((v) => !v); }
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const k = e.key.toLowerCase();
+      const st = live.current;
+      if (k === "k") { e.preventDefault(); setSearch((v) => !v); }
+      else if (k === "n") { e.preventDefault(); st.newTab(); }
+      else if (k === "w" && st.activeTab && st.tabs.length > 1) { e.preventDefault(); st.closeTab(st.activeTab.key); }
+      else if (/^[1-9]$/.test(k)) {
+        const t = k === "9" ? st.tabs[st.tabs.length - 1] : st.tabs[Number(k) - 1];
+        if (t) { e.preventDefault(); st.setActive(t.key); }
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -261,7 +272,7 @@ function Main() {
   const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl+";
   const inThread = !!tab?.sessionId && !!meta && !isTask;
   const commands: Command[] = [
-    { label: "New thread", run: s.newTab },
+    { label: "New thread", hint: mod + "N", run: s.newTab },
     ...(inThread ? [
       { label: "Fork this thread", hint: "Try another direction", run: () => void fork() },
       { label: "Move this thread to another folder", run: () => setMoving(true) },

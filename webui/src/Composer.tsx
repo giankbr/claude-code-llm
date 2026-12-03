@@ -17,6 +17,8 @@ function mentionAt(text: string, caret: number): { query: string; start: number 
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
+export const drafts = new Map<string, string>();
+
 export function Composer(props: {
   mode: "launch" | "thread";
   agents?: AgentInfo[];
@@ -72,6 +74,11 @@ export function Composer(props: {
     }
   };
   const [text, setText] = useState("");
+  useEffect(() => {
+    const id = props.sessionId;
+    const d = id ? drafts.get(id) : undefined;
+    if (id && d !== undefined) { drafts.delete(id); setText(d); window.setTimeout(() => ta.current?.focus(), 0); }
+  }, [props.sessionId]);
   const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
   const back = useRef(-1);

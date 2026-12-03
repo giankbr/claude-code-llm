@@ -497,7 +497,7 @@ at once (the page lays them out as tabs).
 
 ## Forking a thread
 
-- `POST /api/fork { id, model? }` → `SessionMeta` of a new thread with the same agent and folder, named "<title> (fork)". It gets the conversation with the user's next message, like a handoff, but the first thread is neither stopped nor archived and the new one has no `task` link and no worktree of its own. Allowed while a turn runs. Error: the session is a role's.
+- `POST /api/fork { id, model?, upTo? }` → `SessionMeta` of a new thread with the same agent and folder, named "<title> (fork)". It gets the conversation with the user's next message, like a handoff, but the first thread is neither stopped nor archived and the new one has no `task` link and no worktree of its own. Allowed while a turn runs. Error: the session is a role's. With `upTo`, a thread item id, the new thread gets only the items before that one, so the user can edit an earlier message and go on from there. Error: `upTo` is not in the thread.
 
 ## MCP servers per thread
 

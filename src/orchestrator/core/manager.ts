@@ -565,16 +565,22 @@ export class SessionManager {
     return next;
   }
 
-  async fork(id: string, model?: unknown): Promise<AcpSession> {
+  async fork(id: string, model?: unknown, upTo?: string): Promise<AcpSession> {
     const old = this.acp(id);
     if (old.task && old.task.kind !== "handoff") throw new Error("Fork the thread this session works for");
+    let items = old.thread.items;
+    if (upTo) {
+      const at = items.findIndex((it) => it.id === upTo);
+      if (at < 0) throw new Error("That message is no longer in the thread");
+      items = items.slice(0, at);
+    }
     const meta = old.meta();
     const name = meta.title || meta.name;
     const next = await this.spawnAcp(
       { agent: old.agent, cwd: old.cwd, name: name ? `${name} (fork)` : undefined, transport: "acp" },
-      { preface: handoffPreface(old.agent, old.thread.items), model: typeof model === "string" && model ? model : undefined }
+      { preface: handoffPreface(old.agent, items), model: typeof model === "string" && model ? model : undefined }
     );
-    next.thread.notice("info", `Forked from ${old.id}. ${next.agent} gets the conversation so far with your next message.`);
+    next.thread.notice("info", upTo ? `Forked from ${old.id} before an earlier message. ${next.agent} gets the conversation up to there with your next message.` : `Forked from ${old.id}. ${next.agent} gets the conversation so far with your next message.`);
     this.adopt(next);
     return next;
   }

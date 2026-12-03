@@ -148,7 +148,7 @@ export const api = {
   limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
-  fork: (id: string, model?: string) => req<SessionMeta>("POST", "/api/fork", { id, model }),
+  fork: (id: string, model?: string, upTo?: string) => req<SessionMeta>("POST", "/api/fork", { id, model, upTo }),
   automations: () => req<{ automations: Automation[] }>("GET", "/api/automations"),
   saveAutomation: (a: Partial<Automation>) => req<Automation>("POST", "/api/automations", a),
   removeAutomation: (id: string) => req<{ ok: true }>("POST", "/api/automations/remove", { id }),

@@ -6,6 +6,7 @@ import { Markdown } from "./md";
 import { Icon } from "./icons";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
+import { drafts } from "./Composer";
 
 const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
 
@@ -71,11 +72,31 @@ function ErrorNote({ text }: { text: string }) {
   );
 }
 
-function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live: boolean }) {
+type MsgActs = { onEdit?: (it: ThreadItem) => void; onRetry?: (it: ThreadItem) => void; lastUser?: string };
+
+function MsgBar({ text, onEdit, onRetry, user }: { text: string; onEdit?: () => void; onRetry?: () => void; user?: boolean }) {
+  const [done, setDone] = useState(false);
+  const copy = () => { void navigator.clipboard.writeText(text).then(() => { setDone(true); window.setTimeout(() => setDone(false), 1200); }); };
+  return (
+    <div className={"msgbar" + (user ? " end" : "")}>
+      <button title={done ? "Copied" : "Copy"} aria-label="Copy" onClick={copy}>{done ? <Icon.check /> : <Icon.copy />}</button>
+      {onEdit && <button title="Edit in a fork from here" aria-label="Edit in a fork from here" onClick={onEdit}><Icon.edit /></button>}
+      {onRetry && <button title="Send again" aria-label="Send again" onClick={onRetry}><Icon.retry /></button>}
+    </div>
+  );
+}
+
+function Item({ it, sessionId, live, acts }: { it: ThreadItem; sessionId: string; live: boolean; acts?: MsgActs }) {
   if (it.kind === "message") {
-    if (it.role === "user") return <div className="msg user">{it.images ? <span className="imgtag"><Icon.image /> {it.images === 1 ? "1 image" : `${it.images} images`}</span> : null}<div className="bubble">{it.text}</div></div>;
+    if (it.role === "user") return (
+      <div className="msg user">
+        {it.images ? <span className="imgtag"><Icon.image /> {it.images === 1 ? "1 image" : `${it.images} images`}</span> : null}
+        <div className="bubble">{it.text}</div>
+        <MsgBar user text={it.text} onEdit={acts?.onEdit && !live ? () => acts.onEdit!(it) : undefined} onRetry={acts?.onRetry && !live && acts.lastUser === it.id && !it.images ? () => acts.onRetry!(it) : undefined} />
+      </div>
+    );
     if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
-    return <div className="msg"><Markdown text={it.text} /></div>;
+    return <div className="msg"><Markdown text={it.text} />{!(it.streaming && live) && it.text.trim() && <MsgBar text={it.text} />}</div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (
@@ -171,6 +192,26 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
   const origin = meta?.task?.kind !== "handoff" && meta?.task ? meta.task.of : undefined;
   const store = useStore();
   const atBottom = useRef(true);
+  const lastUser = [...items].reverse().find((it) => it.kind === "message" && it.role === "user")?.id;
+  const acts: MsgActs = {
+    lastUser,
+    onEdit: async (it) => {
+      if (it.kind !== "message") return;
+      try {
+        const next = await api.fork(sessionId, data?.state?.configOptions.find((c) => c.category === "model")?.currentValue, it.id);
+        drafts.set(next.id, it.text);
+        store.reload();
+        store.openSession(next.id);
+        store.toast("Forked before that message. Edit it and send.");
+      } catch (err) {
+        store.toast(err instanceof Error ? err.message : "Could not fork the thread.");
+      }
+    },
+    onRetry: async (it) => {
+      if (it.kind !== "message") return;
+      try { await api.prompt(sessionId, it.text); } catch (err) { store.toast(err instanceof Error ? err.message : "Could not send."); }
+    },
+  };
 
   useEffect(() => {
     const el = bodyRef.current; if (!el) return;
@@ -225,7 +266,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
       )}
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
-        {rows.map((r) => "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {rows.map((r) => "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} acts={meta?.task && meta.task.kind !== "handoff" ? undefined : acts} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && !items.some((it) => it.kind === "notice" && it.text === data.state.error) && <ErrorNote text={data.state.error} />}
