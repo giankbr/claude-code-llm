@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { BrowseError, listFolders } from "./browse.ts";
-import { ensureDaemon, OrchestratorClient } from "./client.ts";
+import { DAEMON_GONE, ensureDaemon, OrchestratorClient } from "./client.ts";
 import { createWorktree, repoRoot } from "./git.ts";
 import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
@@ -185,15 +185,32 @@ function daemonStatus(message: string): number {
 /** Browser GUI: a tiny local HTTP server proxying the daemon (poll-based). */
 export async function runWeb(port = 4123): Promise<http.Server> {
   await ensureDaemon();
-  const client = await OrchestratorClient.connect();
+  let client = await OrchestratorClient.connect();
+  let reconnecting: Promise<OrchestratorClient> | null = null;
+  /** The daemon connection, restarting the daemon and reconnecting when it went away. */
+  const live = (): Promise<OrchestratorClient> => {
+    if (!client.closed) return Promise.resolve(client);
+    reconnecting ??= (async () => {
+      await ensureDaemon();
+      client = await OrchestratorClient.connect();
+      return client;
+    })().finally(() => { reconnecting = null; });
+    return reconnecting;
+  };
 
   /** A daemon request; its failures are the caller's fault unless proven otherwise. */
   const daemon: OrchestratorClient["request"] = async (body) => {
     try {
-      return await client.request(body);
+      try {
+        return await (await live()).request(body);
+      } catch (err) {
+        // The daemon died under this request: bring it back and ask once more.
+        if (!(err instanceof Error) || err.message !== DAEMON_GONE) throw err;
+        return await (await live()).request(body);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      throw new HttpError(daemonStatus(message), message);
+      throw new HttpError(message === DAEMON_GONE || /ECONNREFUSED|ENOENT|did not come up/.test(message) ? 503 : daemonStatus(message), message);
     }
   };
   const findMeta = async (id: unknown): Promise<SessionMeta | undefined> => {

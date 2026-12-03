@@ -12,6 +12,9 @@ import {
 } from "./protocol.ts";
 import { daemonEntry, SOCKET_PATH } from "./paths.ts";
 
+/** Error message of a request whose daemon connection closed before the answer. */
+export const DAEMON_GONE = "The daemon connection closed";
+
 let reqCounter = 0;
 function nextReqId(): string {
   reqCounter += 1;
@@ -51,7 +54,10 @@ export class OrchestratorClient {
     const id = nextReqId();
     const full = { ...req, id } as Request;
     return new Promise<T>((resolve, reject) => {
+      if (this.sock.destroyed) return reject(new Error(DAEMON_GONE));
       let buf = "";
+      // A daemon that goes away mid-request must fail the request, not leave it waiting forever.
+      const onClose = () => { this.sock.off("data", onData); reject(new Error(DAEMON_GONE)); };
       const onData = (chunk: string) => {
         buf += chunk;
         const { items, rest } = drainLines<Incoming>(buf);
@@ -59,6 +65,7 @@ export class OrchestratorClient {
         for (const msg of items) {
           if ("id" in msg && msg.id === id) {
             this.sock.off("data", onData);
+            this.sock.off("close", onClose);
             const res = msg as Response;
             if (res.ok) resolve(res.data as T);
             else reject(new Error(res.error));
@@ -67,8 +74,14 @@ export class OrchestratorClient {
         }
       };
       this.sock.on("data", onData);
+      this.sock.once("close", onClose);
       this.sock.write(encodeLine(full));
     });
+  }
+
+  /** True once the socket has closed; a new client is needed after that. */
+  get closed(): boolean {
+    return this.sock.destroyed;
   }
 
   /**
