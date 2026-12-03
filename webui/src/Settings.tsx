@@ -672,10 +672,10 @@ function BuiltinSkills({ onChange }: { onChange: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { api.builtinSkills().then(setR).catch(() => setR(null)); }, []);
   if (!r) return null;
-  const flip = async (on: boolean) => {
+  const flip = async (on: boolean, name?: string) => {
     setBusy(true);
     try {
-      const next = await api.setBuiltinSkills(on);
+      const next = await api.setBuiltinSkills(on, name);
       setR(next);
       onChange();
       if (next.left.length) s.toast(`${next.left.length} folder${next.left.length === 1 ? " was" : "s were"} left alone because you changed ${next.left.length === 1 ? "it" : "them"} or ${next.left.length === 1 ? "it is" : "they are"} not Podyum's.`);
@@ -683,7 +683,8 @@ function BuiltinSkills({ onChange }: { onChange: () => void }) {
       s.toast(err instanceof Error ? err.message : "Could not change the Podyum skills.");
     } finally { setBusy(false); }
   };
-  const label: Record<string, string> = { current: "", old: "update ready", edited: "changed by you", taken: "name in use", missing: r.installed ? "not installed" : "" };
+  const label: Record<string, string> = { current: "", old: "update ready", edited: "changed by you", taken: "name in use", missing: "" };
+  const twins = r.skills.filter((k) => k.same.length && k.state === "missing");
   return (
     <div className="bicard">
       <div className="bicard-h">
@@ -693,10 +694,21 @@ function BuiltinSkills({ onChange }: { onChange: () => void }) {
         </div>
         <Toggle label="Podyum skills" on={r.installed} onChange={(v) => { if (!busy) void flip(v); }} />
       </div>
+      {twins.length > 0 && <p className="bicard-n">{twins.length === 1 ? "1 skill is" : `${twins.length} skills are`} left out because you already have one that does the same job. Turn {twins.length === 1 ? "it" : "them"} on below if you want both.</p>}
       <button className="linkbtn" onClick={() => setOpen((v) => !v)}>{open ? "Hide the list" : "Show the list"}</button>
-      {open && r.skills.map((k) => (
-        <div key={k.name} className="bicard-r"><code>{k.name}</code><span>{k.description}</span>{label[k.state] && <span className="tag plain">{label[k.state]}</span>}</div>
-      ))}
+      {open && r.skills.map((k) => {
+        const on = k.state === "current" || k.state === "old" || k.state === "edited";
+        return (
+          <div key={k.name} className="bicard-r">
+            <code>{k.name}</code>
+            <span>{k.description}{k.same.length > 0 && <em className="bicard-same"> You also have {k.same.join(", ")}, which does the same job.</em>}</span>
+            <span className="bicard-t">
+              {label[k.state] && <span className="tag plain">{label[k.state]}</span>}
+              {k.state !== "taken" && k.state !== "edited" && <Toggle label={k.name} on={on} onChange={(v) => { if (!busy) void flip(v, k.name); }} />}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

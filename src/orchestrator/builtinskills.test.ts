@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, removeBuiltin } from "./builtinskills.ts";
+import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, newSkillsToInstall, removeBuiltin, sameSkills } from "./builtinskills.ts";
 import { parseSkillHead } from "./skills.ts";
 
 const home = () => mkdtempSync(path.join(os.tmpdir(), "podyum-skills-"));
@@ -52,4 +52,24 @@ test("refreshing only updates skills that are already installed", () => {
   const h = home();
   installBuiltin(h, BUILTIN_DIR, true);
   expect(builtinReport(h).installed).toBe(false);
+});
+
+test("a built-in skill with a twin the user already has is found and left out when turning all on", () => {
+  expect(sameSkills(["frontend-design", "Code-Review", "other"])).toMatchObject({ "podyum-frontend-design": ["frontend-design"], "podyum-review": ["code-review"], "podyum-tdd": [] });
+  const h = home();
+  const mine = path.join(h, ".agents", "skills", "frontend-design");
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(path.join(mine, "SKILL.md"), "---\nname: frontend-design\ndescription: mine\n---\n");
+  const report = builtinReport(h);
+  expect(report.skills.find((s) => s.name === "podyum-frontend-design")?.same).toEqual(["frontend-design"]);
+  const pick = newSkillsToInstall(report);
+  expect(pick).not.toContain("podyum-frontend-design");
+  installBuiltin(h, BUILTIN_DIR, false, pick);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-frontend-design"))).toBe(false);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-verify"))).toBe(true);
+  installBuiltin(h, BUILTIN_DIR, false, ["podyum-frontend-design"]);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-frontend-design"))).toBe(true);
+  removeBuiltin(h, BUILTIN_DIR, ["podyum-frontend-design"]);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-frontend-design"))).toBe(false);
+  expect(existsSync(path.join(h, ".claude", "skills", "podyum-verify"))).toBe(true);
 });

@@ -19,7 +19,7 @@ import { listFonts } from "./fonts.ts";
 import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
-import { builtinReport, installBuiltin, removeBuiltin } from "./builtinskills.ts";
+import { builtinNames, builtinReport, installBuiltin, newSkillsToInstall, removeBuiltin } from "./builtinskills.ts";
 import { listenPorts, previewProxy, validPort } from "./preview.ts";
 import { readChat } from "./transcript.ts";
 import { planAsk } from "./core/plan.ts";
@@ -293,7 +293,9 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (post && pathname === "/api/skills/builtin") {
       const body = await readJson(req);
       if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
-      const left = body.on ? installBuiltin() : removeBuiltin();
+      const named = typeof body.name === "string" && body.name ? [body.name] : undefined;
+      if (named && !builtinNames().includes(named[0]!)) throw new HttpError(400, "No Podyum skill has that name.");
+      const left = body.on ? installBuiltin(undefined, undefined, false, named ?? newSkillsToInstall(builtinReport())) : removeBuiltin(undefined, undefined, named);
       return json(res, 200, { ...builtinReport(), left });
     }
     if (post && pathname === "/api/skills/install") {

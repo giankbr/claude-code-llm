@@ -2,13 +2,31 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseSkillHead } from "./skills.ts";
+import { listSkills, parseSkillHead } from "./skills.ts";
 
 export const BUILTIN_DIR = new URL("./skills-builtin/", import.meta.url).pathname;
 const MARK = ".podyum.json";
 
 export type BuiltinState = "missing" | "current" | "old" | "edited" | "taken";
-export type BuiltinSkill = { name: string; description: string; state: BuiltinState };
+export type BuiltinSkill = { name: string; description: string; state: BuiltinState; same: string[] };
+
+export const SAME_AS: Record<string, string[]> = {
+  "podyum-debugging": ["systematic-debugging", "debugging", "debug"],
+  "podyum-tdd": ["test-driven-development", "tdd"],
+  "podyum-verify": ["verification-before-completion", "verify-before-completion"],
+  "podyum-plan": ["writing-plans", "write-plan", "plan"],
+  "podyum-review": ["code-review", "requesting-code-review", "receiving-code-review", "pr-review-toolkit", "review-agent", "review-pr"],
+  "podyum-frontend-design": ["frontend-design"],
+  "podyum-ui-audit": ["interface-review", "web-design-guidelines", "ui-audit", "better-interface"],
+  "podyum-webapp-testing": ["webapp-testing", "playwright", "playwright-testing"],
+};
+
+export function sameSkills(have: readonly string[]): Record<string, string[]> {
+  const names = new Set(have.map((n) => n.toLowerCase()));
+  const out: Record<string, string[]> = {};
+  for (const [k, list] of Object.entries(SAME_AS)) out[k] = list.filter((n) => names.has(n));
+  return out;
+}
 export type BuiltinReport = { installed: boolean; skills: BuiltinSkill[]; roots: string[] };
 
 export function builtinRoots(home = os.homedir()): string[] {
@@ -37,6 +55,10 @@ export function hashSkill(dir: string): string {
   return h.digest("hex");
 }
 
+export function newSkillsToInstall(report: BuiltinReport): string[] {
+  return report.skills.filter((s) => s.state !== "taken" && s.same.length === 0).map((s) => s.name);
+}
+
 export function builtinNames(from = BUILTIN_DIR): string[] {
   if (!existsSync(from)) return [];
   return readdirSync(from).filter((n) => n.startsWith("podyum-") && existsSync(path.join(from, n, "SKILL.md"))).sort();
@@ -63,19 +85,21 @@ const worst = (states: BuiltinState[]): BuiltinState => {
 
 export function builtinReport(home = os.homedir(), from = BUILTIN_DIR): BuiltinReport {
   const roots = builtinRoots(home);
+  const same = sameSkills(listSkills(home).map((s) => s.name));
   const skills = builtinNames(from).map((name) => {
     const src = path.join(from, name);
     const want = hashSkill(src);
     const head = parseSkillHead(readFileSync(path.join(src, "SKILL.md"), "utf8").slice(0, 8192));
-    return { name, description: head.description ?? "", state: worst(roots.map((r) => stateOf(path.join(r, name), want))) };
+    return { name, description: head.description ?? "", state: worst(roots.map((r) => stateOf(path.join(r, name), want))), same: same[name] ?? [] };
   });
   const tilde = (p: string) => (p.startsWith(home + path.sep) ? "~" + p.slice(home.length) : p);
   return { installed: skills.some((s) => s.state === "current" || s.state === "old" || s.state === "edited"), skills, roots: roots.map(tilde) };
 }
 
-export function installBuiltin(home = os.homedir(), from = BUILTIN_DIR, onlyInstalled = false): string[] {
+export function installBuiltin(home = os.homedir(), from = BUILTIN_DIR, onlyInstalled = false, only?: readonly string[]): string[] {
   const skipped: string[] = [];
   for (const name of builtinNames(from)) {
+    if (only && !only.includes(name)) continue;
     const src = path.join(from, name);
     const want = hashSkill(src);
     for (const root of builtinRoots(home)) {
@@ -93,9 +117,10 @@ export function installBuiltin(home = os.homedir(), from = BUILTIN_DIR, onlyInst
   return skipped;
 }
 
-export function removeBuiltin(home = os.homedir(), from = BUILTIN_DIR): string[] {
+export function removeBuiltin(home = os.homedir(), from = BUILTIN_DIR, only?: readonly string[]): string[] {
   const kept: string[] = [];
   for (const name of builtinNames(from)) {
+    if (only && !only.includes(name)) continue;
     for (const root of builtinRoots(home)) {
       const target = path.join(root, name);
       if (!existsSync(target)) continue;
