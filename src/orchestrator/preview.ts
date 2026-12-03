@@ -5,6 +5,8 @@ import path from "node:path";
 
 const proxies = new Map<number, Promise<number>>();
 const proxyPorts = new Set<number>();
+export const PROXY_FIRST = 47100;
+export const PROXY_LAST = 47199;
 const DROP = new Set(["x-frame-options", "content-security-policy", "content-security-policy-report-only"]);
 
 export function validPort(v: unknown): number {
@@ -56,12 +58,14 @@ export function previewProxy(target: number, own: number[] = []): Promise<number
       up.on("error", () => socket.destroy());
       socket.on("error", () => up.destroy());
     });
-    server.on("error", (err) => { proxies.delete(target); reject(err); });
-    server.listen(0, "127.0.0.1", () => {
-      const a = server.address();
-      if (a && typeof a === "object") { proxyPorts.add(a.port); resolve(a.port); }
-      else reject(new Error("The preview did not start."));
+    let at = PROXY_FIRST;
+    server.on("error", (err: NodeJS.ErrnoException) => {
+      if (err.code === "EADDRINUSE" && at < PROXY_LAST) { at++; server.listen(at, "127.0.0.1"); return; }
+      proxies.delete(target);
+      reject(err.code === "EADDRINUSE" ? new Error("No free preview port. Restart Podyum.") : err);
     });
+    server.on("listening", () => { proxyPorts.add(at); resolve(at); });
+    server.listen(at, "127.0.0.1");
     server.unref();
   });
   proxies.set(target, started);

@@ -223,7 +223,7 @@ fn is_own_page(url: &Url, port: u16) -> bool {
         "tauri" | "about" => true,
         "http" | "https" => match url.host_str() {
             Some("tauri.localhost") => true,
-            Some("127.0.0.1") | Some("localhost") => url.port() == Some(port),
+            Some("127.0.0.1") | Some("localhost") => url.port().is_some_and(|p| p == port || (47100..=47199).contains(&p)),
             _ => false,
         },
         _ => false,
