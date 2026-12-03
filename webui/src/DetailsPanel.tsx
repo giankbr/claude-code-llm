@@ -193,7 +193,28 @@ function Checkpoints({ id, busy }: { id: string; busy: boolean }) {
 const CHECK = { pass: "var(--success)", fail: "var(--destructive)", pending: "var(--warning)", skipped: "var(--mfg)" } as const;
 
 function History({ id }: { id: string }) {
-  const toast = useStore().toast;
+  const store = useStore();
+  const toast = store.toast;
+  const meta = store.sessions.find((m) => m.id === id);
+  const [watching, setWatching] = useState(false);
+  const watch = async (on: boolean) => {
+    setWatching(true);
+    try { await api.watchPr(id, on); store.reload(); toast(on ? "Watching. The agent is told when a check fails or someone comments." : "Stopped watching."); }
+    catch (e) { toast(e instanceof Error ? e.message : "Could not change the watch."); }
+    finally { setWatching(false); }
+  };
+  // Hand the failed checks and the comments to the thread's agent as a message.
+  const sendToAgent = async () => {
+    const p = pr?.pr; if (!p) return;
+    const failed = p.checks.filter((c) => c.status === "fail");
+    const talk = (p.feedback ?? []).slice(-10);
+    const parts = [`Pull request #${p.number} (${p.url}).`];
+    if (failed.length) parts.push("Failed checks:\n" + failed.map((c) => `- ${c.name}${c.url ? ` (${c.url})` : ""}`).join("\n"));
+    if (talk.length) parts.push("Comments and reviews:\n" + talk.map((t) => `- ${t.author}${t.state ? ` (${t.state})` : ""}: ${t.body || "(no text)"}`).join("\n"));
+    parts.push("Fix what is valid, then commit and push to the same branch. Say briefly what you left as it is and why.");
+    try { await api.prompt(id, parts.join("\n\n")); toast("Sent to the agent."); }
+    catch (e) { toast(e instanceof Error ? e.message : "Could not send it."); }
+  };
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [pr, setPr] = useState<PrDetails | null>(null);
   const [merging, setMerging] = useState(false);
@@ -219,6 +240,22 @@ function History({ id }: { id: string }) {
               {p.checks.map((c) => <span key={c.name} style={{ fontSize: 11, color: CHECK[c.status] }} title={c.name}>● {c.name}</span>)}
             </div>}
           </a>
+          {(p.feedback ?? []).length > 0 && (
+            <div className="prtalk">
+              {(p.feedback ?? []).slice(-6).map((t, i) => (
+                <div key={i} className="prtalk-i">
+                  <div className="prtalk-h"><b>{t.author}</b>{t.state && <span className={"prst " + t.state.replace(/ /g, "-")}>{t.state}</span>}<span className="sp" />{t.ts ? rel(t.ts) : ""}</div>
+                  {t.body && <div className="prtalk-b">{t.body}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+          {p.state.toLowerCase() === "open" && (
+            <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+              <button className="pill" style={{ background: "var(--muted)", flex: 1 }} disabled={!(p.checks.some((c) => c.status === "fail") || (p.feedback ?? []).length)} title="Give the failed checks and the comments to this thread's agent" onClick={sendToAgent}><Icon.chat /> Send to agent</button>
+              <button className={"pill" + (meta?.prWatch ? " on" : "")} style={{ background: "var(--muted)", flex: 1 }} disabled={watching} title="Every two minutes, tell the agent about new failed checks and new comments" onClick={() => watch(!meta?.prWatch)}>{meta?.prWatch ? <><Icon.check /> Watching</> : <><Icon.eye /> Watch</>}</button>
+            </div>
+          )}
           {canMerge && (
             <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
               <button className="send" style={{ width: "auto", padding: "0 12px", fontSize: 12.5, flex: 1 }} disabled={merging} onClick={() => merge("squash")}>

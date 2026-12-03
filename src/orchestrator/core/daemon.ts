@@ -136,6 +136,10 @@ class Daemon {
         return;
       }
 
+      case "watchPr":
+        await this.manager.watchPr(req.sessionId, req.on);
+        return ok();
+
       case "mcpOff":
         this.manager.mcpOff(req.sessionId, req.off);
         return ok();

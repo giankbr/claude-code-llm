@@ -14,6 +14,8 @@ import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMa
 import os from "node:os";
 import { parseLimits } from "./limits.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
+import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
+import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
 import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
@@ -81,6 +83,8 @@ export class SessionManager {
     this.loadStored();
     // Automations are looked at twice a minute; the timer never keeps the daemon alive.
     setInterval(() => void this.runDueAutomations(), 30_000).unref();
+    // Watched pull requests are looked at every two minutes.
+    setInterval(() => void this.lookAtPullRequests(), 120_000).unref();
   }
 
   /** Bring back the sessions of earlier daemon runs as dormant sessions. One bad file never stops the rest. */
@@ -128,6 +132,7 @@ export class SessionManager {
         renamed: meta.renamed,
         pinned: meta.pinned,
         mcpOff: meta.mcpOff,
+        prWatch: meta.prWatch,
         archived: meta.archived,
       },
     });
@@ -361,6 +366,44 @@ export class SessionManager {
       mcpServers: this.mcpServers,
       checkpoint: takeCheckpoint,
     });
+  }
+
+  // ---- watched pull requests -----------------------------------------------------
+
+  private prLooking = false;
+
+  /** Start or stop watching a thread's pull request. Starting needs one to exist. */
+  async watchPr(id: string, on: unknown): Promise<void> {
+    const session = this.acp(id);
+    if (on !== true) { session.setPrWatch(undefined); return; }
+    const r = await prDetails(session.cwd);
+    if (!r.pr) throw new Error(r.reason || "This thread's branch has no pull request.");
+    session.setPrWatch(firstSeen(r.pr, Date.now()));
+    session.thread.notice("info", `Watching pull request #${r.pr.number}. ${session.agent} is told when a check fails or someone comments.`);
+  }
+
+  private async lookAtPullRequests(): Promise<void> {
+    if (this.prLooking) return;
+    this.prLooking = true;
+    try {
+      for (const s of this.sessions.values()) {
+        if (!(s instanceof AcpSession) || !s.prWatch || s.thread.activeTurn) continue;
+        const r = await prDetails(s.cwd).catch(() => undefined);
+        if (!r?.pr || !s.prWatch) continue; // gh failed, or the watch stopped meanwhile: try again next time
+        if (r.pr.state.toLowerCase() !== "open") {
+          s.setPrWatch(undefined);
+          s.thread.notice("info", `Stopped watching pull request #${r.pr.number}: it is ${r.pr.state.toLowerCase()}.`);
+          continue;
+        }
+        const { news, seen } = prNews(r.pr, s.prWatch);
+        s.setPrWatch(seen);
+        if (news && this.sessions.get(s.id) === s) {
+          try { s.prompt(prNewsPrompt(r.pr, news)); } catch (err) { s.thread.notice("info", `Could not tell ${s.agent} about the pull request: ${err instanceof Error ? err.message : err}`); }
+        }
+      }
+    } finally {
+      this.prLooking = false;
+    }
   }
 
   // ---- automations ------------------------------------------------------------------

@@ -474,6 +474,11 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       await daemon({ type: "rename", sessionId: str(body.id, "id"), name: body.name });
       return json(res, 200, { ok: true });
     }
+    if (post && pathname === "/api/thread/watch") {
+      const body = await readJson(req);
+      await daemon({ type: "watchPr", sessionId: str(body.id, "id"), on: body.on === true });
+      return json(res, 200, { ok: true });
+    }
     if (post && pathname === "/api/thread/mcp") {
       const body = await readJson(req);
       if (!Array.isArray(body.off) || body.off.some((x: unknown) => typeof x !== "string")) throw new HttpError(400, "off must be a list of server ids");

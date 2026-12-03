@@ -90,6 +90,8 @@ export type SessionMeta = {
   pinned?: boolean;
   /** Ids of the user's MCP servers this thread does not get. */
   mcpOff?: string[];
+  /** The thread's pull request is watched. */
+  prWatch?: boolean;
   /** The user archived this thread; clients hide it until a new message un-archives it. */
   archived?: boolean;
   /** acp: this session works for, or continues, another thread. */
@@ -297,6 +299,8 @@ export type Request =
   | { id: string; type: "flag"; sessionId: string; pinned?: boolean; archived?: boolean }
   /** The ids of the user's MCP servers this thread goes without. */
   | { id: string; type: "mcpOff"; sessionId: string; off: string[] }
+  /** Watch the thread's pull request: the agent is told when a check fails or someone comments. */
+  | { id: string; type: "watchPr"; sessionId: string; on: boolean }
   /** Faithfully rendered current screen (emulator), for previews. */
   | { id: string; type: "screen"; sessionId: string }
   | { id: string; type: "send"; sessionId: string; data: string; enter?: boolean }

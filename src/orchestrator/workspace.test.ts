@@ -462,10 +462,11 @@ describe("pull request", () => {
           { name: "deploy/preview", status: "pending", url: "https://deploy.example/3" },
           { name: "legacy", status: "fail" },
         ],
+        feedback: [],
       },
     });
     const log = fs.readFileSync(gh + ".log", "utf8");
-    expect(log).toMatch(/^pr view --json number,url,title,state,isDraft,baseRefName,headRefName,mergeable,statusCheckRollup\n$/);
+    expect(log).toMatch(/^pr view --json number,url,title,state,isDraft,baseRefName,headRefName,mergeable,statusCheckRollup,comments,reviews\n$/);
   });
 
   test("no pull request, gh missing, signed out, no remote, no repository, junk", async () => {
@@ -519,7 +520,16 @@ describe("pull request", () => {
     expect(parsePrDetails("[]")).toBeNull();
     expect(parsePrDetails('{"number":"1","url":"https://x/pull/1"}')).toBeNull();
     expect(parsePrDetails('{"number":1,"url":"file:///etc/passwd"}')).toBeNull();
-    expect(parsePrDetails('{"number":1,"url":"https://x/pull/1"}')).toEqual({ number: 1, url: "https://x/pull/1", title: "", state: "", draft: false, base: "", head: "", checks: [] });
+    expect(parsePrDetails('{"number":1,"url":"https://x/pull/1"}')).toEqual({ number: 1, url: "https://x/pull/1", title: "", state: "", draft: false, base: "", head: "", checks: [], feedback: [] });
+    const withTalk = parsePrDetails(JSON.stringify({
+      number: 2, url: "https://x/pull/2",
+      comments: [{ author: { login: "ana" }, body: "please add a test", createdAt: "2026-01-02T00:00:00Z" }, { author: { login: "bot" }, body: "  ", createdAt: "2026-01-01T00:00:00Z" }],
+      reviews: [{ author: { login: "bo" }, body: "", state: "CHANGES_REQUESTED", submittedAt: "2026-01-01T00:00:00Z" }, { author: { login: "cy" }, body: "", state: "COMMENTED", submittedAt: "2026-01-03T00:00:00Z" }],
+    }));
+    expect(withTalk?.feedback).toEqual([
+      { author: "bo", body: "", ts: Date.parse("2026-01-01T00:00:00Z"), kind: "review", state: "changes requested" },
+      { author: "ana", body: "please add a test", ts: Date.parse("2026-01-02T00:00:00Z"), kind: "comment" },
+    ]);
   });
 });
 

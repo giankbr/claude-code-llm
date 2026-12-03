@@ -37,6 +37,8 @@ export type StoredMeta = {
   pinned?: boolean;
   /** Ids of the user's MCP servers this thread does not get. */
   mcpOff?: string[];
+  /** The pull request is watched; what the watch has seen. */
+  prWatch?: { failed: string[]; since: number };
   archived?: boolean;
   parentId?: string;
   git?: GitInfo;
@@ -102,6 +104,10 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (typeof m.name === "string" && m.name) meta.name = m.name;
   if (m.renamed === true) meta.renamed = true;
   if (m.pinned === true) meta.pinned = true;
+  if (m.prWatch && typeof m.prWatch === "object") {
+    const w = m.prWatch as Record<string, unknown>;
+    meta.prWatch = { failed: Array.isArray(w.failed) ? w.failed.filter((x): x is string => typeof x === "string") : [], since: typeof w.since === "number" ? w.since : 0 };
+  }
   if (Array.isArray(m.mcpOff)) { const off = m.mcpOff.filter((x): x is string => typeof x === "string" && !!x); if (off.length) meta.mcpOff = off; }
   if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;

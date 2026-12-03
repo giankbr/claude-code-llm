@@ -22,7 +22,12 @@ export type PrInfo = {
   head: string;
   mergeable?: string;
   checks: PrCheck[];
+  /** Comments and reviews with text, oldest first, at most the last 30. */
+  feedback: PrFeedback[];
 };
+
+/** A comment on the pull request, or a review ("approved", "changes requested", "commented"). */
+export type PrFeedback = { author: string; body: string; ts: number; kind: "comment" | "review"; state?: string };
 
 export type PrDetails = { pr: PrInfo };
 export type NoPr = { pr: null; reason?: string };
@@ -142,7 +147,23 @@ export async function gitLog(cwd: string, opts: { limit?: unknown; q?: unknown }
 
 // ---------------------------------------------------------------- pull request
 
-const PR_FIELDS = "number,url,title,state,isDraft,baseRefName,headRefName,mergeable,statusCheckRollup";
+const PR_FIELDS = "number,url,title,state,isDraft,baseRefName,headRefName,mergeable,statusCheckRollup,comments,reviews";
+const FEEDBACK_MAX = 30;
+const FEEDBACK_BODY_MAX = 4000;
+
+function parseFeedback(raw: unknown, kind: PrFeedback["kind"]): PrFeedback | null {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as Record<string, unknown>;
+  const body = str(c.body).trim();
+  const state = str(c.state).toUpperCase();
+  // A review without text still says something when it approves or asks for changes.
+  if (!body && !(kind === "review" && (state === "APPROVED" || state === "CHANGES_REQUESTED"))) return null;
+  const ts = Date.parse(str(c.submittedAt) || str(c.createdAt));
+  const author = c.author && typeof c.author === "object" ? str((c.author as Record<string, unknown>).login) : "";
+  const out: PrFeedback = { author: author || "someone", body: body.length > FEEDBACK_BODY_MAX ? body.slice(0, FEEDBACK_BODY_MAX) + " …" : body, ts: Number.isFinite(ts) ? ts : 0, kind };
+  if (kind === "review" && state) out.state = state.toLowerCase().replace(/_/g, " ");
+  return out;
+}
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -187,6 +208,10 @@ export function parsePrDetails(out: string): PrInfo | null {
     base: str(j.baseRefName),
     head: str(j.headRefName),
     checks: (Array.isArray(j.statusCheckRollup) ? j.statusCheckRollup : []).map(parseCheck).filter((c): c is PrCheck => c !== null),
+    feedback: [
+      ...(Array.isArray(j.comments) ? j.comments : []).map((c) => parseFeedback(c, "comment")),
+      ...(Array.isArray(j.reviews) ? j.reviews : []).map((c) => parseFeedback(c, "review")),
+    ].filter((f): f is PrFeedback => f !== null).sort((a, b) => a.ts - b.ts).slice(-FEEDBACK_MAX),
   };
   if (str(j.mergeable)) pr.mergeable = str(j.mergeable);
   return pr;

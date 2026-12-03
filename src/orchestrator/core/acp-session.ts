@@ -10,6 +10,7 @@ import { resolveMcpServers } from "../settings.ts";
 import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { RESULT_MAX, clip, firstUserText, lastAgentText, matchOption } from "./roles.ts";
+import type { PrSeen } from "./prwatch.ts";
 
 export { Thread } from "./thread.ts";
 
@@ -68,6 +69,7 @@ export type AcpSessionSpec = {
     /** The user pinned/archived this thread. */
     pinned?: boolean;
     mcpOff?: string[];
+    prWatch?: PrSeen;
     archived?: boolean;
   };
 };
@@ -152,6 +154,8 @@ export class AcpSession extends EventEmitter {
   pinned?: boolean;
   /** Ids of the user's MCP servers this thread does not get. */
   mcpOff?: string[];
+  /** The pull request of this thread is watched; what the watch has seen so far (empty until its first look). */
+  prWatch?: PrSeen;
   /** The running agent can open its session again in a new process. */
   private canRestore = false;
   archived?: boolean;
@@ -207,6 +211,7 @@ export class AcpSession extends EventEmitter {
       this.renamed = !!restored.renamed;
       this.pinned = restored.pinned || undefined;
       this.mcpOff = restored.mcpOff?.length ? [...restored.mcpOff] : undefined;
+      this.prWatch = restored.prWatch;
       this.archived = restored.archived || undefined;
       this.run.over = true;
       return;
@@ -539,6 +544,12 @@ export class AcpSession extends EventEmitter {
     this.emit("change");
   }
 
+  /** Start or stop watching the pull request, or record what the watch has seen. */
+  setPrWatch(seen: PrSeen | undefined): void {
+    this.prWatch = seen;
+    this.emit("change");
+  }
+
   flag(pinned?: boolean, archived?: boolean): void {
     if (pinned !== undefined) this.pinned = pinned || undefined;
     if (archived !== undefined) this.archived = archived || undefined;
@@ -646,6 +657,7 @@ export class AcpSession extends EventEmitter {
       resumable: this.resumable,
       ...(this.pinned ? { pinned: true } : {}),
       ...(this.mcpOff ? { mcpOff: this.mcpOff } : {}),
+      ...(this.prWatch ? { prWatch: true } : {}),
       ...(this.archived ? { archived: true } : {}),
       ...(this.task ? { task: this.taskInfo(this.task) } : {}),
     };
@@ -671,6 +683,7 @@ export class AcpSession extends EventEmitter {
     if (this.renamed) meta.renamed = true;
     if (this.pinned) meta.pinned = true;
     if (this.mcpOff) meta.mcpOff = this.mcpOff;
+    if (this.prWatch) meta.prWatch = this.prWatch;
     if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;
     if (this.git) meta.git = this.git;

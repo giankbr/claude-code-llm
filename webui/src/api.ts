@@ -16,6 +16,7 @@ export type SessionMeta = {
   resumable?: boolean;
   pinned?: boolean;
   mcpOff?: string[];
+  prWatch?: boolean;
   archived?: boolean;
   attachedTo?: string;
   activeTurn?: boolean;
@@ -126,7 +127,7 @@ export type Worktree = { path: string; branch?: string; main: boolean };
 export type Branches = { isRepo: boolean; current?: string; branches: Branch[]; worktrees: Worktree[] };
 
 export type Commit = { sha: string; short: string; subject: string; author: string; ts: number; refs: string[] };
-export type PrDetails = { pr: { number: number; url: string; title: string; state: string; draft: boolean; base: string; head: string; mergeable?: string; checks: { name: string; status: "pass" | "fail" | "pending" | "skipped"; url?: string }[] } | null; reason?: string };
+export type PrDetails = { pr: { number: number; url: string; title: string; state: string; draft: boolean; base: string; head: string; mergeable?: string; feedback?: { author: string; body: string; ts: number; kind: "comment" | "review"; state?: string }[]; checks: { name: string; status: "pass" | "fail" | "pending" | "skipped"; url?: string }[] } | null; reason?: string };
 
 class ApiError extends Error {
   status: number;
@@ -177,6 +178,7 @@ export const api = {
   remove: (id: string) => req<{ ok: true }>("POST", "/api/remove", { id }),
   rename: (id: string, name: string) => req<{ ok: true }>("POST", "/api/rename", { id, name }),
   unqueue: (id: string, queueId: string) => req<{ ok: true }>("POST", "/api/unqueue", { id, queueId }),
+  watchPr: (id: string, on: boolean) => req<{ ok: true }>("POST", "/api/thread/watch", { id, on }),
   threadMcp: (id: string, off: string[]) => req<{ ok: true }>("POST", "/api/thread/mcp", { id, off }),
   flag: (id: string, b: { pinned?: boolean; archived?: boolean }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
   files: (id: string, q: string) => req<{ files: string[] }>("GET", "/api/files" + qs({ id, q })),

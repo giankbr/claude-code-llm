@@ -511,3 +511,8 @@ A prompt an agent is given on a schedule, in a new thread each time. Kept in `<s
 - `GET /api/automations` → `{ automations }`. `POST /api/automations` with an automation adds it (no `id`) or changes it (with `id`); run records are the daemon's and cannot be set. At most 20.
 - `POST /api/automations/remove { id }` → `{ ok: true }`. `POST /api/automations/run { id }` → `SessionMeta` of the thread it started.
 - A run starts nothing while the automation's last thread is still in a turn. A run that cannot start (folder gone, agent missing) records `lastError`.
+
+## Pull request feedback and watching
+
+- `GET /api/git/pr` also gives `pr.feedback`: comments and reviews with text (or that approve or ask for changes), oldest first, at most 30. `{ author, body, ts, kind: "comment" | "review", state? }`, `state` such as "approved", "changes requested". Line comments on the diff are not included.
+- `POST /api/thread/watch { id, on }` → `{ ok: true }`. On: the thread's branch must have a pull request (400 with the reason otherwise); what is there already is not news. Every two minutes the daemon looks at each watched pull request of a thread that is not in a turn; a newly failing check or a new comment or review is sent to the thread's agent as a message. A pull request that is no longer open stops the watch. `SessionMeta.prWatch` is true while watching; it is stored with the thread.
