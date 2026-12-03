@@ -170,6 +170,12 @@ class Daemon {
       case "prompt":
         return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images, req.role));
 
+      case "claudeHistory":
+        return ok(await this.manager.claudeHistory());
+
+      case "importClaude":
+        return ok((await this.manager.importClaude(req.sessionId)).meta());
+
       case "limits":
         return ok(await this.manager.limits(req.refresh === true));
 

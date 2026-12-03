@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { ClaudeConversation, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -89,6 +89,57 @@ function FoundServers({ added }: { added: McpServer[] }) {
           );
         })}
       </div>
+    </>
+  );
+}
+
+// Conversations of the Claude CLI on this machine: one click makes one a thread that can be continued.
+function ImportSection({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const [list, setList] = useState<ClaudeConversation[] | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => { api.claudeHistory().then((r) => setList(r.conversations), (e) => setErr(e instanceof Error ? e.message : "Could not read the Claude CLI conversations.")); }, []);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return (list ?? []).filter((c) => words.every((w) => (c.title + " " + c.cwd).toLowerCase().includes(w)));
+  }, [list, q]);
+  const open = (id: string) => { s.openSession(id); onClose(); };
+  const bring = (c: ClaudeConversation) => {
+    setBusy(c.sessionId);
+    api.importClaude(c.sessionId).then((m) => { s.reload(); open(m.id); }, (e) => s.toast(e instanceof Error ? e.message : "Could not import it.")).finally(() => setBusy(""));
+  };
+  const ago = (t: number) => {
+    const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+  };
+  const size = (b: number) => (b < 1_000_000 ? `${Math.max(1, Math.round(b / 1000))} KB` : `${(b / 1_000_000).toFixed(1)} MB`);
+  return (
+    <>
+      <p className="rolehint" style={{ marginTop: 0 }}>Conversations you had in the Claude CLI on this machine. Importing one makes a thread that shows what was said. Send a message there and Claude continues with the whole conversation. A long conversation uses a lot of your session limit when it wakes, so compact it first if you can.</p>
+      {err && <div className="notice" style={{ padding: 10 }}>{err}</div>}
+      {!list && !err && <div className="rolehint">Reading the Claude CLI logs…</div>}
+      {list && !list.length && <div className="rolehint">No Claude CLI conversations were found on this machine.</div>}
+      {list && list.length > 0 && (
+        <>
+          <input placeholder="Filter by text or folder" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%", height: 32, border: "1px solid var(--border)", borderRadius: 7, background: "var(--box)", color: "var(--fg)", padding: "0 10px", fontSize: 13, marginBottom: 10 }} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {shown.map((c) => (
+              <div key={c.sessionId} className="foundmcp">
+                <Icon.chat />
+                <div className="fm-t">
+                  <div className="fm-n"><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title}</span></div>
+                  <code>{c.cwd} · {ago(c.updatedAt)} · {size(c.size)}</code>
+                </div>
+                {c.threadId ? <button className="btn sm" onClick={() => open(c.threadId!)}>Open</button>
+                  : <button className="btn sm" disabled={!!busy} onClick={() => bring(c)}>{busy === c.sessionId ? "Importing…" : "Import"}</button>}
+              </div>
+            ))}
+            {!shown.length && <div className="rolehint">Nothing matches.</div>}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -676,13 +727,14 @@ function UsageSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "skills" | "notifications" | "mcp";
+type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "agents", label: "Agents", icon: "spark" },
   { id: "usage", label: "Usage", icon: "history" },
+  { id: "import", label: "Import", icon: "chat" },
   { id: "skills", label: "Skills", icon: "file" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "mcp", label: "MCP servers", icon: "server" },
@@ -756,6 +808,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             )}
             {sec === "agents" && <AgentsSection />}
             {sec === "usage" && <UsageSection />}
+            {sec === "import" && <ImportSection onClose={onClose} />}
             {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
               <>

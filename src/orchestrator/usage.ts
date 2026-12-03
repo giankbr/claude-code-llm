@@ -105,7 +105,7 @@ export function summarise(lines: Iterable<UsageLine>, now: number, home = os.hom
 }
 
 /** Every Claude config folder's `projects`, by real path (profiles often link to one shared folder). */
-async function logRoots(home: string): Promise<string[]> {
+export async function logRoots(home: string): Promise<string[]> {
   const roots = new Set<string>();
   let names: string[] = [];
   try { names = await readdir(home); } catch { /* unreadable home */ }

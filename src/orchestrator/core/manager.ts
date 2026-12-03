@@ -16,6 +16,7 @@ import { parseLimits } from "./limits.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 import { BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
+import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
 export const NAME_MAX = 120;
@@ -356,6 +357,51 @@ export class SessionManager {
       mcpServers: this.mcpServers,
       checkpoint: takeCheckpoint,
     });
+  }
+
+  // ---- conversations of the Claude CLI ---------------------------------------------
+
+  /** The thread that holds the agent session `acpSessionId`, if any. */
+  private threadHolding(acpSessionId: string): AcpSession | undefined {
+    for (const s of this.sessions.values()) {
+      if (s instanceof AcpSession && s.record().acpSessionId === acpSessionId) return s;
+    }
+    return undefined;
+  }
+
+  /** Recent conversations of the Claude CLI on this machine, each with the thread that already holds it. */
+  async claudeHistory(): Promise<ClaudeConversation[]> {
+    const list = await listClaudeConversations();
+    for (const c of list) {
+      const thread = this.threadHolding(c.sessionId);
+      if (thread) c.threadId = thread.id;
+    }
+    return list;
+  }
+
+  /**
+   * Bring a Claude CLI conversation in as a sleeping thread. It shows what was
+   * said; the first message sent wakes the agent, which opens its own session
+   * of that id and so has the whole conversation.
+   */
+  async importClaude(sessionId: unknown): Promise<AcpSession> {
+    if (typeof sessionId !== "string" || !sessionId) throw new Error("No conversation given");
+    const have = this.threadHolding(sessionId);
+    if (have) return have;
+    const log = await readClaudeConversation(sessionId);
+    if (!log || !log.items.length) throw new Error("That conversation was not found in the Claude CLI logs.");
+    if (!log.cwd || !existsSync(log.cwd)) throw new Error(`The folder of that conversation is gone: ${log.cwd || "unknown"}.`);
+    const launch = await resolveAcpLaunch("claude");
+    const again = this.threadHolding(sessionId); // asked twice at once
+    if (again) return again;
+    const last = log.items[log.items.length - 1]!;
+    const session = this.restore({
+      meta: { id: this.nextId(), agent: "claude", command: launch.command, args: launch.args, cwd: log.cwd, name: log.title || undefined, createdAt: log.firstAt || Date.now(), lastDataAt: log.lastAt || undefined, exitCode: 0 },
+      acpSessionId: sessionId,
+      thread: { rev: last.rev, seq: last.rev, items: log.items, configOptions: [], queue: [], commands: [], toolIds: [] },
+    });
+    this.adopt(session);
+    return session;
   }
 
   // ---- plan limits ---------------------------------------------------------------

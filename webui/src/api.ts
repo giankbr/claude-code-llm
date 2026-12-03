@@ -26,6 +26,9 @@ export type SessionMeta = {
   task?: { of: string; kind: "delegate" | "review" | "handoff"; role?: string; ask?: string; result?: string };
 };
 /** A session a role runs for a thread: shown inside that thread, not as a thread. */
+/** A conversation of the Claude CLI on this machine that can be brought in as a thread. */
+export type ClaudeConversation = { sessionId: string; cwd: string; title: string; updatedAt: number; size: number; threadId?: string };
+
 export const isRoleTask = (m: SessionMeta) => !!m.task && m.task.kind !== "handoff";
 
 export type Role = { id: string; name: string; agent: string; model?: string; instructions?: string; when?: string };
@@ -144,6 +147,8 @@ export const api = {
   limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
+  claudeHistory: () => req<{ conversations: ClaudeConversation[] }>("GET", "/api/history/claude"),
+  importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),
   usage: () => req<UsageReport>("GET", "/api/usage"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),

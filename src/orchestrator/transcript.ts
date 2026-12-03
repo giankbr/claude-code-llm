@@ -35,7 +35,7 @@ type Entry = {
 };
 
 /** Text Claude Code injects on the user's side that the user never typed. */
-function isInjected(text: string): boolean {
+export function isInjected(text: string): boolean {
   return /^\s*<(command-|local-command-|system-reminder|task-notification|podyum\b|maestro\b)/.test(text);
 }
 

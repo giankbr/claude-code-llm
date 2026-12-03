@@ -313,6 +313,10 @@ export type Request =
   | { id: string; type: "handoff"; sessionId: string; agent: string; /** Model to select in the new thread. */ model?: string }
   /** Plan limits of every Claude account, asked from the agents themselves. Kept for three minutes unless `refresh`. */
   | { id: string; type: "limits"; refresh?: boolean }
+  /** Recent conversations of the Claude CLI on this machine. */
+  | { id: string; type: "claudeHistory" }
+  /** Bring one of them in as a thread. `sessionId` is the Claude CLI's id of the conversation. */
+  | { id: string; type: "importClaude"; sessionId: string }
   /** → SessionMeta of the thread's helper terminal: the running one, else a new shell. */
   | { id: string; type: "terminal"; sessionId: string }
   /** → SessionMeta of a brand-new helper terminal for the thread (always a new shell). */

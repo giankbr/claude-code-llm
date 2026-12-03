@@ -17,6 +17,7 @@ import { handleGitRoute } from "./gitapi.ts";
 import { checkPromptImages, ImageInputError } from "./core/images.ts";
 import type { AgentInfo, Event, PlanUsage, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { listFonts } from "./fonts.ts";
+import type { ClaudeConversation } from "./claudehistory.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
@@ -275,6 +276,13 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (get && pathname === "/api/usage/limits") {
       return json(res, 200, { accounts: await daemon<PlanUsage[]>({ type: "limits", refresh: url.searchParams.get("refresh") === "1" }) });
+    }
+    if (get && pathname === "/api/history/claude") {
+      return json(res, 200, { conversations: await daemon<ClaudeConversation[]>({ type: "claudeHistory" }) });
+    }
+    if (post && pathname === "/api/history/claude/import") {
+      const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "importClaude", sessionId: str(body.sessionId, "sessionId") }));
     }
     if (get && pathname === "/api/mcp/found") {
       // MCP servers the agent CLIs already have configured (names and commands only).
