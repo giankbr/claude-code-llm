@@ -478,7 +478,7 @@ export class SessionManager {
    * gets the conversation with the user's next message. The old thread is
    * stopped and archived.
    */
-  async handoff(id: string, agent: unknown): Promise<AcpSession> {
+  async handoff(id: string, agent: unknown, model?: unknown): Promise<AcpSession> {
     const old = this.acp(id);
     if (typeof agent !== "string" || !agent) throw new Error("No agent given");
     if (old.task && old.task.kind !== "handoff") throw new Error("Switch the agent in the thread this session works for");
@@ -486,7 +486,7 @@ export class SessionManager {
     const meta = old.meta();
     const next = await this.spawnAcp(
       { agent, cwd: old.cwd, git: old.git, name: meta.title || meta.name, transport: "acp" },
-      { task: { of: old.id, kind: "handoff" }, preface: handoffPreface(old.agent, old.thread.items) }
+      { task: { of: old.id, kind: "handoff" }, preface: handoffPreface(old.agent, old.thread.items), model: typeof model === "string" && model ? model : undefined }
     );
     next.thread.notice("info", `Continued from ${old.agent} (${old.id}). ${next.agent} gets the conversation so far with your next message.`);
     this.adopt(next);

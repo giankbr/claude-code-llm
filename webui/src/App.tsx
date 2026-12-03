@@ -221,10 +221,10 @@ function Main() {
   const picked = tab?.sessionId ? roleBy[tab.sessionId] : undefined;
   const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
-  const switchAgent = async (agent: string) => {
+  const switchAgent = async (agent: string, model?: string) => {
     if (!tab?.sessionId || agent === s.agentFor(meta?.agent)) return;
     try {
-      const next = await api.handoff(tab.sessionId, agent);
+      const next = await api.handoff(tab.sessionId, agent, model);
       s.retarget(tab.key, next.id);
       s.reload();
       s.toast(`Now with ${s.agents.find((a) => a.id === agent)?.name ?? agent}. It gets the conversation with your next message.`);

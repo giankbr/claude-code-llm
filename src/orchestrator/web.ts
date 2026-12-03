@@ -423,7 +423,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (post && pathname === "/api/handoff") {
       const body = await readJson(req);
-      return json(res, 200, await daemon<SessionMeta>({ type: "handoff", sessionId: str(body.id, "id"), agent: str(body.agent, "agent") }));
+      return json(res, 200, await daemon<SessionMeta>({ type: "handoff", sessionId: str(body.id, "id"), agent: str(body.agent, "agent"), model: typeof body.model === "string" && body.model ? body.model.slice(0, 120) : undefined }));
     }
     if (post && pathname === "/api/unqueue") {
       const body = await readJson(req);
