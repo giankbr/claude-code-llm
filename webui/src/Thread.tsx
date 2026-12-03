@@ -10,13 +10,14 @@ function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const stWord = it.status === "in_progress" ? "running" : it.status === "pending" ? "…" : it.status === "failed" ? "failed" : "";
   const body = it.content.map((c) => c.type === "text" ? c.text : `--- ${c.path}\n${c.newText}`).join("\n");
   return (
-    <div className="tool">
+    <div className={"tool" + (open ? " open" : "")}>
       <div className="tool-h" onClick={() => setOpen((v) => !v)}>
         <span className="ti"><Icon.terminal /></span>
-        <span style={{ whiteSpace: "nowrap" }}>{it.title}</span>
+        <span className="tt">{it.title}</span>
         {it.detail && <span className="det">{it.detail}</span>}
         {it.diffStat && <span className="det" style={{ color: "var(--diff-added)" }}>+{it.diffStat.added} <span style={{ color: "var(--diff-removed)" }}>-{it.diffStat.removed}</span></span>}
         <span className="st">{stWord}</span>
+        {body && <Icon.chevron className={"tchev" + (open ? " flip" : "")} />}
       </div>
       {open && body && <div className="tool-b">{body}</div>}
     </div>
@@ -30,12 +31,12 @@ function Item({ it, sessionId }: { it: ThreadItem; sessionId: string }) {
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (
-    <div className="msg"><div className="tool"><div className="tool-b" style={{ fontFamily: "var(--fsans)" }}>
+    <div className="msg"><div className="tool card"><div className="tool-b" style={{ fontFamily: "var(--fsans)" }}>
       {it.entries.map((e, i) => <div key={i} style={{ opacity: e.status === "completed" ? .55 : 1 }}>{e.status === "completed" ? "✓" : e.status === "in_progress" ? "▸" : "○"} {e.content}</div>)}
     </div></div></div>
   );
   if (it.kind === "permission") return (
-    <div className="msg"><div className="tool"><div className="tool-h" style={{ cursor: "default" }}>{it.title}</div>
+    <div className="msg"><div className="tool card"><div className="tool-h" style={{ cursor: "default" }}>{it.title}</div>
       {!it.resolved && <div className="tool-b" style={{ display: "flex", gap: 8, fontFamily: "var(--fsans)" }}>
         {it.options.map((o) => <button key={o.optionId} className="pill" style={{ background: "var(--muted)" }} onClick={() => api.permission(sessionId, it.id, o.optionId)}>{o.name}</button>)}
       </div>}

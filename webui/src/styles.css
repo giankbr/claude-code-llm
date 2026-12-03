@@ -134,7 +134,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 
 /* transcript — wide and left-aligned like Troupe, not a narrow centred column */
 .body { overflow: auto; min-height: 0; position: relative; }
-.thread { max-width: 1040px; margin: 0; padding: 22px 40px 28px; display: flex; flex-direction: column; gap: 18px; }
+.thread { max-width: 768px; margin: 0 auto; padding: 24px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
 .msg { display: flex; flex-direction: column; gap: 6px; }
 .msg.user { align-items: flex-end; }
 .bubble { background: var(--muted); border-radius: 16px; padding: 9px 15px; max-width: 80%; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -148,24 +148,49 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .md pre { background: var(--box); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; overflow: auto; font: 12.5px/1.6 var(--fmono); }
 .md code { font: .9em var(--fmono); }
 .md :not(pre) > code { background: rgba(var(--ink), .06); border-radius: 5px; padding: .1em .35em; }
+.md h2, .md h3, .md h4, .md h5, .md h6 { margin: 16px 0 8px; line-height: 1.3; font-weight: 650; }
+.md h2:first-child, .md h3:first-child, .md h4:first-child { margin-top: 0; }
+.md h2 { font-size: 1.22em; } .md h3 { font-size: 1.1em; } .md h4 { font-size: 1em; }
+.md h5, .md h6 { font-size: .92em; color: var(--fg2); }
+.md ul, .md ol { margin: 0 0 10px; padding-left: 22px; }
+.md li { margin: 3px 0; }
+.md li::marker { color: var(--mfg); }
+.md blockquote { margin: 0 0 10px; padding: 2px 0 2px 12px; border-left: 2px solid var(--border); color: var(--fg2); }
+.md hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+.md a { color: var(--primary); text-decoration: none; }
+.md a:hover { text-decoration: underline; }
+.md-table-wrap { overflow-x: auto; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; }
+.md-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.md-table th, .md-table td { text-align: left; padding: 7px 11px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.md-table thead th { background: var(--box); color: var(--fg2); font-weight: 600; font-size: 12px; }
+.md-table tr:last-child td { border-bottom: 0; }
+.md-table tbody tr:hover { background: rgba(var(--ink), .03); }
 .rowacts { display: flex; gap: 2px; color: var(--mfg); }
 .exited { display: flex; align-items: center; gap: 8px; color: var(--mfg); font-size: 13px; }
 
-/* a tool call item */
-.tool { border: 1px solid var(--border); border-radius: 9px; background: var(--card); overflow: hidden; }
-.tool-h { display: flex; align-items: center; gap: 9px; padding: 8px 11px; font-size: 13px; cursor: pointer; }
-.tool-h .ti { color: var(--mfg); display: grid; place-items: center; }
-.tool-h .ti svg { width: 15px; height: 15px; }
+/* a tool call item — borderless dense row (troupe/t3code style) */
+.tool { border: 0; background: transparent; }
+.tool-h { display: flex; align-items: center; gap: 8px; padding: 3px 7px; min-height: 28px; font-size: 12.5px; cursor: pointer; border-radius: 7px; }
+.tool-h:hover { background: var(--hover); }
+.tool-h .ti { color: var(--mfg); display: grid; place-items: center; flex: 0 0 auto; }
+.tool-h .ti svg { width: 14px; height: 14px; }
+.tool-h .tt { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; max-width: 60%; }
 .tool-h .det { color: var(--mfg); font-family: var(--fmono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool-h .st { margin-left: auto; font-size: 11px; color: var(--mfg); }
-.tool-b { border-top: 1px solid var(--border); padding: 8px 11px; font: 12.5px/1.6 var(--fmono); white-space: pre-wrap; overflow: auto; max-height: 320px; }
+.tool-h .st { margin-left: auto; font-size: 11px; color: var(--mfg); flex: 0 0 auto; }
+.tool-h .tchev { width: 13px; height: 13px; color: var(--mfg); flex: 0 0 auto; transition: transform .15s var(--ease-out); }
+.tool-h .st + .tchev { margin-left: 2px; }
+.tool-b { margin: 2px 0 4px 16px; border-left: 1px solid var(--border); padding: 4px 0 4px 12px; font: 12.5px/1.6 var(--fmono); white-space: pre-wrap; overflow: auto; max-height: 320px; color: var(--fg2); }
+.tool.card { border: 1px solid var(--border); border-radius: 9px; background: var(--card); overflow: hidden; }
+.tool.card .tool-h { border-radius: 0; }
+.tool.card .tool-h:hover { background: transparent; }
+.tool.card .tool-b { margin: 0; border-left: 0; border-top: 1px solid var(--border); padding: 8px 11px; color: inherit; }
 .notice { font-size: 13px; color: var(--mfg); padding: 2px 2px; }
 .notice.error { color: var(--destructive); }
 
 /* composer */
 .foot { position: relative; }
-.cwrap { max-width: 1040px; margin: 0; padding: 0 40px 14px; }
-.cbox { background: var(--box2); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-control); }
+.cwrap { max-width: 768px; margin: 0 auto; padding: 0 24px 12px; }
+.cbox { background: var(--box2); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-control); }
 .cbox:focus-within { border-color: var(--field-border); }
 .cbox textarea { width: 100%; border: 0; background: transparent; resize: none; padding: 14px 16px 2px; font-size: 15px; line-height: 23px; max-height: 40vh; display: block; }
 .cbox textarea::placeholder { color: var(--mfg); }
@@ -179,7 +204,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .send:hover { background: var(--primary-fill-hover); }
 .send:disabled { background: var(--muted); color: var(--mfg); cursor: default; }
 .send svg { width: 17px; height: 17px; }
-.cmeta { display: flex; align-items: center; gap: 8px; max-width: 1040px; margin: 0; padding: 0 42px 10px; color: var(--mfg); font-size: 12px; }
+.cmeta { display: flex; align-items: center; gap: 8px; max-width: 768px; margin: 0 auto; padding: 0 26px 10px; color: var(--mfg); font-size: 12px; }
 .cmeta .sp { flex: 1; }
 .cmeta .mbtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--mfg); cursor: pointer; font-size: 12px; border-radius: 6px; padding: 2px 6px; }
 .cmeta .mbtn:hover { background: var(--hover); color: var(--fg); }

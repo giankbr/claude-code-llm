@@ -106,6 +106,13 @@ export function Composer(props: {
             onClick={syncMention}
             placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : "Ask anything…  (/ for commands, @ for files)"}
             rows={props.mode === "launch" ? 2 : 1}
+            name="composer"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            data-1p-ignore
+            data-lpignore="true"
           />
           <div className="ctray">
             <button className="pill" title="Attach"><Icon.plus /></button>
