@@ -494,10 +494,25 @@ function PlanLimits() {
   const [busy, setBusy] = useState(false);
   const load = (force: boolean) => { setBusy(true); s.refreshLimits(force).finally(() => setBusy(false)); };
   useEffect(() => { load(false); }, []);
+  const [restarting, setRestarting] = useState(false);
+  const restart = () => {
+    setRestarting(true);
+    api.restartDaemon().then(() => { s.reload(); s.refreshAgents(); load(true); }, (e) => s.toast(e instanceof Error ? e.message : "Could not restart it.")).finally(() => setRestarting(false));
+  };
   return (
     <>
       <div className="shead" style={{ marginTop: 0 }}><span>Plan limits</span><button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Checking…" : "Refresh"}</button></div>
-      {!s.limits.length && <p className="rolehint">{busy ? "Asking each Claude account…" : "No Claude account found."}</p>}
+      {s.limitsError ? (
+        <div className="stale">
+          <p>{s.limitsError}</p>
+          {/older than this window/.test(s.limitsError) && (
+            <>
+              <p className="hint">Restarting stops any turn that is running. Threads stay and wake with your next message.</p>
+              <button className="btn sm" disabled={restarting} onClick={restart}>{restarting ? "Restarting…" : "Restart background service"}</button>
+            </>
+          )}
+        </div>
+      ) : !s.limits.length && <p className="rolehint">{busy ? "Asking each Claude account…" : "No Claude account found."}</p>}
       <div className="plans">
         {s.limits.map((a) => (
           <div key={a.agent} className="plan">

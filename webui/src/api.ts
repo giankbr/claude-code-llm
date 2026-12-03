@@ -143,6 +143,7 @@ export const api = {
   limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
+  restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),
   usage: () => req<UsageReport>("GET", "/api/usage"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),

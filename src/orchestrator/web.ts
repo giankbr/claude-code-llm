@@ -1,7 +1,11 @@
 import http from "node:http";
 import { usageReport } from "./usage.ts";
+
+/** Shown when the running daemon does not know a request this build sends. Pages match on it to offer a restart. */
+export const STALE_DAEMON = "The background service is older than this window. Restart it to use this.";
 import { foundMcpServer, foundMcpServers } from "./mcpfound.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { PID_PATH } from "./paths.ts";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -214,6 +218,8 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // The daemon outlives the window: after an update it can be older than the page asking.
+      if (message === "Unknown request type") throw new HttpError(409, STALE_DAEMON);
       throw new HttpError(message === DAEMON_GONE || /ECONNREFUSED|ENOENT|did not come up/.test(message) ? 503 : daemonStatus(message), message);
     }
   };
@@ -253,6 +259,19 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (get && pathname === "/api/fonts") {
       // Font families installed on this machine, for the settings font picker.
       return json(res, 200, { fonts: await listFonts() });
+    }
+    if (post && pathname === "/api/daemon/restart") {
+      // The daemon saves every thread and exits; the next request starts the current code.
+      // Running turns stop; their threads wake with the next message.
+      const pidNow = () => { try { return readFileSync(PID_PATH, "utf8").trim(); } catch { return ""; } };
+      const before = pidNow();
+      await daemon({ type: "shutdown" }).catch(() => {});
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        // The old one answers until it has saved everything: only another pid is the new daemon.
+        try { await daemon({ type: "ping" }); if (pidNow() && pidNow() !== before) return json(res, 200, { ok: true }); } catch { /* going down or coming up */ }
+      }
+      throw new HttpError(503, "The background service did not come back. Quit and reopen Maestro.");
     }
     if (get && pathname === "/api/usage/limits") {
       return json(res, 200, { accounts: await daemon<PlanUsage[]>({ type: "limits", refresh: url.searchParams.get("refresh") === "1" }) });

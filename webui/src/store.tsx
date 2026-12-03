@@ -14,6 +14,8 @@ type Store = {
   /** Plan limits per Claude account; empty until first read. */
   limits: PlanUsage[];
   refreshLimits: (force?: boolean) => Promise<void>;
+  /** Why the limits could not be read, when they could not. */
+  limitsError: string;
   /** Take settings the server returned from another route. */
   adoptSettings: (s: Settings) => void;
   sessions: SessionMeta[];
@@ -85,7 +87,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toastTimer = useRef(0);
 
   const [limits, setLimits] = useState<PlanUsage[]>([]);
-  const refreshLimits = useCallback((force?: boolean) => api.limits(force).then((r) => setLimits(r.accounts)).catch(() => {}), []);
+  const [limitsError, setLimitsError] = useState("");
+  const refreshLimits = useCallback((force?: boolean) => api.limits(force).then((r) => { setLimits(r.accounts); setLimitsError(""); }, (e) => setLimitsError(e instanceof Error ? e.message : "Could not read the limits.")), []);
   const adoptSettings = useCallback((s: Settings) => { setSettings(s); applyLook(s); }, []);
   // The limits move slowly: read them once the page is up, then every ten minutes.
   useEffect(() => {
@@ -239,10 +242,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const value = useMemo<Store>(() => ({
-    limits, refreshLimits, adoptSettings, refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
+    limits, limitsError, refreshLimits, adoptSettings, refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
     thread: (id) => threads[id], send, retarget, reload, saveSettings, saveUi, saveServers, removeSession,
-  }), [limits, refreshLimits, adoptSettings, refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
+  }), [limits, limitsError, refreshLimits, adoptSettings, refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
