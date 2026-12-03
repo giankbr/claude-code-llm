@@ -358,17 +358,17 @@ function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isN
 
 // Ready-made roles. `tier` picks a Claude model: the cheap ones do the reading and checking.
 const PRESETS: { name: string; blurb: string; tier?: "haiku" | "sonnet" | "opus"; when: string; instructions: string }[] = [
-  { name: "Planner", blurb: "Breaks a task into steps before any code", tier: "opus", when: "plan, design, architecture, approach, rencana",
+  { name: "Planner", blurb: "Breaks a task into steps before any code", tier: "opus", when: "plan, architecture, rencana, rancang",
     instructions: "Plan the work, do not write or change code. Read what you need, then answer with: the goal in one sentence, the files to touch, numbered steps small enough to do one at a time, and the risks or open questions. Keep it short." },
-  { name: "Coder", blurb: "Implements a change, keeps it small", tier: "sonnet", when: "implement, build, add, fix, refactor, buat, benerin, tambah",
+  { name: "Coder", blurb: "Implements a change, keeps it small", tier: "sonnet", when: "implement, refactor, benerin, implementasi",
     instructions: "Implement exactly what is asked, with the smallest change that works. Follow the code style already in the folder. Run the project's type check or tests when they exist. End with which files changed and what you verified." },
-  { name: "Reviewer", blurb: "Checks changes for real bugs, edits nothing", tier: "sonnet", when: "review, audit, check, cek, periksa",
+  { name: "Reviewer", blurb: "Checks changes for real bugs, edits nothing", tier: "sonnet", when: "review, audit, periksa",
     instructions: "Review the changes, do not edit files. Look at the actual diff. Report only real problems: bugs, broken behaviour, missed cases, security issues. One short item per problem with the file and line. Skip style and taste. Answer exactly \"No issues\" when there is nothing to fix." },
-  { name: "Tester", blurb: "Writes and runs tests for a change", tier: "sonnet", when: "test, tests, coverage, tes",
+  { name: "Tester", blurb: "Writes and runs tests for a change", tier: "sonnet", when: "unit test, tests, coverage",
     instructions: "Write tests for the behaviour described, using the test tools the project already has. Cover the normal case, the edges and one failure case. Run them and report which pass and which fail. Do not change the code under test; report a bug instead." },
-  { name: "Explainer", blurb: "Answers questions about the code, cheaply", tier: "haiku", when: "explain, what, why, how, where, jelasin, apa, kenapa, gimana",
+  { name: "Explainer", blurb: "Answers questions about the code, cheaply", tier: "haiku", when: "explain, jelasin, jelaskan",
     instructions: "Answer the question about this codebase. Read only what you need and change nothing. Be brief: the answer first, then the files and lines it comes from." },
-  { name: "Researcher", blurb: "Looks things up and compares options", tier: "sonnet", when: "research, compare, find, docs, cari, bandingin",
+  { name: "Researcher", blurb: "Looks things up and compares options", tier: "sonnet", when: "research, compare, bandingin, riset",
     instructions: "Research the question: read the code and the documentation, search the web when you can. Change nothing. Answer with a recommendation first, then the options you compared and their sources." },
 ];
 

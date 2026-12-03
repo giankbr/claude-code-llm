@@ -42,11 +42,34 @@ function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) 
     <div className="thought">
       <div className="thought-h" onClick={() => setOpen((v) => !v)}>
         <Icon.spark />
-        <span>{streaming ? "Thinking" : "Thought"}{lines > 1 ? ` · ${lines} lines` : ""}</span>
-        {streaming && <span className="spin" />}
+        <span className={streaming ? "shimmer" : ""}>{streaming ? "Thinking" : "Thought"}{!streaming && lines > 1 ? ` · ${lines} lines` : ""}</span>
         <Icon.chevron className={"tchev" + (open ? " flip" : "")} />
       </div>
       {open && <div className="thought-b"><Markdown text={text} /></div>}
+    </div>
+  );
+}
+
+// An error from the agent or its provider: what went wrong in one line, the raw text on demand.
+function ErrorNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const clean = text.trim();
+  const first = clean.split(/(?<=[.!?])\s|\n/)[0] ?? clean;
+  const head = first.length > 140 ? first.slice(0, 137) + "…" : first;
+  const more = clean.length > head.length + 1;
+  // Providers word a missing or busy model in a few known ways: say what to do about it.
+  const hint = /no deployments available|model.*(not found|unavailable|overloaded)|rate.?limit|quota|429|529/i.test(clean)
+    ? "The provider cannot serve this model right now. Pick another model in the model menu, or try again later."
+    : /not signed in|authentication|unauthor|401|403/i.test(clean) ? "Sign in to this agent in a terminal, then send the message again." : "";
+  return (
+    <div className="errnote" role="alert">
+      <span className="errnote-i" aria-hidden>!</span>
+      <div className="errnote-b">
+        <b>{head}</b>
+        {hint && <p>{hint}</p>}
+        {more && open && <pre>{clean}</pre>}
+        {more && <button className="linkbtn" onClick={() => setOpen((v) => !v)}>{open ? "Hide details" : "Details"}</button>}
+      </div>
     </div>
   );
 }
@@ -72,7 +95,7 @@ function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live
       {it.resolved && <div className="tool-b" style={{ fontFamily: "var(--fsans)", color: "var(--mfg)" }}>{it.resolved === "cancelled" ? "Cancelled" : "Answered"}</div>}
     </div></div>
   );
-  if (it.kind === "notice") return <div className={"notice" + (it.level === "error" ? " error" : "")}>{it.text}</div>;
+  if (it.kind === "notice") return it.level === "error" ? <ErrorNote text={it.text} /> : <div className="notice">{it.text}</div>;
   return null;
 }
 
@@ -123,7 +146,7 @@ function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
         <div className="taskcard-h" onClick={() => setOpen((v) => !v)}>
           <AgentIcon agent={m.agent} />
           <b>{name}</b>
-          <span className="tag plain">{task.kind === "review" ? "Review" : "Delegated"}</span>
+          <span className="tk-kind">{task.kind === "review" ? "reviewed this turn" : "took this message"}</span>
           <span className="sp" />
           <span className="tstate">{working && !blocked && <span className="spin" />}{state}</span>
           <Icon.chevron className={"tchev" + (open ? " flip" : "")} />
@@ -133,8 +156,8 @@ function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
             {task.ask && <div className="task-ask" title={task.ask}>{task.ask}</div>}
             {task.result ? <div className="task-res"><Markdown text={task.result} /></div> : failed ? <div className="notice error">{m.error}</div> : <div className="task-wait">{blocked ? "It is waiting for your permission." : "No answer yet."}</div>}
             <div className="task-foot">
-              <button className="btn sm" onClick={() => s.openSession(m.id)}>{blocked ? "Open to answer" : "Open"}</button>
-              {task.result && !working && <button className="btn sm" onClick={toMain} disabled={sent}>{sent ? "Sent" : "Send to main agent"}</button>}
+              <button className={"linkbtn" + (blocked ? " strong" : "")} onClick={() => s.openSession(m.id)}>{blocked ? "Open to answer" : "Open thread"}</button>
+              {task.result && !working && <button className="linkbtn" onClick={toMain} disabled={sent}>{sent ? "Sent to main agent" : "Send to main agent"}</button>}
             </div>
           </div>
         )}
@@ -178,7 +201,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
         {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} live={busy} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
-        {data?.state.error && <div className="notice error">{data.state.error}</div>}
+        {data?.state.error && !items.some((it) => it.kind === "notice" && it.text === data.state.error) && <ErrorNote text={data.state.error} />}
         {exited && (
           <div className="exited"><Icon.power /> {(meta?.agent || "agent")} is not running. Send a message to start it again.</div>
         )}
