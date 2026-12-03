@@ -72,6 +72,12 @@ export type GitStatus = {
 
 export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
 
+export type Checkpoint = { id: string; turn: number; ts: number; label: string; files: number };
+export type RestoreResult = { ok: boolean; message: string; restored: number; removed: number };
+export type Branch = { name: string; current: boolean; upstream?: string; ahead?: number; behind?: number; lastCommit?: number };
+export type Worktree = { path: string; branch?: string; main: boolean };
+export type Branches = { isRepo: boolean; current?: string; branches: Branch[]; worktrees: Worktree[] };
+
 export type Commit = { sha: string; short: string; subject: string; author: string; ts: number; refs: string[] };
 export type PrDetails = { pr: { number: number; url: string; title: string; state: string; draft: boolean; base: string; head: string; mergeable?: string; checks: { name: string; status: "pass" | "fail" | "pending" | "skipped"; url?: string }[] } | null; reason?: string };
 
@@ -122,6 +128,11 @@ export const api = {
   open: (id: string, app: string, path?: string) => req<{ ok: true }>("POST", "/api/open", { id, app, path }),
   gitLog: (id: string, q?: string) => req<{ commits: Commit[] }>("GET", "/api/git/log" + qs({ id, q })),
   gitPr: (id: string) => req<PrDetails>("GET", "/api/git/pr" + qs({ id })),
+  prMerge: (id: string, method: "merge" | "squash" | "rebase") => req<{ ok: boolean; message: string }>("POST", "/api/git/pr/merge", { id, method }),
+  checkpoints: (id: string) => req<{ checkpoints: Checkpoint[] }>("GET", "/api/checkpoints" + qs({ id })),
+  restoreCheckpoint: (id: string, checkpointId: string) => req<RestoreResult>("POST", "/api/checkpoints/restore", { id, checkpointId }),
+  branches: (id: string) => req<Branches>("GET", "/api/git/branches" + qs({ id })),
+  switchBranch: (id: string, branch: string, create?: boolean) => req<{ ok: boolean; message: string }>("POST", "/api/git/switch", { id, branch, create }),
   terminal: (id: string) => req<SessionMeta>("POST", "/api/terminal", { id }),
   terminalNew: (id: string) => req<SessionMeta>("POST", "/api/terminal/new", { id }),
   ptySend: (id: string, data: string) => req<{ ok: true }>("POST", "/api/send", { id, data, enter: false }),

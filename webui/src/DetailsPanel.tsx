@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { Commit, GitStatus, PrDetails, TreeEntry } from "./api";
+import type { Branches, Checkpoint, Commit, GitStatus, PrDetails, TreeEntry } from "./api";
 import { useStore } from "./store";
-import { Icon } from "./ui";
+import { Icon, useOutside } from "./ui";
 
 function rel(ts: number) {
   const s = Math.max(0, (Date.now() - ts) / 1000);
@@ -35,6 +35,40 @@ function DiffView({ diff }: { diff: string }) {
         return <div key={i} style={{ background: bg, color: fg, padding: "0 12px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{ln || " "}</div>;
       })}
     </pre>
+  );
+}
+
+function BranchSwitcher({ id, current, disabled }: { id: string; current?: string; disabled?: boolean }) {
+  const toast = useStore().toast;
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<Branches | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ref = useOutside(() => setOpen(false));
+  const toggle = () => {
+    const next = !open; setOpen(next);
+    if (next) api.branches(id).then(setData).catch(() => setData(null));
+  };
+  const go = async (name: string) => {
+    setOpen(false); setBusy(true);
+    try { const r = await api.switchBranch(id, name); toast(r.message); } finally { setBusy(false); }
+  };
+  return (
+    <span ref={ref as React.RefObject<HTMLSpanElement>} style={{ position: "relative", display: "inline-flex" }}>
+      <button className="pill" disabled={busy || disabled} onClick={toggle} title="Switch branch" style={{ gap: 6 }}>
+        <Icon.branch /><span>{current ?? "detached"}</span><Icon.chevron className={open ? "flip" : ""} style={{ width: 11, height: 11 }} />
+      </button>
+      {open && (
+        <div className="menu" style={{ top: "calc(100% + 6px)", left: 0, minWidth: 190, maxHeight: 260, overflow: "auto" }}>
+          {(data?.branches ?? []).length === 0 && <div className="notice" style={{ padding: 8, fontSize: 12 }}>No branches.</div>}
+          {(data?.branches ?? []).map((b) => (
+            <button key={b.name} className={b.current ? "on" : ""} onClick={() => !b.current && go(b.name)} disabled={b.current}>
+              <Icon.branch /><span style={{ flex: 1, fontFamily: "var(--fmono)", fontSize: 12.5 }}>{b.name}</span>
+              {(b.ahead || b.behind) ? <span className="sub" style={{ fontFamily: "var(--fmono)" }}>{b.ahead ? "↑" + b.ahead : ""}{b.behind ? "↓" + b.behind : ""}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 
@@ -74,7 +108,7 @@ function Changes({ id, busy }: { id: string; busy: boolean }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: 0, height: "100%" }}>
       <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
-        <Icon.branch /><span>{st.branch ?? "detached"}</span>
+        <BranchSwitcher id={id} current={st.branch} disabled={busy} />
         {!!(st.added || st.removed) && <span style={{ marginLeft: "auto", fontFamily: "var(--fmono)" }}><span style={{ color: "var(--diff-added)" }}>+{st.added}</span> <span style={{ color: "var(--diff-removed)" }}>-{st.removed}</span></span>}
       </div>
       <div style={{ flex: 1, overflow: "auto", padding: 6 }}>
@@ -126,25 +160,76 @@ function Files({ id }: { id: string }) {
   return <div style={{ overflow: "auto", padding: 6, height: "100%" }}>{render("", 0)}</div>;
 }
 
+function Checkpoints({ id, busy }: { id: string; busy: boolean }) {
+  const toast = useStore().toast;
+  const [list, setList] = useState<Checkpoint[] | null>(null);
+  const [working, setWorking] = useState(false);
+  usePoll(() => { api.checkpoints(id).then((r) => setList(r.checkpoints)).catch(() => setList([])); }, 4000, true);
+  const restore = async (cp: Checkpoint) => {
+    setWorking(true);
+    try {
+      const r = await api.restoreCheckpoint(id, cp.id);
+      toast(r.ok ? `Restored — ${r.restored} changed, ${r.removed} removed` : r.message);
+    } finally { setWorking(false); }
+  };
+  if (!list) return <div className="notice" style={{ padding: 14 }}>Loading…</div>;
+  return (
+    <div style={{ overflow: "auto", height: "100%", padding: 8 }}>
+      {list.length === 0 && <div className="notice" style={{ padding: 10 }}>No checkpoints yet. One is saved before a turn edits files.</div>}
+      {list.map((cp) => (
+        <div key={cp.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, borderBottom: "1px solid var(--border)" }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{cp.label || `Turn ${cp.turn}`}</div>
+            <div style={{ fontSize: 11.5, color: "var(--mfg)" }}>{rel(cp.ts)} · {cp.files} file{cp.files === 1 ? "" : "s"}</div>
+          </div>
+          <button className="pill" style={{ background: "var(--muted)" }} disabled={working || busy} onClick={() => restore(cp)}><Icon.retry /> Restore</button>
+        </div>
+      ))}
+      {busy && <div className="notice" style={{ padding: 8, fontSize: 11 }}>Agent is working — restore is paused.</div>}
+    </div>
+  );
+}
+
 const CHECK = { pass: "var(--success)", fail: "var(--destructive)", pending: "var(--warning)", skipped: "var(--mfg)" } as const;
 
 function History({ id }: { id: string }) {
+  const toast = useStore().toast;
   const [commits, setCommits] = useState<Commit[] | null>(null);
   const [pr, setPr] = useState<PrDetails | null>(null);
+  const [merging, setMerging] = useState(false);
   usePoll(() => { api.gitLog(id).then((r) => setCommits(r.commits)).catch(() => setCommits([])); api.gitPr(id).then(setPr).catch(() => setPr({ pr: null })); }, 15000, true);
+  const merge = async (method: "squash" | "merge" | "rebase") => {
+    setMerging(true);
+    try { const r = await api.prMerge(id, method); toast(r.message); if (r.ok) api.gitPr(id).then(setPr).catch(() => {}); }
+    finally { setMerging(false); }
+  };
   if (!commits) return <div className="notice" style={{ padding: 14 }}>Loading…</div>;
+  const p = pr?.pr;
+  const canMerge = p && p.state === "open" && !p.draft;
   return (
     <div style={{ overflow: "auto", height: "100%", padding: 8 }}>
-      {pr?.pr && (
-        <a href={pr.pr.url} target="_blank" rel="noreferrer" style={{ display: "block", textDecoration: "none", border: "1px solid var(--border)", borderRadius: 9, padding: 11, marginBottom: 10, background: "var(--card)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-            <Icon.ext /><span>#{pr.pr.number}</span><span style={{ color: "var(--mfg)", textTransform: "capitalize" }}>{pr.pr.draft ? "draft" : pr.pr.state}</span>
-          </div>
-          <div style={{ fontSize: 13, margin: "6px 0", color: "var(--fg)" }}>{pr.pr.title}</div>
-          {pr.pr.checks.length > 0 && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {pr.pr.checks.map((c) => <span key={c.name} style={{ fontSize: 11, color: CHECK[c.status] }} title={c.name}>● {c.name}</span>)}
-          </div>}
-        </a>
+      {p && (
+        <div style={{ border: "1px solid var(--border)", borderRadius: 9, padding: 11, marginBottom: 10, background: "var(--card)" }}>
+          <a href={p.url} target="_blank" rel="noreferrer" style={{ textDecoration: "none", color: "inherit", display: "block" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+              <Icon.ext /><span>#{p.number}</span><span style={{ color: "var(--mfg)", textTransform: "capitalize" }}>{p.draft ? "draft" : p.state}</span>
+            </div>
+            <div style={{ fontSize: 13, margin: "6px 0", color: "var(--fg)" }}>{p.title}</div>
+            {p.checks.length > 0 && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {p.checks.map((c) => <span key={c.name} style={{ fontSize: 11, color: CHECK[c.status] }} title={c.name}>● {c.name}</span>)}
+            </div>}
+          </a>
+          {canMerge && (
+            <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+              <button className="send" style={{ width: "auto", padding: "0 12px", fontSize: 12.5, flex: 1 }} disabled={merging} onClick={() => merge("squash")}>
+                <Icon.branch /> Squash &amp; merge
+              </button>
+              {(["merge", "rebase"] as const).map((m) => (
+                <button key={m} className="pill" style={{ background: "var(--muted)", textTransform: "capitalize" }} disabled={merging} onClick={() => merge(m)}>{m}</button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {commits.length === 0 && <div className="notice" style={{ padding: 10 }}>No commits.</div>}
       {commits.map((c) => (
@@ -163,18 +248,19 @@ function History({ id }: { id: string }) {
 }
 
 export function DetailsPanel({ id, busy, onClose }: { id: string; busy: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState<"changes" | "files" | "history">("changes");
+  const [tab, setTab] = useState<"changes" | "files" | "checkpoints" | "history">("changes");
   return (
     <aside style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
       <div className="tabbar" style={{ gap: 2 }}>
         <button className={"tab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
         <button className={"tab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
+        <button className={"tab" + (tab === "checkpoints" ? " sel" : "")} onClick={() => setTab("checkpoints")}><Icon.retry /><span className="nm">Checkpoints</span></button>
         <button className={"tab" + (tab === "history" ? " sel" : "")} onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
         <div className="grow" />
         <button className="iconbtn" onClick={onClose}><Icon.x /></button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        {tab === "changes" ? <Changes id={id} busy={busy} /> : tab === "files" ? <Files id={id} /> : <History id={id} />}
+        {tab === "changes" ? <Changes id={id} busy={busy} /> : tab === "files" ? <Files id={id} /> : tab === "checkpoints" ? <Checkpoints id={id} busy={busy} /> : <History id={id} />}
       </div>
     </aside>
   );
