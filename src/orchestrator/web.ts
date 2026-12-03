@@ -20,6 +20,7 @@ import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { builtinReport, installBuiltin, removeBuiltin } from "./builtinskills.ts";
+import { listenPorts, previewProxy, validPort } from "./preview.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
@@ -272,6 +273,18 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (get && pathname === "/api/skills") {
       return json(res, 200, { skills: listSkills() });
+    }
+    if (get && pathname === "/api/preview/ports") {
+      const id = query.get("id") || "";
+      const meta = id ? (await daemon<SessionMeta[]>({ type: "list" })).find((m) => m.id === id) : undefined;
+      return json(res, 200, { ports: await listenPorts(meta?.cwd, [port, share.port]) });
+    }
+    if (post && pathname === "/api/preview") {
+      const body = await readJson(req);
+      let target: number;
+      try { target = validPort(body.port); } catch (err) { throw new HttpError(400, err instanceof Error ? err.message : "Bad port"); }
+      if (target === port || target === share.port) throw new HttpError(400, "That port is Podyum itself.");
+      return json(res, 200, { url: `http://127.0.0.1:${await previewProxy(target)}/` });
     }
     if (get && pathname === "/api/skills/builtin") {
       return json(res, 200, builtinReport());
@@ -664,6 +677,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         if (!shareGate(req, res, share.key)) return;
         const url = new URL(req.url || "/", "http://phone");
         if (url.pathname.startsWith("/api/share")) return json(res, 403, { error: "Change phone access on the computer." });
+        if (url.pathname.startsWith("/api/preview")) return json(res, 403, { error: "The browser preview works on the computer only." });
         await route(req, res, url);
       } catch (err) {
         const status = err instanceof HttpError ? err.status : 500;

@@ -165,6 +165,8 @@ export const api = {
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
+  previewPorts: (id: string) => req<{ ports: { port: number; command: string; cwd?: string; here?: boolean }[] }>("GET", `/api/preview/ports?id=${encodeURIComponent(id)}`),
+  preview: (port: number) => req<{ url: string }>("POST", "/api/preview", { port }),
   builtinSkills: () => req<BuiltinReport>("GET", "/api/skills/builtin"),
   setBuiltinSkills: (on: boolean) => req<BuiltinReport & { left: string[] }>("POST", "/api/skills/builtin", { on }),
   list: () => req<SessionMeta[]>("GET", "/api/list"),

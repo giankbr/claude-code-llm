@@ -3,6 +3,7 @@ import { api, uiPrefs } from "./api";
 import type { Automation, BuiltinReport, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
+import { useBrowserMcp } from "./Browser";
 import { Icon, useOutside } from "./ui";
 
 const ACCENTS = ["#2f67f6", "#7c4ddb", "#d9480f", "#2f9e44", "#e8590c", "#c2255c", "#1098ad"];
@@ -270,6 +271,7 @@ function AutomationsSection({ onClose }: { onClose: () => void }) {
 
 function McpSection() {
   const s = useStore();
+  const browser = useBrowserMcp();
   const servers = s.settings?.mcpServers ?? [];
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState<string>();
@@ -295,6 +297,13 @@ function McpSection() {
         <div style={{ flex: 1 }} />
         {!draft && <button className="pill" onClick={() => { setErr(undefined); setDraft({ id: "", name: "", enabled: true, command: "", args: "", env: "" }); }}><Icon.plus /> Add server</button>}
       </div>
+      {!browser.on && (
+        <div className="bicard" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <Icon.monitor />
+          <div style={{ flex: 1 }}><b>Browser for agents</b><p style={{ margin: "2px 0 0", color: "var(--mfg)" }}>Playwright in a headless browser, so agents can open your app, click through it, read console errors and take screenshots.</p></div>
+          <button className="pill" onClick={() => void browser.add()}><Icon.plus /> Add</button>
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {servers.length === 0 && !draft && <div className="notice" style={{ padding: "4px 2px" }}>No MCP servers yet. Add one to give agents extra tools.</div>}
         {servers.map((m) => (

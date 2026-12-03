@@ -1,3 +1,4 @@
+import { Browser } from "./Browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { Branches, Checkpoint, Commit, GitStatus, PrDetails, TreeEntry } from "./api";
@@ -286,21 +287,22 @@ function History({ id }: { id: string }) {
   );
 }
 
-export type PanelTab = "changes" | "files" | "checkpoints" | "history";
+export type PanelTab = "changes" | "files" | "checkpoints" | "history" | "browser";
 
 export function DetailsPanel({ id, busy, onClose, tab, onTab: setTab }: { id: string; busy: boolean; onClose: () => void; tab: PanelTab; onTab: (t: PanelTab) => void }) {
   return (
     <aside className="dpanel" style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
       <div className="ptabs">
-        <button className={"ptab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
-        <button className={"ptab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
-        <button className={"ptab" + (tab === "checkpoints" ? " sel" : "")} onClick={() => setTab("checkpoints")}><Icon.retry /><span className="nm">Checkpoints</span></button>
-        <button className={"ptab" + (tab === "history" ? " sel" : "")} onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
+        <button className={"ptab" + (tab === "changes" ? " sel" : "")} title="Changes" aria-label="Changes" onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
+        <button className={"ptab" + (tab === "files" ? " sel" : "")} title="Files" aria-label="Files" onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
+        <button className={"ptab" + (tab === "checkpoints" ? " sel" : "")} title="Checkpoints" aria-label="Checkpoints" onClick={() => setTab("checkpoints")}><Icon.retry /><span className="nm">Checkpoints</span></button>
+        <button className={"ptab" + (tab === "history" ? " sel" : "")} title="History" aria-label="History" onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
+        <button className={"ptab" + (tab === "browser" ? " sel" : "")} title="Browser" aria-label="Browser" onClick={() => setTab("browser")}><Icon.monitor /><span className="nm">Browser</span></button>
         <div className="grow" />
         <button className="iconbtn" onClick={onClose}><Icon.x /></button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        {tab === "changes" ? <Changes id={id} busy={busy} /> : tab === "files" ? <Files id={id} /> : tab === "checkpoints" ? <Checkpoints id={id} busy={busy} /> : <History id={id} />}
+        {tab === "changes" ? <Changes id={id} busy={busy} /> : tab === "files" ? <Files id={id} /> : tab === "checkpoints" ? <Checkpoints id={id} busy={busy} /> : tab === "browser" ? <Browser id={id} /> : <History id={id} />}
       </div>
     </aside>
   );
