@@ -37,6 +37,8 @@ export const isRoleTask = (m: SessionMeta) => !!m.task && m.task.kind !== "hando
 export type Role = { id: string; name: string; agent: string; model?: string; instructions?: string; when?: string };
 export type Team = { review?: string; sendBack?: boolean; auto?: boolean };
 
+export type BuiltinReport = { installed: boolean; roots: string[]; skills: { name: string; description: string; state: "missing" | "current" | "old" | "edited" | "taken" }[] };
+
 export type ToolContent =
   | { type: "text"; text: string }
   | { type: "diff"; path: string; oldText: string; newText: string };
@@ -163,6 +165,8 @@ export const api = {
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
+  builtinSkills: () => req<BuiltinReport>("GET", "/api/skills/builtin"),
+  setBuiltinSkills: (on: boolean) => req<BuiltinReport & { left: string[] }>("POST", "/api/skills/builtin", { on }),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),

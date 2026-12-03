@@ -528,3 +528,8 @@ The web server can also listen on the local network (port 4124, all interfaces) 
 ## Snoozing a thread
 
 - `POST /api/flag { id, snoozed }` with `snoozed` a time in milliseconds hides the thread from the main list until then; `null` wakes it. `SessionMeta.snoozed` reports the time while it is in the future, and it is stored with the thread. A snoozed thread that needs an answer shows in the main list again.
+
+## Podyum skills
+
+- `GET /api/skills/builtin` → `{ installed, roots, skills: { name, description, state }[] }`. The skills ship in `src/orchestrator/skills-builtin/` with the `podyum-` prefix. `state` per skill is `missing`, `current`, `old` (an update is ready), `edited` (the user changed the installed copy) or `taken` (a folder of that name is not Podyum's).
+- `POST /api/skills/builtin { on }` installs into `~/.claude/skills` and `~/.agents/skills`, or removes them. Each installed folder carries `.podyum.json` with a hash; folders that were edited or are not Podyum's are never overwritten or removed and come back in `left`. The daemon updates already installed skills when it starts.

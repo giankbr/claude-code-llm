@@ -19,6 +19,7 @@ import { listFonts } from "./fonts.ts";
 import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
+import { builtinReport, installBuiltin, removeBuiltin } from "./builtinskills.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
@@ -271,6 +272,15 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (get && pathname === "/api/skills") {
       return json(res, 200, { skills: listSkills() });
+    }
+    if (get && pathname === "/api/skills/builtin") {
+      return json(res, 200, builtinReport());
+    }
+    if (post && pathname === "/api/skills/builtin") {
+      const body = await readJson(req);
+      if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
+      const left = body.on ? installBuiltin() : removeBuiltin();
+      return json(res, 200, { ...builtinReport(), left });
     }
     if (post && pathname === "/api/skills/install") {
       const body = await readJson(req);

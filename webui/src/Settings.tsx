@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { Automation, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { Automation, BuiltinReport, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -656,6 +656,42 @@ function AddSkill({ onDone }: { onDone: () => void }) {
   );
 }
 
+function BuiltinSkills({ onChange }: { onChange: () => void }) {
+  const s = useStore();
+  const [r, setR] = useState<BuiltinReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { api.builtinSkills().then(setR).catch(() => setR(null)); }, []);
+  if (!r) return null;
+  const flip = async (on: boolean) => {
+    setBusy(true);
+    try {
+      const next = await api.setBuiltinSkills(on);
+      setR(next);
+      onChange();
+      if (next.left.length) s.toast(`${next.left.length} folder${next.left.length === 1 ? " was" : "s were"} left alone because you changed ${next.left.length === 1 ? "it" : "them"} or ${next.left.length === 1 ? "it is" : "they are"} not Podyum's.`);
+    } catch (err) {
+      s.toast(err instanceof Error ? err.message : "Could not change the Podyum skills.");
+    } finally { setBusy(false); }
+  };
+  const label: Record<string, string> = { current: "", old: "update ready", edited: "changed by you", taken: "name in use", missing: r.installed ? "not installed" : "" };
+  return (
+    <div className="bicard">
+      <div className="bicard-h">
+        <div>
+          <b>Podyum skills</b>
+          <p>{r.skills.length} short skills for verifying, debugging, tests, plans, reviews, UI design and browser checks. Agents load one only when the task needs it. Installed into {r.roots.join(" and ")} for Claude, Codex, OpenCode and Gemini.</p>
+        </div>
+        <Toggle label="Podyum skills" on={r.installed} onChange={(v) => { if (!busy) void flip(v); }} />
+      </div>
+      <button className="linkbtn" onClick={() => setOpen((v) => !v)}>{open ? "Hide the list" : "Show the list"}</button>
+      {open && r.skills.map((k) => (
+        <div key={k.name} className="bicard-r"><code>{k.name}</code><span>{k.description}</span>{label[k.state] && <span className="tag plain">{label[k.state]}</span>}</div>
+      ))}
+    </div>
+  );
+}
+
 function SkillsSection() {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -682,6 +718,7 @@ function SkillsSection() {
         <span className="count">{skills ? `${shown.length} of ${skills.length}` : "Loading…"}</span>
         <button className={"btn sm" + (adding ? " on" : "")} onClick={() => setAdding((v) => !v)}><Icon.plus /> Add skill</button>
       </div>
+      <BuiltinSkills onChange={load} />
       {adding && <AddSkill onDone={load} />}
       {sources.length > 2 && (
         <div className="seg skseg" style={{ padding: 0, gap: 6 }}>
