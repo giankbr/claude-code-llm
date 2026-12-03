@@ -28,6 +28,9 @@ export type SessionMeta = {
   task?: { of: string; kind: "delegate" | "review" | "handoff"; role?: string; ask?: string; result?: string };
 };
 /** A session a role runs for a thread: shown inside that thread, not as a thread. */
+/** Phone access: the local network listener and its links. */
+export type ShareView = { on: boolean; live: boolean; port: number; error?: string; links: { label: string; url: string }[] };
+
 /** A prompt an agent is given on a schedule, in a new thread each time. */
 export type Schedule = { kind: "interval"; minutes: number } | { kind: "daily"; at: string };
 export type Automation = { id: string; name: string; agent: string; cwd: string; prompt: string; schedule: Schedule; enabled: boolean; createdAt: number; lastRunAt?: number; lastThreadId?: string; lastError?: string };
@@ -158,6 +161,8 @@ export const api = {
   saveAutomation: (a: Partial<Automation>) => req<Automation>("POST", "/api/automations", a),
   removeAutomation: (id: string) => req<{ ok: true }>("POST", "/api/automations/remove", { id }),
   runAutomation: (id: string) => req<SessionMeta>("POST", "/api/automations/run", { id }),
+  share: () => req<ShareView>("GET", "/api/share"),
+  setShare: (b: { on?: boolean; renew?: boolean }) => req<ShareView>("POST", "/api/share", b),
   claudeHistory: () => req<{ conversations: ClaudeConversation[] }>("GET", "/api/history/claude"),
   importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),

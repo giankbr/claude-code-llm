@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { Automation, ClaudeConversation, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { Automation, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -138,6 +138,53 @@ function ImportSection({ onClose }: { onClose: () => void }) {
             ))}
             {!shown.length && <div className="rolehint">Nothing matches.</div>}
           </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// Phone access: open Podyum from a phone or another computer on the same network, or over Tailscale.
+function PhoneSection() {
+  const s = useStore();
+  const [v, setV] = useState<ShareView | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(0);
+  useEffect(() => { api.share().then(setV, (e) => setErr(e instanceof Error ? e.message : "Could not read phone access.")); }, []);
+  const set = (b: { on?: boolean; renew?: boolean }) => {
+    setBusy(true);
+    api.setShare(b).then((r) => { setV(r); setErr(""); if (b.renew) s.toast("New link made. Old links and phones no longer get in."); }, (e) => setErr(e instanceof Error ? e.message : "Could not change phone access.")).finally(() => setBusy(false));
+  };
+  const link = v?.links[Math.min(shown, (v?.links.length ?? 1) - 1)];
+  return (
+    <>
+      <p className="rolehint" style={{ marginTop: 0 }}>Use Podyum from your phone or another computer while this window is open. Anyone with the link can run your agents, read your code and use the terminal, so share it with no one and turn it off when you are done.</p>
+      {err && <div className="notice" style={{ padding: 10 }}>{err}</div>}
+      {v && (
+        <>
+          <Row title="Phone access" hint={v.on && !v.live ? v.error ?? "Not listening." : v.on ? `Listening on port ${v.port}.` : "Off."}>
+            <Seg val={v.on ? "on" : "off"} opts={[["off", "Off"], ["on", "On"]]} onPick={(x) => !busy && set({ on: x === "on" })} />
+          </Row>
+          {v.on && v.live && v.links.length === 0 && <div className="notice" style={{ padding: 10 }}>This computer has no network address right now. Connect to Wi-Fi or turn on Tailscale.</div>}
+          {v.on && v.live && link && (
+            <div className="phonebox">
+              <img src={"/api/share/qr?url=" + encodeURIComponent(link.url)} alt="QR code of the link" width={176} height={176} />
+              <div className="phonebox-t">
+                {v.links.length > 1 && (
+                  <div className="seg" style={{ padding: 0, marginBottom: 8 }}>
+                    {v.links.map((l, i) => <button key={l.url} className={i === shown ? "on" : ""} onClick={() => setShown(i)}>{l.label.replace(/ \(.*\)/, "")}</button>)}
+                  </div>
+                )}
+                <div className="fm-n">{link.label}</div>
+                <p className="rolehint">{link.label === "Tailscale" ? "Works anywhere your phone is on Tailscale. The connection is encrypted." : "Works on the same Wi-Fi. The connection is not encrypted, so use it only on a network you trust, or use Tailscale."} Scan the code with the phone's camera; the phone keeps access until you make a new link.</p>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="btn sm" onClick={() => navigator.clipboard.writeText(link.url).then(() => s.toast("Link copied."), () => s.toast("Could not copy the link."))}>Copy link</button>
+                  <button className="btn sm" disabled={busy} onClick={() => set({ renew: true })}>New link</button>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </>
@@ -809,7 +856,7 @@ function UsageSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "automations" | "skills" | "notifications" | "mcp";
+type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "automations" | "phone" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
@@ -818,6 +865,7 @@ const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "usage", label: "Usage", icon: "history" },
   { id: "import", label: "Import", icon: "chat" },
   { id: "automations", label: "Automations", icon: "history" },
+  { id: "phone", label: "Phone", icon: "monitor" },
   { id: "skills", label: "Skills", icon: "file" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "mcp", label: "MCP servers", icon: "server" },
@@ -893,6 +941,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
             {sec === "usage" && <UsageSection />}
             {sec === "import" && <ImportSection onClose={onClose} />}
             {sec === "automations" && <AutomationsSection onClose={onClose} />}
+            {sec === "phone" && <PhoneSection />}
             {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
               <>

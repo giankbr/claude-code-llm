@@ -22,6 +22,7 @@ import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
+import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
 
 // The React build (webui/) is emitted to web/ui/; its entry is named app.html
 // (not index.html) because the repo .gitignore ignores index.html. Hashed JS/CSS
@@ -706,10 +707,64 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     return daemon<SessionMeta>({ type: "spawn", options: opts });
   };
 
+  // Phone access: the same pages and API on the local network, for a browser holding the key.
+  let share = readShare();
+  let phone: http.Server | undefined;
+  let phoneError = "";
+  const startPhone = (): Promise<void> => new Promise((resolve) => {
+    if (phone) return resolve();
+    const srv = http.createServer(async (req, res) => {
+      try {
+        if (!shareGate(req, res, share.key)) return;
+        const url = new URL(req.url || "/", "http://phone");
+        // Turning phone access on or off, and the key, stay with the computer.
+        if (url.pathname.startsWith("/api/share")) return json(res, 403, { error: "Change phone access on the computer." });
+        await route(req, res, url);
+      } catch (err) {
+        const status = err instanceof HttpError ? err.status : 500;
+        if (!res.headersSent) json(res, status, { error: err instanceof Error ? err.message : String(err) });
+        else res.end();
+      }
+    });
+    srv.once("error", (err: NodeJS.ErrnoException) => {
+      phoneError = err.code === "EADDRINUSE" ? `Port ${share.port} is in use. Another Podyum window may be sharing already.` : err.message;
+      phone = undefined;
+      resolve();
+    });
+    srv.listen(share.port, "0.0.0.0", () => { phone = srv; phoneError = ""; resolve(); });
+  });
+  const stopPhone = (): Promise<void> => new Promise((resolve) => {
+    const srv = phone; phone = undefined;
+    if (!srv) return resolve();
+    srv.closeAllConnections();
+    srv.close(() => resolve());
+  });
+  const shareView = () => ({ on: share.on, live: !!phone, port: share.port, error: phoneError || undefined, links: share.on ? shareLinks(share) : [] });
+  if (share.on) await startPhone();
+
   const server = http.createServer(async (req, res) => {
     try {
       if (!isLocalRequest(req)) return json(res, 403, { error: "This server only answers local pages" });
-      await route(req, res, new URL(req.url || "/", "http://localhost"));
+      const url = new URL(req.url || "/", "http://localhost");
+      if (url.pathname === "/api/share" && req.method === "GET") return json(res, 200, shareView());
+      if (url.pathname === "/api/share" && req.method === "POST") {
+        const body = await readJson(req);
+        if (body.renew === true) { share = { ...share, key: newKey() }; await stopPhone(); }
+        if (typeof body.on === "boolean") share = { ...share, on: body.on };
+        writeShare(share);
+        if (share.on) await startPhone(); else await stopPhone();
+        return json(res, 200, shareView());
+      }
+      if (url.pathname === "/api/share/qr" && req.method === "GET") {
+        const wanted = url.searchParams.get("url") ?? "";
+        // Only a link this server hands out is drawn.
+        if (!share.on || !shareLinks(share).some((l) => l.url === wanted)) return json(res, 404, { error: "No such link" });
+        const png = await qrPng(wanted);
+        if (!png) return json(res, 501, { error: "QR codes need macOS." });
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+        return res.end(png);
+      }
+      await route(req, res, url);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       if (!res.headersSent) json(res, status, { error: err instanceof Error ? err.message : String(err) });

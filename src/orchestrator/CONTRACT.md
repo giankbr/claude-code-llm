@@ -516,3 +516,11 @@ A prompt an agent is given on a schedule, in a new thread each time. Kept in `<s
 
 - `GET /api/git/pr` also gives `pr.feedback`: comments and reviews with text (or that approve or ask for changes), oldest first, at most 30. `{ author, body, ts, kind: "comment" | "review", state? }`, `state` such as "approved", "changes requested". Line comments on the diff are not included.
 - `POST /api/thread/watch { id, on }` → `{ ok: true }`. On: the thread's branch must have a pull request (400 with the reason otherwise); what is there already is not news. Every two minutes the daemon looks at each watched pull request of a thread that is not in a turn; a newly failing check or a new comment or review is sent to the thread's agent as a message. A pull request that is no longer open stops the watch. `SessionMeta.prWatch` is true while watching; it is stored with the thread.
+
+## Phone access
+
+The web server can also listen on the local network (port 4124, all interfaces) for a phone or another computer. That listener answers only a browser holding the key: the share link carries `?key=`, which is swapped for an HttpOnly, SameSite=Strict cookie and taken out of the address; a request with an Origin must come from the listener's own address. `/api/share*` is refused there. The key and the on/off switch are kept in `<state dir>/share.json` (mode 600); a new key ends every phone's access. It runs while the web server runs.
+
+- `GET /api/share` (this machine only) → `{ on, live, port, error?, links: { label, url }[] }`. `live` is false when the port could not be opened (`error` says why). Links list Tailscale (100.64.0.0/10) first, then each local network address.
+- `POST /api/share { on?, renew? }` → the same. `renew: true` makes a new key.
+- `GET /api/share/qr?url=<one of the links>` → PNG QR code of that link, drawn by macOS (501 elsewhere).
