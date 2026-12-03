@@ -1,7 +1,15 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { AgentInfo, ThreadState } from "./api";
 import { Dropdown, Icon } from "./ui";
+
+// The "@token" immediately before the caret, or null. Used for file mentions.
+function mentionAt(text: string, caret: number): { query: string; start: number } | null {
+  const before = text.slice(0, caret);
+  const m = /(^|\s)@([^\s@]*)$/.exec(before);
+  if (!m) return null;
+  return { query: m[2], start: caret - m[2].length };
+}
 
 export function Composer(props: {
   mode: "launch" | "thread";
@@ -14,12 +22,18 @@ export function Composer(props: {
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, files?: string[]) => void;
   onStop?: () => void;
 }) {
   const [text, setText] = useState("");
+  const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
   const activeTurn = props.state?.activeTurn ?? false;
+
+  // @-file mention (thread mode only, needs a session to list files)
+  const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
+  const [files, setFiles] = useState<string[]>([]);
+  const [fsel, setFsel] = useState(0);
 
   useLayoutEffect(() => {
     const el = ta.current; if (!el) return;
@@ -27,13 +41,41 @@ export function Composer(props: {
     el.style.height = Math.min(el.scrollHeight, window.innerHeight * 0.4) + "px";
   }, [text]);
 
+  useEffect(() => {
+    if (!mention || !props.sessionId) { setFiles([]); return; }
+    const sid = props.sessionId;
+    const t = setTimeout(() => { api.files(sid, mention.query).then((r) => { setFiles(r.files); setFsel(0); }).catch(() => setFiles([])); }, 140);
+    return () => clearTimeout(t);
+  }, [mention?.query, props.sessionId]);
+
+  const syncMention = () => {
+    const el = ta.current; if (!el || props.mode !== "thread") { setMention(null); return; }
+    setMention(mentionAt(el.value, el.selectionStart ?? el.value.length));
+  };
+  const pickFile = (path: string) => {
+    if (!mention) return;
+    const el = ta.current!;
+    const end = (el.selectionStart ?? mention.start) ;
+    const next = text.slice(0, mention.start) + path + " " + text.slice(end);
+    picked.current.add(path);
+    setText(next); setMention(null); setFiles([]);
+    requestAnimationFrame(() => { el.focus(); const p = mention.start + path.length + 1; el.setSelectionRange(p, p); });
+  };
+
   const submit = () => {
     const t = text.trim();
     if (!t) return;
-    props.onSend(t);
-    setText("");
+    const files = [...picked.current].filter((p) => t.includes("@" + p));
+    props.onSend(t, files.length ? files : undefined);
+    setText(""); setMention(null); setFiles([]); picked.current.clear();
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if (mention && files.length) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setFsel((i) => Math.min(i + 1, files.length - 1)); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setFsel((i) => Math.max(i - 1, 0)); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickFile(files[fsel]); return; }
+      if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }
   };
 
@@ -42,13 +84,24 @@ export function Composer(props: {
 
   return (
     <div className="foot">
-      <div className="cwrap">
+      <div className="cwrap" style={{ position: "relative" }}>
+        {mention && files.length > 0 && (
+          <div className="menu mentionpop">
+            {files.map((f, i) => (
+              <button key={f} className={i === fsel ? "on" : ""} onMouseEnter={() => setFsel(i)} onClick={() => pickFile(f)}>
+                <Icon.file /> <span style={{ fontFamily: "var(--fmono)", fontSize: 12.5 }}>{f}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="cbox">
           <textarea
             ref={ta}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); syncMention(); }}
             onKeyDown={onKey}
+            onKeyUp={syncMention}
+            onClick={syncMention}
             placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : "Ask anything…  (/ for commands, @ for files)"}
             rows={props.mode === "launch" ? 2 : 1}
           />

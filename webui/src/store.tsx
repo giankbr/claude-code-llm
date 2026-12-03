@@ -24,10 +24,11 @@ type Store = {
   setActive: (key: string) => void;
 
   thread: (id: string) => ThreadData | undefined;
-  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean }) => Promise<void>;
+  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[] }) => Promise<void>;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
   saveServers: (list: Settings["mcpServers"]) => Promise<void>;
+  removeSession: (id: string) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -138,7 +139,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean }) => {
+  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[] }) => {
     let sessionId = tab.sessionId;
     if (!sessionId) {
       const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: opts.text, worktree: opts.worktree });
@@ -148,7 +149,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reload();
       return;
     }
-    const r = await api.prompt(sessionId, opts.text);
+    const r = await api.prompt(sessionId, opts.text, opts.files);
     if (r.queued) toast("Queued — it will send when the current turn ends.");
     reload();
   }, [reload, toast]);
@@ -172,11 +173,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSettings(s); applyLook(s);
   }, []);
 
+  const removeSession = useCallback(async (id: string) => {
+    setTabs((prev) => {
+      const closed = prev.find((t) => t.sessionId === id);
+      if (closed) {
+        const next = prev.filter((t) => t.key !== closed.key);
+        const ensured = next.length ? next : [{ key: `new-${tabSeq++}`, sessionId: null }];
+        setActiveKey((ak) => ak === closed.key ? ensured[ensured.length - 1].key : ak);
+        return ensured;
+      }
+      return prev;
+    });
+    setSessions((prev) => prev.filter((m) => m.id !== id));
+    try { await api.remove(id); } finally { reload(); }
+  }, [reload]);
+
   const value = useMemo<Store>(() => ({
     agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
-    thread: (id) => threads[id], send, reload, saveSettings, saveServers,
-  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers]);
+    thread: (id) => threads[id], send, reload, saveSettings, saveServers, removeSession,
+  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

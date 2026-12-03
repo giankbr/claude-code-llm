@@ -72,6 +72,9 @@ export type GitStatus = {
 
 export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
 
+export type Commit = { sha: string; short: string; subject: string; author: string; ts: number; refs: string[] };
+export type PrDetails = { pr: { number: number; url: string; title: string; state: string; draft: boolean; base: string; head: string; mergeable?: string; checks: { name: string; status: "pass" | "fail" | "pending" | "skipped"; url?: string }[] } | null; reason?: string };
+
 class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
@@ -117,6 +120,8 @@ export const api = {
   tree: (id: string, path?: string) => req<{ entries: TreeEntry[]; truncated: boolean }>("GET", "/api/fs/tree" + qs({ id, path })),
   openApps: () => req<{ apps: { id: string; name: string }[] }>("GET", "/api/open/apps"),
   open: (id: string, app: string, path?: string) => req<{ ok: true }>("POST", "/api/open", { id, app, path }),
+  gitLog: (id: string, q?: string) => req<{ commits: Commit[] }>("GET", "/api/git/log" + qs({ id, q })),
+  gitPr: (id: string) => req<PrDetails>("GET", "/api/git/pr" + qs({ id })),
   terminal: (id: string) => req<SessionMeta>("POST", "/api/terminal", { id }),
   terminalNew: (id: string) => req<SessionMeta>("POST", "/api/terminal/new", { id }),
   ptySend: (id: string, data: string) => req<{ ok: true }>("POST", "/api/send", { id, data, enter: false }),

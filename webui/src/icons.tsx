@@ -1,13 +1,14 @@
 // Inline stroke icons (lucide geometry), sized by the parent's font/box via width:1em in CSS.
-import type { JSX } from "react";
+import type { CSSProperties, JSX } from "react";
 
-const P = (d: string) => (props: { className?: string }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={props.className} aria-hidden>
+type IconProps = { className?: string; style?: CSSProperties };
+const P = (d: string) => (props: IconProps) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={props.className} style={props.style} aria-hidden>
     <path d={d} />
   </svg>
 );
 
-export const Icon: Record<string, (p: { className?: string }) => JSX.Element> = {
+export const Icon: Record<string, (p: IconProps) => JSX.Element> = {
   edit: P("M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"),
   search: P("M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3"),
   folder: P("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"),
@@ -30,4 +31,10 @@ export const Icon: Record<string, (p: { className?: string }) => JSX.Element> = 
   file: P("M14 3v5h5 M7 3h7l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"),
   power: P("M12 4v8 M6.3 7.3a8 8 0 1 0 11.4 0"),
   spark: P("M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5 18 18 M18 6l-2.5 2.5 M8.5 15.5 6 18"),
+  dots: P("M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z M19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"),
+  pin: P("M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z M12 14v7"),
+  archive: P("M3 5h18v4H3Z M5 9v10h14V9 M10 13h4"),
+  trash: P("M4 7h16 M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2 M6 7l1 13h10l1-13"),
+  history: P("M3 12a9 9 0 1 0 3-6.7L3 8 M3 4v4h4 M12 8v4l3 2"),
+  check: P("M20 6 9 17l-5-5"),
 };

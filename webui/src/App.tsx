@@ -1,14 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import type { SessionMeta } from "./api";
 import { StoreProvider, useStore } from "./store";
 import { Thread } from "./Thread";
 import { Composer } from "./Composer";
 import { Launch } from "./Launch";
-import { Icon } from "./ui";
+import { Icon, useOutside } from "./ui";
 import { SettingsModal } from "./Settings";
 import { DetailsPanel } from "./DetailsPanel";
 import { TerminalDrawer } from "./TerminalDrawer";
+import { SearchOverlay } from "./Search";
 import "./styles.css";
 
 function rel(ts?: number) {
@@ -29,29 +30,73 @@ function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
 function AgentMark() { return <Icon.spark className="agentmark" />; }
 
-function Sidebar({ onSettings }: { onSettings: () => void }) {
+function ThreadRow({ m }: { m: SessionMeta }) {
+  const s = useStore();
+  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(title(m));
+  const ref = useOutside(() => setMenu(false));
+  const commit = () => { const n = name.trim(); if (n && n !== title(m)) api.rename(m.id, n).then(() => s.reload()); setEditing(false); };
+
+  if (editing) return (
+    <div className="trow sel">
+      <span className="mark"><AgentMark /></span>
+      <input className="nm" autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { setName(title(m)); setEditing(false); } }}
+        style={{ border: 0, background: "transparent", color: "var(--fg)", font: "inherit", minWidth: 0 }} />
+    </div>
+  );
+  return (
+    <div className={"trow" + (s.activeTab?.sessionId === m.id ? " sel" : "")} onClick={() => s.openSession(m.id)}>
+      <span className="mark">{m.pinned ? <Icon.pin className="pinmark" /> : <AgentMark />}</span>
+      <span className="nm">{title(m)}</span>
+      <span className="meta rowmeta">{folderName(m)} {rel(m.ts)}</span>
+      <span className="rowmenu" ref={ref as React.RefObject<HTMLSpanElement>}>
+        <button className="rowbtn" onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); }}><Icon.dots /></button>
+        {menu && (
+          <div className="menu" style={{ top: "calc(100% - 4px)", right: 0, minWidth: 160 }} onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => { api.flag(m.id, { pinned: !m.pinned }).then(() => s.reload()); setMenu(false); }}><Icon.pin /> {m.pinned ? "Unpin" : "Pin"}</button>
+            <button onClick={() => { api.flag(m.id, { archived: true }).then(() => s.reload()); setMenu(false); }}><Icon.archive /> Archive</button>
+            <button onClick={() => { setEditing(true); setMenu(false); }}><Icon.edit /> Rename</button>
+            <div className="sep" />
+            <button onClick={() => { s.removeSession(m.id); setMenu(false); }} style={{ color: "var(--destructive)" }}><Icon.trash /> Delete</button>
+          </div>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function Sidebar({ onSettings, onSearch }: { onSettings: () => void; onSearch: () => void }) {
   const s = useStore();
   const [tab, setTab] = useState<"projects" | "chats">("chats");
   const [q, setQ] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
 
-  const threads = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo && !m.archived);
-  const filtered = q ? threads.filter((m) => title(m).toLowerCase().includes(q.toLowerCase())) : threads;
+  const all = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo);
+  const archived = all.filter((m) => m.archived);
+  const live = all.filter((m) => !m.archived);
+  const filtered = q ? live.filter((m) => title(m).toLowerCase().includes(q.toLowerCase())) : live;
   const sorted = [...filtered].sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+  const pinned = sorted.filter((m) => m.pinned);
+  const rest = sorted.filter((m) => !m.pinned);
 
   const groups = useMemo(() => {
+    const out: [string, SessionMeta[]][] = [];
+    if (pinned.length) out.push(["Pinned", pinned]);
     if (tab === "projects") {
       const by = new Map<string, SessionMeta[]>();
-      for (const m of sorted) { const k = folderName(m) || "No folder"; (by.get(k) ?? by.set(k, []).get(k)!).push(m); }
-      return [...by.entries()];
-    }
-    return [["TODAY", sorted]] as [string, SessionMeta[]][];
-  }, [sorted, tab]);
+      for (const m of rest) { const k = folderName(m) || "No folder"; (by.get(k) ?? by.set(k, []).get(k)!).push(m); }
+      out.push(...by.entries());
+    } else out.push(["Today", rest]);
+    return out;
+  }, [sorted.map((m) => m.id + (m.pinned ? "1" : "0")).join(), tab]);
 
   return (
     <aside className="side">
       <div className="side-top">
         <button className="side-row" onClick={s.newTab}><Icon.edit /> New thread</button>
-        <button className="side-row"><Icon.search /> Search</button>
+        <button className="side-row" onClick={onSearch}><Icon.search /> Search</button>
       </div>
       <div className="seg">
         <button className={tab === "projects" ? "on" : ""} onClick={() => setTab("projects")}><Icon.folder /> Projects</button>
@@ -59,22 +104,24 @@ function Sidebar({ onSettings }: { onSettings: () => void }) {
       </div>
       <div className="side-head"><span>{tab === "projects" ? "Projects" : "Chats"}</span><button onClick={s.newTab}><Icon.plus /></button></div>
       {tab === "chats" && (
-        <div className="side-search"><Icon.search /><input placeholder="Search chats…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="side-search"><Icon.search /><input placeholder="Filter chats…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       )}
       <div className="side-list">
         {groups.map(([g, list]) => (
           <div key={g}>
             <div className="side-group">{g}</div>
-            {list.map((m) => (
-              <button key={m.id} className={"trow" + (s.activeTab?.sessionId === m.id ? " sel" : "")} onClick={() => s.openSession(m.id)}>
-                <span className="mark"><AgentMark /></span>
-                <span className="nm">{title(m)}</span>
-                <span className="meta">{folderName(m)} {rel(m.ts)}</span>
-              </button>
-            ))}
-            {list.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
+            {list.map((m) => <ThreadRow key={m.id} m={m} />)}
           </div>
         ))}
+        {sorted.length === 0 && <div className="notice" style={{ padding: "6px 10px" }}>No threads yet.</div>}
+        {archived.length > 0 && (
+          <div>
+            <button className="side-group" style={{ display: "flex", alignItems: "center", gap: 6, border: 0, background: "transparent", cursor: "pointer", width: "100%" }} onClick={() => setShowArchived((v) => !v)}>
+              <Icon.chevron className={showArchived ? "" : "flip"} style={{ width: 12, height: 12 }} /> Archived ({archived.length})
+            </button>
+            {showArchived && archived.map((m) => <ThreadRow key={m.id} m={m} />)}
+          </div>
+        )}
       </div>
       <div className="side-foot"><button className="iconbtn" onClick={onSettings}><Icon.gear /></button></div>
     </aside>
@@ -126,7 +173,16 @@ function Main() {
   const [panel, setPanel] = useState(false);
   const [term, setTerm] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [search, setSearch] = useState(false);
   const tab = s.activeTab;
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearch((v) => !v); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
   const sw = mini ? "0px" : "248px";
@@ -135,7 +191,7 @@ function Main() {
 
   return (
     <div className="app" style={{ gridTemplateColumns: cols }}>
-      {!mini && <Sidebar onSettings={() => setSettingsOpen(true)} />}
+      {!mini && <Sidebar onSettings={() => setSettingsOpen(true)} onSearch={() => setSearch(true)} />}
       <main>
         <TabBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((v) => !v)} panelOn={showPanel} onToggleTerm={() => setTerm((v) => !v)} />
         {tab && !tab.sessionId ? (
@@ -152,7 +208,7 @@ function Main() {
               mode="thread"
               state={data?.state}
               sessionId={tab.sessionId}
-              onSend={(text) => s.send(tab, { agent: meta?.agent || "", text })}
+              onSend={(text, files) => s.send(tab, { agent: meta?.agent || "", text, files })}
               onStop={() => tab.sessionId && api.cancel(tab.sessionId)}
             />
           </>
@@ -161,6 +217,7 @@ function Main() {
       </main>
       {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(false)} />}
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {search && <SearchOverlay onClose={() => setSearch(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>
   );

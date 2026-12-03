@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import type { GitStatus, TreeEntry } from "./api";
+import type { Commit, GitStatus, PrDetails, TreeEntry } from "./api";
+import { useStore } from "./store";
 import { Icon } from "./ui";
+
+function rel(ts: number) {
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h";
+  return Math.floor(s / 86400) + "d";
+}
 
 function usePoll(fn: () => void, ms: number, on: boolean) {
   const ref = useRef(fn); ref.current = fn;
@@ -31,6 +39,7 @@ function DiffView({ diff }: { diff: string }) {
 }
 
 function Changes({ id, busy }: { id: string; busy: boolean }) {
+  const toast = useStore().toast;
   const [st, setSt] = useState<GitStatus | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [diff, setDiff] = useState<string>("");
@@ -46,7 +55,7 @@ function Changes({ id, busy }: { id: string; busy: boolean }) {
     try {
       const r = await api.gitAction(id, action, msg || undefined);
       const last = r.steps[r.steps.length - 1];
-      if (last) alert(r.steps.map((s) => `${s.step}: ${s.message}`).join("\n"));
+      if (last) toast(r.steps.map((s) => s.message).join(" · "));
       if (r.ok && action.includes("commit")) setMsg("");
     } finally { setWorking(false); }
   };
@@ -117,18 +126,55 @@ function Files({ id }: { id: string }) {
   return <div style={{ overflow: "auto", padding: 6, height: "100%" }}>{render("", 0)}</div>;
 }
 
+const CHECK = { pass: "var(--success)", fail: "var(--destructive)", pending: "var(--warning)", skipped: "var(--mfg)" } as const;
+
+function History({ id }: { id: string }) {
+  const [commits, setCommits] = useState<Commit[] | null>(null);
+  const [pr, setPr] = useState<PrDetails | null>(null);
+  usePoll(() => { api.gitLog(id).then((r) => setCommits(r.commits)).catch(() => setCommits([])); api.gitPr(id).then(setPr).catch(() => setPr({ pr: null })); }, 15000, true);
+  if (!commits) return <div className="notice" style={{ padding: 14 }}>Loading…</div>;
+  return (
+    <div style={{ overflow: "auto", height: "100%", padding: 8 }}>
+      {pr?.pr && (
+        <a href={pr.pr.url} target="_blank" rel="noreferrer" style={{ display: "block", textDecoration: "none", border: "1px solid var(--border)", borderRadius: 9, padding: 11, marginBottom: 10, background: "var(--card)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <Icon.ext /><span>#{pr.pr.number}</span><span style={{ color: "var(--mfg)", textTransform: "capitalize" }}>{pr.pr.draft ? "draft" : pr.pr.state}</span>
+          </div>
+          <div style={{ fontSize: 13, margin: "6px 0", color: "var(--fg)" }}>{pr.pr.title}</div>
+          {pr.pr.checks.length > 0 && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            {pr.pr.checks.map((c) => <span key={c.name} style={{ fontSize: 11, color: CHECK[c.status] }} title={c.name}>● {c.name}</span>)}
+          </div>}
+        </a>
+      )}
+      {commits.length === 0 && <div className="notice" style={{ padding: 10 }}>No commits.</div>}
+      {commits.map((c) => (
+        <div key={c.sha} style={{ display: "flex", gap: 10, padding: "8px 8px", borderBottom: "1px solid var(--border)" }}>
+          <span style={{ fontFamily: "var(--fmono)", fontSize: 11.5, color: "var(--primary)", flex: "0 0 auto", marginTop: 1 }}>{c.short}</span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</div>
+            <div style={{ fontSize: 11.5, color: "var(--mfg)" }}>{c.author} · {rel(c.ts)}
+              {c.refs.map((r) => <span key={r} style={{ marginLeft: 6, fontFamily: "var(--fmono)", color: "var(--ic-folder)" }}>{r}</span>)}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DetailsPanel({ id, busy, onClose }: { id: string; busy: boolean; onClose: () => void }) {
-  const [tab, setTab] = useState<"changes" | "files">("changes");
+  const [tab, setTab] = useState<"changes" | "files" | "history">("changes");
   return (
     <aside style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
       <div className="tabbar" style={{ gap: 2 }}>
         <button className={"tab" + (tab === "changes" ? " sel" : "")} onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
         <button className={"tab" + (tab === "files" ? " sel" : "")} onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>
+        <button className={"tab" + (tab === "history" ? " sel" : "")} onClick={() => setTab("history")}><Icon.history /><span className="nm">History</span></button>
         <div className="grow" />
         <button className="iconbtn" onClick={onClose}><Icon.x /></button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        {tab === "changes" ? <Changes id={id} busy={busy} /> : <Files id={id} />}
+        {tab === "changes" ? <Changes id={id} busy={busy} /> : tab === "files" ? <Files id={id} /> : <History id={id} />}
       </div>
     </aside>
   );
