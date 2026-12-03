@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, uiPrefs } from "./api";
-import { useStore } from "./store";
+import { api } from "./api";
 import type { AgentInfo } from "./api";
 import { Composer } from "./Composer";
 import { Mark, Icon, useOutside } from "./ui";
@@ -40,20 +39,11 @@ function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick: (path:
   );
 }
 
-// Starter prompts under the composer; a click drops the prompt into the box.
-const SUGGESTIONS = [
-  { title: "Find the next best task", desc: "Look across the recent project work and current repo state.", prompt: "Look across the recent work and the current state of this repo, then tell me the next best task to pick up and why." },
-  { title: "Do a focused quality pass", desc: "Audit this project for the most likely rough edge from recent work.", prompt: "Audit this project for the most likely rough edge left by recent work. Show me what you found before changing anything." },
-  { title: "Prepare a project handoff", desc: "Summarize what matters in this project right now.", prompt: "Summarize what matters in this project right now: what it does, what changed recently, what is unfinished, and how to run and test it." },
-];
-
 export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean) => void }) {
   const [agent, setAgent] = useState("");
   const [cwd, setCwd] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [worktree, setWorktree] = useState(false);
-  const [preset, setPreset] = useState<{ text: string; n: number } | undefined>(undefined);
-  const showCards = uiPrefs(useStore().settings).suggestions;
 
   useEffect(() => {
     if (agent) return;
@@ -78,17 +68,8 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
           onPickFolder={() => setPicking(true)}
           worktree={worktree}
           onWorktree={setWorktree}
-          preset={preset}
           onSend={(text) => agent && onSend(text, agent, cwd, worktree)}
         />
-        {showCards && <div className="sugg">
-          {SUGGESTIONS.map((g) => (
-            <button key={g.title} onClick={() => setPreset({ text: g.prompt, n: Date.now() })}>
-              <b>{g.title}</b>
-              <span>{g.desc}</span>
-            </button>
-          ))}
-        </div>}
       </div>
       {picking && <FolderPicker onClose={() => setPicking(false)} onPick={(p) => { setCwd(p); setPicking(false); }} />}
     </div>

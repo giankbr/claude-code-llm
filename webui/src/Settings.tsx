@@ -169,7 +169,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               <>
                 <Row title="Chat width" hint="How wide the conversation column is."><Seg val={ui.chatWidth} opts={[["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]]} onPick={(v) => s.saveUi({ chatWidth: v as "narrow" | "normal" | "wide" })} /></Row>
                 <Row title="Send with" hint={ui.sendKey === "enter" ? "Shift+Enter starts a new line." : "Enter starts a new line."}><Seg val={ui.sendKey} opts={[["enter", "Enter"], ["mod-enter", `${mod}+Enter`]]} onPick={(v) => s.saveUi({ sendKey: v as "enter" | "mod-enter" })} /></Row>
-                <Row title="Starter cards" hint="Suggested prompts on the new-thread screen."><Toggle label="Starter cards" on={ui.suggestions} onChange={(v) => s.saveUi({ suggestions: v })} /></Row>
               </>
             )}
             {sec === "terminal" && (

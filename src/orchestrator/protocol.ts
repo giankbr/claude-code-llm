@@ -190,8 +190,6 @@ export type UiPrefs = {
   termFontSize?: number;
   /** What sends a message: Enter (default) or Cmd/Ctrl+Enter. */
   sendKey?: "enter" | "mod-enter";
-  /** Show the starter cards on the new-thread screen. Default true. */
-  suggestions?: boolean;
 };
 
 /** A page reports whether it is in front and which thread it shows; valid for 20 seconds. */

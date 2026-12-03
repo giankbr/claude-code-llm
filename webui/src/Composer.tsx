@@ -25,8 +25,6 @@ export function Composer(props: {
   onPickFolder?: () => void;
   worktree?: boolean;
   onWorktree?: (v: boolean) => void;
-  /** Text to drop into the box (a start-screen suggestion); `n` changes on every pick. */
-  preset?: { text: string; n: number };
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
@@ -49,12 +47,6 @@ export function Composer(props: {
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, window.innerHeight * 0.4) + "px";
   }, [text]);
-
-  useEffect(() => {
-    if (!props.preset) return;
-    setText(props.preset.text);
-    ta.current?.focus();
-  }, [props.preset?.n]);
 
   useEffect(() => {
     if (!mention || !props.sessionId) { setFiles([]); return; }

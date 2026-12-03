@@ -296,12 +296,6 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .launch h1 { margin: 22px 0 30px; font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -.022em; text-align: center; color: var(--fg); }
 .launch .cbox textarea { font-size: 15px; min-height: 84px; }
 .launch .cwrap { padding: 0; max-width: none; }
-.sugg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-.sugg button { display: flex; flex-direction: column; gap: 6px; text-align: left; border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 14px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
-.sugg button:hover { border-color: var(--popover-edge); background: var(--popover); }
-.sugg b { font-size: 13.5px; font-weight: 600; color: var(--fg); }
-.sugg span { font-size: 12.5px; line-height: 18px; color: var(--mfg); }
-@media (max-width: 900px) { .sugg { grid-template-columns: 1fr; } }
 
 /* dropdown menu */
 .menu { position: absolute; z-index: 60; background: var(--popover); border: 1px solid var(--popover-edge); border-radius: 10px; box-shadow: var(--shadow-pop); padding: 5px; min-width: 180px; max-height: 60vh; overflow: auto; }

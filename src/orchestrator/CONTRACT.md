@@ -358,7 +358,6 @@ type Settings = {
     chatWidth?: "narrow" | "normal" | "wide";        // default "normal"
     termFontSize?: number;                           // 10..18 in half steps, default 12.5
     sendKey?: "enter" | "mod-enter";                 // default "enter"
-    suggestions?: boolean;                           // starter cards on the new-thread screen, default true
   };
 };
 type McpServer = { id: string; name: string; enabled: boolean;

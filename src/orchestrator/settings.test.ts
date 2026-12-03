@@ -117,8 +117,8 @@ describe("SettingsStore", () => {
   test("ui: keys merge one by one, null resets a key, and bad values are refused by name", () => {
     const a = mergeSettings(defaultSettings(), { ui: { statusBar: "neutral", termFontSize: 13.2 } });
     expect(a.ui).toEqual({ statusBar: "neutral", termFontSize: 13 });
-    const b = mergeSettings(a, { ui: { bubble: "neutral", suggestions: false } });
-    expect(b.ui).toEqual({ statusBar: "neutral", termFontSize: 13, bubble: "neutral", suggestions: false });
+    const b = mergeSettings(a, { ui: { bubble: "neutral", sendKey: "mod-enter" } });
+    expect(b.ui).toEqual({ statusBar: "neutral", termFontSize: 13, bubble: "neutral", sendKey: "mod-enter" });
     expect(mergeSettings(b, { theme: "light" }).ui).toEqual(b.ui); // carried forward
     expect(mergeSettings(b, { ui: { statusBar: null } }).ui?.statusBar).toBeUndefined();
     expect(mergeSettings(a, { ui: { statusBar: null, termFontSize: null } }).ui).toBeUndefined();
@@ -127,7 +127,6 @@ describe("SettingsStore", () => {
     expect(bad({ ui: { statusBar: "pink" } })).toContain("ui.statusBar");
     expect(bad({ ui: { termFontSize: 40 } })).toContain("ui.termFontSize");
     expect(bad({ ui: { sendKey: "tab" } })).toContain("ui.sendKey");
-    expect(bad({ ui: { suggestions: "yes" } })).toContain("ui.suggestions");
     expect(bad({ ui: [] })).toContain("ui");
   });
 
