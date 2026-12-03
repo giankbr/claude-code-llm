@@ -20,8 +20,16 @@ export type SessionMeta = {
   activeTurn?: boolean;
   error?: string;
   ts?: number;
+  createdAt?: number;
   git?: { worktree?: string; base?: string };
+  /** This session works for (delegate, review) or continues (handoff) the thread `of`. */
+  task?: { of: string; kind: "delegate" | "review" | "handoff"; role?: string; ask?: string; result?: string };
 };
+/** A session a role runs for a thread: shown inside that thread, not as a thread. */
+export const isRoleTask = (m: SessionMeta) => !!m.task && m.task.kind !== "handoff";
+
+export type Role = { id: string; name: string; agent: string; model?: string; instructions?: string; when?: string };
+export type Team = { review?: string; sendBack?: boolean; auto?: boolean };
 
 export type ToolContent =
   | { type: "text"; text: string }
@@ -59,6 +67,8 @@ export type Settings = {
   accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
+  roles?: Role[];
+  team?: Team;
   ui?: UiPrefs;
 };
 export type UiPrefs = {
@@ -127,7 +137,8 @@ export const api = {
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),
-  prompt: (id: string, text: string, files?: string[]) => req<{ ok: true; queued: boolean }>("POST", "/api/prompt", { id, text, files }),
+  prompt: (id: string, text: string, files?: string[], role?: string) => req<{ ok: true; queued: boolean; routed?: { role: string; sessionId: string } }>("POST", "/api/prompt", { id, text, files, role }),
+  handoff: (id: string, agent: string) => req<SessionMeta>("POST", "/api/handoff", { id, agent }),
   cancel: (id: string) => req<{ ok: true }>("POST", "/api/cancel", { id }),
   permission: (id: string, requestId: string, optionId: string | null) => req<{ ok: true }>("POST", "/api/permission", { id, requestId, optionId }),
   config: (id: string, configId: string, value: string) => req<{ ok: true }>("POST", "/api/config", { id, configId, value }),

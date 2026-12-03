@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { GitInfo } from "../protocol.ts";
+import type { GitInfo, TaskLink } from "../protocol.ts";
 import type { ThreadData } from "./thread.ts";
 
 export const STORE_VERSION = 1;
@@ -41,6 +41,9 @@ export type StoredMeta = {
   createdAt: number;
   lastDataAt?: number;
   exitCode?: number;
+  task?: TaskLink;
+  /** Text still to be put in front of the next message sent to the agent. */
+  preface?: string;
 };
 
 /** One session file. */
@@ -103,6 +106,11 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (git) meta.git = git;
   if (finite(m.lastDataAt)) meta.lastDataAt = m.lastDataAt;
   if (finite(m.exitCode)) meta.exitCode = m.exitCode;
+  if (isObj(m.task) && typeof m.task.of === "string" && ID.test(m.task.of) && (m.task.kind === "delegate" || m.task.kind === "review" || m.task.kind === "handoff")) {
+    meta.task = { of: m.task.of, kind: m.task.kind };
+    if (typeof m.task.role === "string" && m.task.role) meta.task.role = m.task.role;
+  }
+  if (typeof m.preface === "string" && m.preface) meta.preface = m.preface;
   const loaded: LoadedSession = { meta, thread: raw.thread };
   if (typeof raw.acpSessionId === "string" && raw.acpSessionId) loaded.acpSessionId = raw.acpSessionId;
   return loaded;

@@ -13,7 +13,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { which } from "./core/catalog.ts";
-import type { McpServer, Settings, UiPrefs } from "./protocol.ts";
+import type { McpServer, Role, Settings, Team, UiPrefs } from "./protocol.ts";
 
 export const MCP_SERVERS_MAX = 30;
 export const MCP_NAME_MAX = 60;
@@ -153,6 +153,55 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
  * `defaultAgent: null` (or "") clears it. Throws `SettingsError` naming the
  * first bad field. Neither argument is changed.
  */
+export const ROLES_MAX = 12;
+const ROLE_ID = /^[a-z0-9][a-z0-9_-]{0,29}$/;
+
+/** A role id from a name: lowercase words joined by "-". */
+export function roleSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+}
+
+function readRoles(raw: unknown): Role[] {
+  if (!Array.isArray(raw)) throw new SettingsError("roles must be a list.");
+  if (raw.length > ROLES_MAX) throw new SettingsError(`At most ${ROLES_MAX} roles can be saved.`);
+  const out: Role[] = [];
+  const seen = new Set<string>();
+  raw.forEach((item, i) => {
+    const field = `roles[${i}]`;
+    if (!isObj(item)) throw new SettingsError(`${field} must be an object.`);
+    const name = text(item.name, `${field}.name`, 40).trim();
+    if (!name) throw new SettingsError("Every role needs a name.");
+    const id = typeof item.id === "string" && item.id ? item.id.trim().toLowerCase() : roleSlug(name);
+    if (!ROLE_ID.test(id) || id === "auto" || id === "main") throw new SettingsError(`"${name}" cannot be used as a role name: use letters and digits.`);
+    if (seen.has(id)) throw new SettingsError(`Two roles are named "${name}".`);
+    seen.add(id);
+    const agent = text(item.agent, `${field}.agent`, AGENT_ID_MAX).trim();
+    if (!agent) throw new SettingsError(`Choose an agent for "${name}".`);
+    const role: Role = { id, name, agent };
+    for (const [key, max] of [["model", 80], ["instructions", 4000], ["when", 400]] as const) {
+      const v = item[key];
+      if (v === undefined || v === null || v === "") continue;
+      const value = text(v, `${field}.${key}`, max).trim();
+      if (value) role[key] = value;
+    }
+    out.push(role);
+  });
+  return out;
+}
+
+function mergeTeam(current: Team | undefined, patch: unknown): Team {
+  if (!isObj(patch)) throw new SettingsError("team must be an object.");
+  const next: Team = { ...(current ?? {}) };
+  if ("review" in patch) {
+    const v = patch.review;
+    if (v === null || v === undefined || v === "") delete next.review;
+    else next.review = text(v, "team.review", 30).trim();
+  }
+  if (patch.sendBack !== undefined) next.sendBack = bool(patch.sendBack, "team.sendBack");
+  if (patch.auto !== undefined) next.auto = bool(patch.auto, "team.auto");
+  return next;
+}
+
 export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (!isObj(patch)) throw new SettingsError("The settings must be a JSON object.");
   const next: Settings = {
@@ -190,6 +239,14 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
     if (patch.notify.done !== undefined) next.notify.done = bool(patch.notify.done, "notify.done");
   }
   if (patch.mcpServers !== undefined) next.mcpServers = readServers(patch.mcpServers);
+  const roles = patch.roles !== undefined ? readRoles(patch.roles) : current.roles ?? [];
+  if (roles.length) next.roles = roles;
+  const team = patch.team !== undefined ? mergeTeam(current.team, patch.team) : { ...(current.team ?? {}) };
+  // A review role that no longer exists reviews nothing.
+  if (team.review && !roles.some((r) => r.id === team.review)) delete team.review;
+  if (team.sendBack === true) delete team.sendBack; // the default
+  if (team.auto === false) delete team.auto;
+  if (Object.keys(team).length) next.team = team;
   const ui = patch.ui !== undefined ? mergeUi(current.ui, patch.ui) : current.ui;
   if (ui) next.ui = { ...ui };
   return next;

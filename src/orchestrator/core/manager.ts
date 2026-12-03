@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { AgentSession } from "./session.ts";
 import { AcpSession, type TurnEnd } from "./acp-session.ts";
 import { listAgents, resolveAcpLaunch } from "./catalog.ts";
@@ -9,7 +10,8 @@ import { ThreadStore, type LoadedSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { resolvePromptFiles } from "../files.ts";
 import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
-import type { AgentInfo, PresenceReport, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions } from "../protocol.ts";
+import type { AgentInfo, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
+import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 import { BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
@@ -55,6 +57,8 @@ export class SessionManager {
   private readonly store: ThreadStore;
   private readonly settingsStore: SettingsStore;
   private readonly notifier: Notifier;
+  /** Threads whose running turn answers a review: that turn is not reviewed again. */
+  private readonly reviewFed = new Set<string>();
 
   constructor(options: ManagerOptions = {}) {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
@@ -102,6 +106,8 @@ export class SessionManager {
       name: meta.name,
       parentId: meta.parentId,
       git: meta.git,
+      task: meta.task,
+      preface: meta.preface,
       env: this.sessionEnv(meta.id),
       relaunch: meta.custom ? undefined : () => resolveAcpLaunch(agent),
       mcpServers: this.mcpServers,
@@ -135,7 +141,17 @@ export class SessionManager {
       });
       session.on("turn", (end?: TurnEnd) => {
         if (!end || end.outcome === "cancelled" || !end.idle || this.sessions.get(id) !== session) return;
+        if (session.task && session.task.kind !== "handoff") return; // a role's answer shows in its thread
         this.notifier.event({ kind: "done", sessionId: id, name: this.displayName(session), turnMs: end.ms });
+      });
+      session.on("turn", (end?: TurnEnd) => {
+        if (!end || !end.idle || this.sessions.get(id) !== session) return;
+        // Off the event: what follows starts or stops sessions.
+        setImmediate(() => {
+          if (this.sessions.get(id) !== session) return;
+          if (session.task && session.task.kind !== "handoff") this.taskEnded(session, end);
+          else this.threadTurnEnded(session, end);
+        });
       });
     }
     // When a child exits, notify its parent (T3 "lineage" awareness). A helper
@@ -310,7 +326,7 @@ export class SessionManager {
   }
 
   /** Structured session: the catalog's ACP launch command, or a raw ACP server command. */
-  private async spawnAcp(options: SpawnOptions): Promise<AcpSession> {
+  private async spawnAcp(options: SpawnOptions, extra: { task?: TaskLink; preface?: string; model?: string } = {}): Promise<AcpSession> {
     const agent = options.agent || options.command;
     if (!agent) throw new Error("No agent given");
     const launch = options.command
@@ -329,10 +345,106 @@ export class SessionManager {
       parentId: options.parentId,
       git: options.git,
       prompt: options.prompt,
+      task: extra.task,
+      preface: extra.preface,
+      model: extra.model,
       env: this.sessionEnv(id, options.env),
       mcpServers: this.mcpServers,
       checkpoint: takeCheckpoint,
     });
+  }
+
+  // ---- roles: several agents working on one thread --------------------------------
+
+  private roles(): Role[] {
+    return this.settingsStore.get().roles ?? [];
+  }
+
+  /** The thread a session works for; a thread is its own. */
+  private threadOf(session: AcpSession): AcpSession {
+    if (!session.task || session.task.kind === "handoff") return session;
+    const owner = this.sessions.get(session.task.of);
+    return owner instanceof AcpSession ? owner : session;
+  }
+
+  /**
+   * Give `text` to a role: a new session of the role's agent in the thread's
+   * folder, told the role's instructions and the thread's recent conversation.
+   * It is listed with `task.of` naming the thread, and stops after its answer.
+   */
+  async delegate(id: string, roleId: string, text: string, files?: unknown, kind: "delegate" | "review" = "delegate"): Promise<AcpSession> {
+    const thread = this.threadOf(this.acp(id));
+    const role = this.roles().find((r) => r.id === roleId);
+    if (!role) throw new Error(`There is no role "${roleId}". Add it in Settings → Agents.`);
+    if (!text.trim()) throw new Error("The message is empty");
+    const checked = await resolvePromptFiles(thread.workDir, files);
+    const session = await this.spawnAcp(
+      { agent: role.agent, cwd: thread.workDir, name: role.name, transport: "acp" },
+      { task: { of: thread.id, kind, role: role.id }, preface: rolePreface(role, thread.agent, thread.thread.items), model: role.model }
+    );
+    this.adopt(session);
+    session.prompt(text.trim(), checked);
+    return session;
+  }
+
+  /** A role finished a turn: hand a review to the thread's agent, and stop the role's process after its first answer. */
+  private taskEnded(session: AcpSession, end: TurnEnd): void {
+    const task = session.task!;
+    const first = session.thread.userTurns() <= 1;
+    if (first) session.kill("SIGTERM"); // it can be woken by a message; an idle process per task would pile up
+    if (task.kind !== "review" || !first || end.outcome !== "ended") return;
+    if (this.settingsStore.get().team?.sendBack === false) return;
+    const thread = this.sessions.get(task.of);
+    const answer = lastAgentText(session.thread.items);
+    if (!(thread instanceof AcpSession) || reviewIsClean(answer)) return;
+    const role = this.roles().find((r) => r.id === task.role);
+    try {
+      this.reviewFed.add(thread.id);
+      thread.prompt(feedbackPrompt(role?.name ?? "the reviewer", session.agent, answer));
+    } catch {
+      this.reviewFed.delete(thread.id); // the thread cannot take it; the review stays readable in the thread
+    }
+  }
+
+  /** A thread's agent finished a turn: when it changed files and a review role is set, start the review. */
+  private threadTurnEnded(session: AcpSession, end: TurnEnd): void {
+    // One round: the turn that answers a review is not reviewed again.
+    if (this.reviewFed.delete(session.id) || end.outcome !== "ended") return;
+    const roleId = this.settingsStore.get().team?.review;
+    if (!roleId || !this.roles().some((r) => r.id === roleId)) return;
+    const root = session.workDir + path.sep;
+    const paths = changedPaths(session.thread.items).map((p) => (p.startsWith(root) ? p.slice(root.length) : p));
+    if (!paths.length) return;
+    const busy = [...this.sessions.values()].some(
+      (s) => s instanceof AcpSession && s.task?.of === session.id && s.task.kind === "review" && s.status !== "exited"
+    );
+    if (busy) return;
+    this.delegate(session.id, roleId, reviewTask(paths), undefined, "review").catch((err) => {
+      session.thread.notice("info", `The review did not start: ${err instanceof Error ? err.message : err}`);
+    });
+  }
+
+  /**
+   * Continue a thread with another agent: a new thread in the same folder that
+   * gets the conversation with the user's next message. The old thread is
+   * stopped and archived.
+   */
+  async handoff(id: string, agent: unknown): Promise<AcpSession> {
+    const old = this.acp(id);
+    if (typeof agent !== "string" || !agent) throw new Error("No agent given");
+    if (old.task && old.task.kind !== "handoff") throw new Error("Switch the agent in the thread this session works for");
+    if (old.thread.activeTurn) throw new Error("Stop the running turn, or wait for it, before switching the agent.");
+    const meta = old.meta();
+    const next = await this.spawnAcp(
+      { agent, cwd: old.cwd, git: old.git, name: meta.title || meta.name, transport: "acp" },
+      { task: { of: old.id, kind: "handoff" }, preface: handoffPreface(old.agent, old.thread.items) }
+    );
+    next.thread.notice("info", `Continued from ${old.agent} (${old.id}). ${next.agent} gets the conversation so far with your next message.`);
+    this.adopt(next);
+    old.thread.notice("info", `Continued with ${next.agent} in ${next.id}.`);
+    old.kill("SIGTERM");
+    old.flag(undefined, true);
+    return next;
   }
 
   /** Put text into a session's input: PTY stdin, or a new turn for a structured session. */
@@ -383,9 +495,20 @@ export class SessionManager {
   }
 
   /** Send a message to a structured session; `files` are checked against its working folder first. */
-  async prompt(id: string, text: unknown, files?: unknown, images?: unknown): Promise<PromptResult> {
+  async prompt(id: string, text: unknown, files?: unknown, images?: unknown, role?: unknown): Promise<PromptResult> {
     const session = this.acp(id);
     if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
+    // A role takes the message instead: named by the caller, by "@role" at its start, or picked from the roles' words.
+    const roles = this.roles();
+    const mention = roles.length ? mentionedRole(text, roles) : undefined;
+    const target =
+      mention?.role ??
+      (role === "auto" ? pickRole(roles, text) : typeof role === "string" && role && role !== "main" ? roles.find((r) => r.id === role) : undefined);
+    if (typeof role === "string" && role && role !== "auto" && role !== "main" && !target) throw new Error(`There is no role "${role}".`);
+    if (target && !(session.task && session.task.kind !== "handoff")) {
+      const child = await this.delegate(id, target.id, mention?.rest ?? text, files);
+      return { queued: false, routed: { role: target.id, sessionId: child.id } };
+    }
     const pictures = checkPromptImages(images);
     const checked = await resolvePromptFiles(session.workDir, files);
     if (this.sessions.get(id) !== session) throw new Error(`No session ${id}`);
@@ -433,6 +556,11 @@ export class SessionManager {
       if (s instanceof AgentSession && s.attachedTo === id) this.discard(s);
     }
     this.notifier.forget(id);
+    this.reviewFed.delete(id);
+    // What roles did for it goes with it.
+    for (const s of [...this.sessions.values()]) {
+      if (s instanceof AcpSession && s.task?.of === id && s.task.kind !== "handoff") await this.remove(s.id).catch(() => {});
+    }
     if (session instanceof AcpSession) {
       await this.store.remove(id);
       await Promise.race([

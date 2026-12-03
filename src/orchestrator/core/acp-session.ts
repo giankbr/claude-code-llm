@@ -5,10 +5,11 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
-import type { AgentState, GitInfo, McpServer, PromptImage, PromptResult, SessionMeta, SessionStatus, ThreadResponse } from "../protocol.ts";
+import type { AgentState, GitInfo, McpServer, PromptImage, PromptResult, SessionMeta, SessionStatus, TaskLink, ThreadResponse } from "../protocol.ts";
 import { resolveMcpServers } from "../settings.ts";
 import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
+import { RESULT_MAX, clip, firstUserText, lastAgentText, matchOption } from "./roles.ts";
 
 export { Thread } from "./thread.ts";
 
@@ -25,6 +26,12 @@ export type AcpSessionSpec = {
   env: NodeJS.ProcessEnv;
   /** First message, sent as soon as the session is ready. */
   prompt?: string;
+  /** The thread this session works for or continues. */
+  task?: TaskLink;
+  /** Put in front of the next message sent to the agent, once. The thread shows the message without it. */
+  preface?: string;
+  /** Model to select before the first message: a value or part of a name the agent offers. */
+  model?: string;
   /** How long `initialize` + `session/new` may take (an `npx` download counts). Default 3 minutes. */
   startTimeoutMs?: number;
   /** True when `command` was given by the caller instead of the catalog (kept in the session file). */
@@ -131,6 +138,9 @@ export class AcpSession extends EventEmitter {
   name?: string;
   readonly parentId?: string;
   readonly git?: GitInfo;
+  readonly task?: TaskLink;
+  private preface?: string;
+  private wantModel?: string;
   readonly createdAt: number;
   readonly thread: Thread;
 
@@ -168,6 +178,9 @@ export class AcpSession extends EventEmitter {
     this.name = spec.name;
     this.parentId = spec.parentId;
     this.git = spec.git;
+    this.task = spec.task;
+    this.preface = spec.preface || undefined;
+    this.wantModel = spec.model?.trim() || undefined;
     this.env = spec.env;
     this.custom = !!spec.custom;
     this.startTimeoutMs = spec.startTimeoutMs ?? 180_000;
@@ -328,7 +341,28 @@ export class AcpSession extends EventEmitter {
     this.status = "running";
     this.emit("status", this.status);
     this.emit("change");
+    await this.pickModel();
+    if (run.over || this.status !== "running") return;
     this.drain();
+  }
+
+  /** Select the model the session was created for, when the agent offers one that matches. Never fatal. */
+  private async pickModel(): Promise<void> {
+    const wanted = this.wantModel;
+    this.wantModel = undefined;
+    if (!wanted) return;
+    const option = this.thread.configOptions().find((o) => o.category === "model" || o.id === "model");
+    const value = option && matchOption(option, wanted);
+    if (!option || !value) {
+      this.thread.notice("info", `${this.agent} offers no model matching "${wanted}"; it uses its default.`);
+      return;
+    }
+    if (value === option.currentValue) return;
+    try {
+      await this.setConfig(option.id, value);
+    } catch (err) {
+      this.thread.notice("info", errorText(err));
+    }
   }
 
   /**
@@ -591,7 +625,15 @@ export class AcpSession extends EventEmitter {
       resumable: this.resumable,
       ...(this.pinned ? { pinned: true } : {}),
       ...(this.archived ? { archived: true } : {}),
+      ...(this.task ? { task: this.taskInfo(this.task) } : {}),
     };
+  }
+
+  private taskInfo(task: TaskLink): SessionMeta["task"] {
+    if (task.kind === "handoff") return task;
+    const ask = firstUserText(this.thread.items);
+    const result = lastAgentText(this.thread.items);
+    return { ...task, ...(ask ? { ask: clip(ask, 600) } : {}), ...(result ? { result: clip(result, RESULT_MAX) } : {}) };
   }
 
   /** What the store writes for this session. It shares the live thread: turn it into JSON at once. */
@@ -611,6 +653,8 @@ export class AcpSession extends EventEmitter {
     if (this.git) meta.git = this.git;
     if (this.lastDataAt !== undefined) meta.lastDataAt = this.lastDataAt;
     if (this.exitCode !== undefined) meta.exitCode = this.exitCode;
+    if (this.task) meta.task = this.task;
+    if (this.preface) meta.preface = this.preface;
     if (this.acpSessionId !== undefined) record.acpSessionId = this.acpSessionId;
     return record;
   }
@@ -635,7 +679,10 @@ export class AcpSession extends EventEmitter {
     const run = this.run;
     // A queued message can outlive the agent that accepted its images (a wake with another version).
     const withImages = this.thread.promptImage ? images : [];
-    const prompt: acp.ContentBlock[] = [{ type: "text", text }];
+    // The preface goes to the agent with this message; the thread shows only the message.
+    const preface = this.preface;
+    this.preface = undefined;
+    const prompt: acp.ContentBlock[] = [{ type: "text", text: preface ? `${preface}\n\n${text}` : text }];
     for (const image of withImages) prompt.push({ type: "image", mimeType: image.mime, data: image.data });
     for (const rel of files) {
       prompt.push({ type: "resource_link", uri: pathToFileURL(path.join(this.workDir, rel)).href, name: rel });

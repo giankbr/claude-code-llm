@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { FontFamily, McpServer, Settings, SkillInfo } from "./api";
+import type { FontFamily, McpServer, Role, Settings, SkillInfo, Team } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -251,6 +251,94 @@ function AgentsSection() {
           );
         })}
       </div>
+      <RolesSection />
+    </>
+  );
+}
+
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+
+// One role being edited. Nothing is saved until Save.
+function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isNew?: boolean; onSave: (r: Role) => Promise<void>; onDelete?: () => void; onCancel?: () => void }) {
+  const s = useStore();
+  const agents = s.agents.filter((a) => a.transport === "acp");
+  const [d, setD] = useState<Role>(role);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setD(role); }, [role]);
+  const dirty = isNew || JSON.stringify(d) !== JSON.stringify(role);
+  const set = (p: Partial<Role>) => { setD((v) => ({ ...v, ...p })); setErr(""); };
+  const save = () => {
+    setBusy(true);
+    onSave({ ...d, id: isNew ? slug(d.name) : d.id }).then(() => setErr(""), (e) => setErr(e instanceof Error ? e.message : "Could not save the role.")).finally(() => setBusy(false));
+  };
+  return (
+    <div className="rolecard">
+      <div className="rolecard-r"><span className="k">Name</span><input className="field" value={d.name} maxLength={40} placeholder="Reviewer" onChange={(e) => set({ name: e.target.value })} /></div>
+      <div className="rolecard-r"><span className="k">Agent</span>
+        <select className="sselect" value={d.agent} onChange={(e) => set({ agent: e.target.value })}>
+          {!agents.some((a) => a.id === d.agent) && <option value={d.agent}>{d.agent || "Choose an agent"}</option>}
+          {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.detail ? ` — ${a.detail}` : ""}{a.available ? "" : " (needs setup)"}</option>)}
+        </select>
+      </div>
+      <div className="rolecard-r"><span className="k">Model</span><input className="field" value={d.model ?? ""} maxLength={80} placeholder="Agent default — or part of a model name, e.g. opus" onChange={(e) => set({ model: e.target.value })} /></div>
+      <div className="rolecard-r" style={{ alignItems: "flex-start" }}><span className="k" style={{ paddingTop: 7 }}>Instructions</span><textarea value={d.instructions ?? ""} maxLength={4000} placeholder="What this role should do, and how." onChange={(e) => set({ instructions: e.target.value })} /></div>
+      <div className="rolecard-r"><span className="k">Keywords</span><input className="field" value={d.when ?? ""} maxLength={400} placeholder="For Auto: review, audit, security" onChange={(e) => set({ when: e.target.value })} /></div>
+      {err && <p className="bad">{err}</p>}
+      <div className="rolecard-f">
+        {(isNew ? slug(d.name) : d.id) && <code>@{isNew ? slug(d.name) : d.id}</code>}
+        <span className="sp" />
+        {onCancel && <button className="btn sm" onClick={onCancel}>Cancel</button>}
+        {onDelete && <button className="btn sm" onClick={onDelete}>Delete</button>}
+        <button className="btn sm" onClick={save} disabled={busy || !dirty || !d.name.trim() || !d.agent}>{busy ? "Saving…" : "Save"}</button>
+      </div>
+    </div>
+  );
+}
+
+// Roles: who does what, the review after changes, and automatic routing.
+function RolesSection() {
+  const s = useStore();
+  const st = s.settings!;
+  const roles = st.roles ?? [];
+  const team = st.team ?? {};
+  const [adding, setAdding] = useState(false);
+  const firstAgent = s.agents.find((a) => a.transport === "acp" && a.available)?.id ?? "";
+  // Saved through the API directly so a refused value shows its reason; the store then takes the result.
+  const saveRoles = async (next: Role[]) => {
+    const saved = await api.saveSettings({ roles: next });
+    await s.saveSettings({ roles: saved.roles ?? [], team: saved.team ?? {} });
+  };
+  const saveTeam = (p: Team) => s.saveSettings({ team: { ...team, ...p } });
+  return (
+    <>
+      <div className="shead"><span>Roles</span><button className="btn sm" onClick={() => setAdding(true)} disabled={adding || roles.length >= 12}>Add role</button></div>
+      <p className="rolehint">A role is an agent with a job. In a thread, choose it from the role pill or start a message with <code>@name</code>; its answer appears in the thread.</p>
+      <div className="rolelist">
+        {roles.map((r) => (
+          <RoleCard key={r.id} role={r} onSave={(n) => saveRoles(roles.map((x) => (x.id === r.id ? n : x)))} onDelete={() => { saveRoles(roles.filter((x) => x.id !== r.id)).catch((e) => s.toast(e instanceof Error ? e.message : "Could not delete the role.")); }} />
+        ))}
+        {adding && <RoleCard isNew role={{ id: "", name: "", agent: firstAgent }} onSave={async (n) => { await saveRoles([...roles, n]); setAdding(false); }} onCancel={() => setAdding(false)} />}
+        {!roles.length && !adding && <p className="rolehint">No roles yet. Example: “Coder” on Claude, “Reviewer” on Codex.</p>}
+      </div>
+      {roles.length > 0 && (
+        <>
+          <Row title="Review after changes" hint="When the main agent changes files, this role reviews them.">
+            <select className="sselect" value={team.review ?? ""} onChange={(e) => saveTeam({ review: e.target.value })}>
+              <option value="">Off</option>
+              {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+          </Row>
+          {team.review && (
+            <Row title="Send the review back" hint="The main agent gets the findings and fixes them (one round).">
+              <Toggle on={team.sendBack !== false} onChange={(v) => saveTeam({ sendBack: v })} label="Send the review back" />
+            </Row>
+          )}
+          <Row title="Route automatically" hint="New threads start on Auto: a message goes to the role whose keywords it contains.">
+            <Toggle on={!!team.auto} onChange={(v) => saveTeam({ auto: v })} label="Route automatically" />
+          </Row>
+        </>
+      )}
     </>
   );
 }

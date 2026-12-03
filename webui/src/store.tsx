@@ -26,7 +26,9 @@ type Store = {
   setActive: (key: string) => void;
 
   thread: (id: string) => ThreadData | undefined;
-  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[] }) => Promise<void>;
+  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string }) => Promise<void>;
+  /** Show another session in a tab (the thread continued with another agent). */
+  retarget: (key: string, sessionId: string) => void;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
   /** Change some GUI preferences, keeping the rest. */
@@ -156,7 +158,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[] }) => {
+  const retarget = useCallback((key: string, sessionId: string) => {
+    setTabs((prev) => prev.map((t) => (t.key === key ? { ...t, sessionId } : t)));
+  }, []);
+
+  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string }) => {
     let sessionId = tab.sessionId;
     if (!sessionId) {
       const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: opts.text, worktree: opts.worktree });
@@ -166,8 +172,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reload();
       return;
     }
-    const r = await api.prompt(sessionId, opts.text, opts.files);
-    if (r.queued) toast("Queued — it will send when the current turn ends.");
+    try {
+      const r = await api.prompt(sessionId, opts.text, opts.files, opts.role);
+      if (r.routed) {
+        const role = settingsRef.current?.roles?.find((x) => x.id === r.routed!.role);
+        toast(`Sent to ${role?.name ?? r.routed.role}.`);
+      } else if (r.queued) toast("Queued — it will send when the current turn ends.");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not send the message.");
+    }
     reload();
   }, [reload, toast]);
 
@@ -213,8 +226,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(() => ({
     refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
-    thread: (id) => threads[id], send, reload, saveSettings, saveUi, saveServers, removeSession,
-  }), [refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
+    thread: (id) => threads[id], send, retarget, reload, saveSettings, saveUi, saveServers, removeSession,
+  }), [refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, retarget, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

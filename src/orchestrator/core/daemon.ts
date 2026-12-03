@@ -168,7 +168,10 @@ class Daemon {
         return ok(this.manager.acp(req.sessionId).snapshot(req.since));
 
       case "prompt":
-        return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images));
+        return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images, req.role));
+
+      case "handoff":
+        return ok((await this.manager.handoff(req.sessionId, req.agent)).meta());
 
       case "terminal":
         return ok(this.manager.terminal(String(req.sessionId)).meta());

@@ -377,8 +377,13 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         if (err instanceof ImageInputError) throw new HttpError(400, err.message);
         throw err;
       }
-      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files, images });
-      return json(res, 200, { ok: true, queued: !!result?.queued });
+      const role = typeof body.role === "string" && body.role ? body.role.slice(0, 40) : undefined;
+      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files, images, role });
+      return json(res, 200, { ok: true, queued: !!result?.queued, ...(result?.routed ? { routed: result.routed } : {}) });
+    }
+    if (post && pathname === "/api/handoff") {
+      const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "handoff", sessionId: str(body.id, "id"), agent: str(body.agent, "agent") }));
     }
     if (post && pathname === "/api/unqueue") {
       const body = await readJson(req);

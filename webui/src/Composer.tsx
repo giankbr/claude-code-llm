@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { uiPrefs } from "./api";
-import type { AgentInfo, ThreadState } from "./api";
+import type { AgentInfo, Role, ThreadState } from "./api";
 import { useStore } from "./store";
 import { Dropdown, Icon } from "./ui";
 import { AgentIcon } from "./agentIcons";
@@ -21,6 +21,10 @@ export function Composer(props: {
   agents?: AgentInfo[];
   agentId?: string;
   onAgent?: (id: string) => void;
+  /** Thread mode: the roles a message can go to, and which one is chosen ("main", "auto" or a role id). */
+  roles?: Role[];
+  role?: string;
+  onRole?: (id: string) => void;
   folderLabel?: string;
   onHome?: () => void;
   onPickFolder?: () => void;
@@ -131,6 +135,9 @@ export function Composer(props: {
   };
 
   const agent = props.agents?.find((a) => a.id === props.agentId);
+  const roles = props.roles ?? [];
+  const roleNow = roles.find((r) => r.id === props.role);
+  const agentName = (id: string) => props.agents?.find((a) => a.id === id)?.name ?? id;
   const configPills = (props.state?.configOptions ?? []).filter((c) => c.category === "model" || c.category === "mode" || c.category === "thought_level" || !c.category);
 
   const sendBtn = activeTurn ? (
@@ -160,7 +167,7 @@ export function Composer(props: {
               onKeyDown={onKey}
               onKeyUp={syncMention}
               onClick={syncMention}
-              placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : "Ask anything…  (/ for commands, @ for files)"}
+              placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : (roles.length ? "Ask anything…  (@role to delegate, @ for files)" : "Ask anything…  (/ for commands, @ for files)")}
               rows={props.mode === "launch" ? 3 : 1}
               name="composer"
               autoComplete="off"
@@ -176,6 +183,25 @@ export function Composer(props: {
                   trigger={(o) => <button className="pill agentpill"><AgentIcon agent={props.agentId} /><span>{agent?.name ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
                   width={240}
                   items={props.agents.map((a) => ({ label: a.name, icon: <AgentIcon agent={a.id} />, sub: a.available ? a.detail : (a.reason || "Not installed"), disabled: !a.available, on: a.id === props.agentId, onClick: () => props.onAgent?.(a.id) }))}
+                />
+              )}
+              {props.mode === "thread" && props.agents && props.onAgent && props.sessionId && (
+                <Dropdown
+                  trigger={(o) => <button className="pill agentpill" title="Continue this thread with another agent" disabled={activeTurn}><AgentIcon agent={props.agentId} /><span>{agent?.name ?? props.agentId ?? "Agent"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  width={250}
+                  items={props.agents.filter((a) => a.transport === "acp").map((a) => ({ label: a.name, icon: <AgentIcon agent={a.id} />, sub: a.id === props.agentId ? "This thread" : a.available ? a.detail ?? "Continue here with this agent" : (a.reason || "Not installed"), disabled: !a.available || activeTurn, on: a.id === props.agentId, onClick: () => { if (a.id !== props.agentId) props.onAgent?.(a.id); } }))}
+                />
+              )}
+              {props.mode === "thread" && roles.length > 0 && props.onRole && (
+                <Dropdown
+                  trigger={(o) => <button className={"pill rolepill" + (props.role && props.role !== "main" ? " on" : "")} title="Who gets the next message">{roleNow ? <AgentIcon agent={roleNow.agent} /> : <Icon.spark />}<span>{roleNow ? roleNow.name : props.role === "auto" ? "Auto" : "Main"}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  width={250}
+                  items={[
+                    { label: "Main agent", sub: "The agent of this thread answers", on: !props.role || props.role === "main", onClick: () => props.onRole?.("main") },
+                    { label: "Auto", sub: "A role whose keywords match, else the main agent", on: props.role === "auto", onClick: () => props.onRole?.("auto") },
+                    "sep" as const,
+                    ...roles.map((r) => ({ label: r.name, icon: <AgentIcon agent={r.agent} />, sub: `@${r.id} · ${agentName(r.agent)}${r.model ? " · " + r.model : ""}`, on: props.role === r.id, onClick: () => props.onRole?.(r.id) })),
+                  ]}
                 />
               )}
               {props.mode === "thread" && configPills.map((c) => (

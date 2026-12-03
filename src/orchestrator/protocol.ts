@@ -87,6 +87,42 @@ export type SessionMeta = {
   pinned?: boolean;
   /** The user archived this thread; clients hide it until a new message un-archives it. */
   archived?: boolean;
+  /** acp: this session works for, or continues, another thread. */
+  task?: TaskInfo;
+};
+
+/**
+ * Why a structured session exists besides being a thread of its own.
+ * "delegate" and "review" sessions do one job for the thread `of` and are shown
+ * inside it; a "handoff" session is a thread that continues `of` with another agent.
+ */
+export type TaskLink = { of: string; kind: "delegate" | "review" | "handoff"; /** Role id, for delegate and review. */ role?: string };
+/** A `TaskLink` as listed: with what was asked and the answer so far (both shortened). */
+export type TaskInfo = TaskLink & { ask?: string; result?: string };
+
+/** A named job an agent does for a thread, e.g. "Reviewer" on codex. */
+export type Role = {
+  /** Lowercase slug, unique; `@id` at the start of a message sends it to this role. */
+  id: string;
+  name: string;
+  /** Catalog agent id. */
+  agent: string;
+  /** Model to select when the role starts: a value or a part of a name the agent offers. */
+  model?: string;
+  /** What the role is told before its task. */
+  instructions?: string;
+  /** Comma-separated words; a message containing one is sent to this role when routing is automatic. */
+  when?: string;
+};
+
+/** How roles work together in a thread. */
+export type Team = {
+  /** Role id that reviews every turn that changed files. */
+  review?: string;
+  /** Send the review back to the thread's agent (one round). Default true. */
+  sendBack?: boolean;
+  /** Pick a role for each message from the roles' `when` words. */
+  auto?: boolean;
 };
 
 export type ToolContent =
@@ -178,6 +214,9 @@ export type Settings = {
   accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
+  /** Absent when there are none. */
+  roles?: Role[];
+  team?: Team;
   /** Look-and-feel choices of the GUI. Every key is optional; an absent key means the default. */
   ui?: UiPrefs;
 };
@@ -227,7 +266,7 @@ export type ThreadState = {
 export type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
 
 /** What a `prompt` request resolves with. */
-export type PromptResult = { queued: boolean };
+export type PromptResult = { queued: boolean; /** The message went to a role instead: its id and the session doing it. */ routed?: { role: string; sessionId: string } };
 
 /** One hit of the message search. `id` is the session id. */
 export type SearchMatch = { id: string; itemId: string; role: "user" | "agent"; snippet: string };
@@ -259,7 +298,9 @@ export type Request =
    * Starts a turn, or queues the message while one runs (→ PromptResult). Resolves when
    * accepted, not when the turn ends. `files`: paths relative to the working folder.
    */
-  | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[] }
+  | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[]; /** A role id, or "auto" to let the roles' `when` words decide. */ role?: string }
+  /** Continue a thread with another agent: a new thread in the same folder that is handed the conversation. */
+  | { id: string; type: "handoff"; sessionId: string; agent: string }
   /** → SessionMeta of the thread's helper terminal: the running one, else a new shell. */
   | { id: string; type: "terminal"; sessionId: string }
   /** → SessionMeta of a brand-new helper terminal for the thread (always a new shell). */

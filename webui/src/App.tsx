@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { isRoleTask } from "./api";
 import type { SessionMeta } from "./api";
 import { StoreProvider, useStore } from "./store";
 import { Thread } from "./Thread";
@@ -76,7 +77,7 @@ function Sidebar() {
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
 
-  const all = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo);
+  const all = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo && !isRoleTask(m));
   const archived = all.filter((m) => m.archived);
   const live = all.filter((m) => !m.archived);
   const filtered = q ? live.filter((m) => title(m).toLowerCase().includes(q.toLowerCase())) : live;
@@ -213,6 +214,24 @@ function Main() {
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
   const hasSession = !!tab?.sessionId;
+  // Who gets the next message of each thread: its own agent, a role, or whichever role fits.
+  const [roleBy, setRoleBy] = useState<Record<string, string>>({});
+  const roles = s.settings?.roles ?? [];
+  const isTask = !!meta && isRoleTask(meta);
+  const picked = tab?.sessionId ? roleBy[tab.sessionId] : undefined;
+  const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
+  const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
+  const switchAgent = async (agent: string) => {
+    if (!tab?.sessionId || agent === meta?.agent) return;
+    try {
+      const next = await api.handoff(tab.sessionId, agent);
+      s.retarget(tab.key, next.id);
+      s.reload();
+      s.toast(`Now with ${s.agents.find((a) => a.id === agent)?.name ?? agent}. It gets the conversation with your next message.`);
+    } catch (err) {
+      s.toast(err instanceof Error ? err.message : "Could not switch the agent.");
+    }
+  };
   const showPanel = panel !== null && hasSession;
   // Narrow windows: the thread list folds away on its own, and the details panel floats over the chat instead of taking a column.
   const narrow = useMedia("(max-width: 820px)");
@@ -242,14 +261,20 @@ function Main() {
           </>
         ) : tab ? (
           <>
-            <Thread sessionId={tab.sessionId!} data={data} meta={meta} />
+            <Thread sessionId={tab.sessionId!} data={data} meta={meta} tasks={tasks} />
             {term && tab.sessionId && <TerminalDrawer key={tab.sessionId} threadId={tab.sessionId} onClose={() => setTerm(false)} />}
             <Composer
               mode="thread"
               state={data?.state}
               sessionId={tab.sessionId}
               folderLabel={meta ? folderName(meta) || "Home folder" : undefined}
-              onSend={(text, files) => s.send(tab, { agent: meta?.agent || "", text, files })}
+              agents={s.agents}
+              agentId={meta?.agent}
+              onAgent={isTask ? undefined : switchAgent}
+              roles={isTask ? undefined : roles}
+              role={role}
+              onRole={(r) => tab.sessionId && setRoleBy((prev) => ({ ...prev, [tab.sessionId!]: r }))}
+              onSend={(text, files) => s.send(tab, { agent: meta?.agent || "", text, files, role: role === "main" ? undefined : role })}
               onStop={() => tab.sessionId && api.cancel(tab.sessionId)}
             />
           </>

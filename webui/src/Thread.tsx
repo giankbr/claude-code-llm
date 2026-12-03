@@ -4,6 +4,8 @@ import type { SessionMeta, ThreadItem } from "./api";
 import type { ThreadData } from "./store";
 import { Markdown } from "./md";
 import { Icon } from "./icons";
+import { AgentIcon } from "./agentIcons";
+import { useStore } from "./store";
 
 function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
@@ -64,15 +66,67 @@ function Item({ it, sessionId }: { it: ThreadItem; sessionId: string }) {
   return null;
 }
 
-export function Thread({ sessionId, data, meta }: { sessionId: string; data: ThreadData | undefined; meta: SessionMeta | undefined }) {
+// What a role did for this thread: its task, live status and answer.
+function TaskCard({ m, threadId }: { m: SessionMeta; threadId: string }) {
+  const s = useStore();
+  const [open, setOpen] = useState(true);
+  const [sent, setSent] = useState(false);
+  const task = m.task!;
+  const role = s.settings?.roles?.find((r) => r.id === task.role);
+  const name = role?.name ?? m.name ?? task.role ?? "Role";
+  const working = m.status === "starting" || !!m.activeTurn;
+  const blocked = m.agentState === "blocked";
+  const failed = !working && !!m.error;
+  const state = blocked ? "Needs you" : m.status === "starting" ? "Starting…" : working ? "Working…" : failed ? "Failed" : task.result ? "Done" : "Stopped";
+  const toMain = () => {
+    if (!task.result || sent) return;
+    setSent(true);
+    api.prompt(threadId, `${task.kind === "review" ? "Review" : "Result"} from ${name}:\n\n${task.result}`, undefined, "main")
+      .then(() => s.toast("Sent to the main agent."), (err) => { setSent(false); s.toast(err instanceof Error ? err.message : "Could not send it."); });
+  };
+  return (
+    <div className="msg">
+      <div className={"taskcard" + (blocked ? " blocked" : failed ? " failed" : "")}>
+        <div className="taskcard-h" onClick={() => setOpen((v) => !v)}>
+          <AgentIcon agent={m.agent} />
+          <b>{name}</b>
+          <span className="tag plain">{task.kind === "review" ? "Review" : "Delegated"}</span>
+          <span className="sp" />
+          <span className="tstate">{working && !blocked && <span className="spin" />}{state}</span>
+          <Icon.chevron className={"tchev" + (open ? " flip" : "")} />
+        </div>
+        {open && (
+          <div className="taskcard-b">
+            {task.ask && <div className="task-ask" title={task.ask}>{task.ask}</div>}
+            {task.result ? <div className="task-res"><Markdown text={task.result} /></div> : failed ? <div className="notice error">{m.error}</div> : <div className="task-wait">{blocked ? "It is waiting for your permission." : "No answer yet."}</div>}
+            <div className="task-foot">
+              <button className="btn sm" onClick={() => s.openSession(m.id)}>{blocked ? "Open to answer" : "Open"}</button>
+              {task.result && !working && <button className="btn sm" onClick={toMain} disabled={sent}>{sent ? "Sent" : "Send to main agent"}</button>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: string; data: ThreadData | undefined; meta: SessionMeta | undefined; tasks?: SessionMeta[] }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const items = data?.items ?? [];
+  // Role tasks sit where they started in the conversation.
+  const rows: ({ ts: number; it: ThreadItem } | { ts: number; task: SessionMeta })[] = [
+    ...items.map((it) => ({ ts: it.ts, it })),
+    ...tasks.map((task) => ({ ts: task.createdAt ?? 0, task })),
+  ];
+  if (tasks.length) rows.sort((a, b) => a.ts - b.ts);
+  const origin = meta?.task?.kind !== "handoff" && meta?.task ? meta.task.of : undefined;
+  const store = useStore();
   const atBottom = useRef(true);
 
   useEffect(() => {
     const el = bodyRef.current; if (!el) return;
     if (atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [items]);
+  }, [items, tasks]);
 
   const onScroll = () => {
     const el = bodyRef.current; if (!el) return;
@@ -83,7 +137,8 @@ export function Thread({ sessionId, data, meta }: { sessionId: string; data: Thr
   return (
     <div className="body" ref={bodyRef} onScroll={onScroll}>
       <div className="thread">
-        {items.map((it) => <Item key={it.id} it={it} sessionId={sessionId} />)}
+        {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
+        {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {data?.state.error && <div className="notice error">{data.state.error}</div>}
         {exited && (
           <div className="exited"><Icon.power /> {(meta?.agent || "agent")} is not running. Send a message to start it again.</div>
