@@ -38,7 +38,7 @@ export type Role = { id: string; name: string; agent: string; model?: string; in
 export type Team = { review?: string; sendBack?: boolean; auto?: boolean };
 export type Checks = { on: boolean; command?: string; rounds?: number; format?: string };
 
-export type BuiltinReport = { installed: boolean; roots: string[]; skills: { name: string; description: string; state: "missing" | "current" | "old" | "edited" | "taken"; same: string[] }[] };
+export type BuiltinReport = { installed: boolean; roots: string[]; skills: { name: string; description: string; state: "missing" | "current" | "old" | "edited" | "taken"; same: string[]; parked: string[] }[] };
 
 export type ToolContent =
   | { type: "text"; text: string }
@@ -171,7 +171,7 @@ export const api = {
   previewPorts: (id: string) => req<{ ports: { port: number; command: string; cwd?: string; here?: boolean }[] }>("GET", `/api/preview/ports?id=${encodeURIComponent(id)}`),
   preview: (port: number) => req<{ url: string }>("POST", "/api/preview", { port }),
   builtinSkills: () => req<BuiltinReport>("GET", "/api/skills/builtin"),
-  setBuiltinSkills: (on: boolean, name?: string) => req<BuiltinReport & { left: string[] }>("POST", "/api/skills/builtin", { on, name }),
+  setBuiltinSkills: (on: boolean, name?: string) => req<BuiltinReport & { left: string[]; parked: number; restored: number; kept: number }>("POST", "/api/skills/builtin", { on, name }),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean; plan?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),

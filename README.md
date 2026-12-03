@@ -2,20 +2,53 @@
 
 <h1 align="center">Podyum</h1>
 
-One window for all your coding agents. Podyum runs Claude Code, Codex, opencode and others side by side, keeps every conversation as a thread, and lets you hand work from one agent to another.
+<p align="center">One window for all your coding agents.</p>
+
+Podyum runs Claude Code, Codex, OpenCode and Gemini CLI side by side, keeps every conversation as a thread, checks what the agents change, and lets you hand work from one agent to another.
 
 It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon. Everything runs on your machine with the agent CLIs you already have installed and signed in to.
 
+![A thread with the files it changed and the app running in the browser panel](docs/screenshots/thread.jpg)
+
 ## What it does
 
-- **Threads.** Each task is a thread with its own agent, folder and history. Agents keep running when you close the window.
-- **Switch agent or model in a thread.** The new agent gets the conversation so far and carries on.
-- **Roles.** Give agents a job (Planner, Coder, Reviewer, Tester, ...). Send a message to one with `@role`, or let Podyum route it by keywords.
-- **Review after each turn.** A reviewer role can check the changes and send its findings back to the main agent.
-- **Git per task.** A thread can work in its own worktree and branch, then commit, push and open a pull request.
+**Threads**
+- Each task is a thread with its own agent, folder and history. Agents keep running when you close the window.
+- Switch agent or model mid-thread, fork a thread, edit an earlier message to branch from there, or move it to another folder. The new agent gets the conversation so far.
+- Every turn that edits files ends with a card of the changed files and their diffs.
+- Attach images by button, paste or drop. Search, pin, snooze and archive threads.
+
+**Better results**
+- **Checks after each turn.** After a turn that changed files, Podyum runs the project's typecheck, lint or tests (found per folder, or your own command). When they fail, the agent gets the errors and fixes them, up to a set number of rounds.
+- **Plan first.** The agent replies with a plan (goal, files, acceptance criteria, risks) and edits nothing. Build from the plan in a fresh thread; the reviewer checks the work against it.
+- **Review.** A reviewer role reads the diff once the checks pass and sends only high and medium findings back.
+- **Podyum skills.** Eight short skills for verifying, debugging, tests, plans, reviews, UI design, UI audits and browser checks, installed for Claude, Codex, OpenCode and Gemini. While one is on, your own skill that does the same job is set aside and comes back when you turn it off.
+
+**Browser**
+- A Browser panel finds the dev servers running in the thread's folder and shows them inside the app, at desktop, tablet or phone width.
+- One click gives agents a headless browser (Playwright MCP) to open pages, click through them, read console errors and take screenshots.
+
+**Work around the agents**
+- **Roles.** Give agents a job (Planner, Coder, Reviewer, Tester). Send a message to one with `@role`, or let Podyum route it.
+- **Git per task.** A thread can work in its own worktree and branch, then commit, push and open a pull request. Podyum can watch the pull request and pass new review comments and failing checks to the agent.
+- **Automations.** Give an agent a prompt on a schedule. Runs are skipped while the plan is nearly used up.
 - **Usage.** Plan limits (session and week) and token usage of the Claude CLI, read from its local logs.
-- **MCP servers and skills.** Shows the servers your agent CLIs already have and lets you share one with every agent.
+- **MCP servers.** Shows the servers your agent CLIs already have, shares one with every agent, and turns servers off per thread.
+- **Phone.** Open Podyum from your phone over the local network or Tailscale.
 - **Terminal, TUI and CLI** for when you would rather stay in a shell.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/plan.jpg" alt="A plan with acceptance criteria and a Build from this plan button" /></td>
+    <td><img src="docs/screenshots/checks.jpg" alt="The Checks settings" /></td>
+  </tr>
+  <tr>
+    <td align="center">Plan first, then build it in a fresh thread</td>
+    <td align="center">Checks after each turn</td>
+  </tr>
+</table>
+
+![The start screen](docs/screenshots/launch.jpg)
 
 ## Requirements
 
@@ -23,7 +56,7 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 - [Node](https://nodejs.org) 26 or newer (the daemon runs TypeScript directly, no build step)
 - [Bun](https://bun.sh) for installing and for the web UI build
 - Rust (`cargo`) for the desktop app only
-- At least one agent CLI on your `PATH`: `claude`, `codex`, `opencode`, ...
+- At least one agent CLI on your `PATH`: `claude`, `codex`, `opencode`, `gemini`
 
 ## Install
 
@@ -52,11 +85,22 @@ bun run desktop:build     # desktop/src-tauri/target/release/bundle/macos/Podyum
 
 The app is not signed, so it is meant for the machine that built it.
 
+Keyboard: `⌘K` search and commands, `⌘N` new thread, `⌘1` to `⌘9` tabs, `⌘F` find in a thread, `⌘/` all shortcuts.
+
+## Turn on the extras
+
+They are off until you turn them on, because they run commands in your projects or write to folders outside Podyum:
+
+1. **Settings → Checks**: check after each turn.
+2. **Settings → Skills**: Podyum skills.
+3. **Browser panel** or **Settings → MCP servers**: give agents a browser.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/orchestrator/` | daemon, CLI, web server ([README](src/orchestrator/README.md), [API contract](src/orchestrator/CONTRACT.md)) |
+| `src/orchestrator/skills-builtin/` | the Podyum skills ([notice](src/orchestrator/skills-builtin/NOTICE.md)) |
 | `webui/` | React GUI, built into `src/orchestrator/web/ui/` |
 | `desktop/` | Tauri shell around `podyum web` ([README](desktop/README.md)) |
 | `bin/` | `podyum` command (`maestro` is the old name and still works) |
@@ -70,3 +114,7 @@ bun test src/orchestrator          # tests
 npx tsc --noEmit                   # type check
 cd webui && bun run build          # rebuild the GUI
 ```
+
+## Credits
+
+`podyum-frontend-design` is the frontend-design skill from [anthropics/skills](https://github.com/anthropics/skills) (Apache 2.0). The process skills are short rewrites inspired by [obra/superpowers](https://github.com/obra/superpowers) (MIT). See the [notice](src/orchestrator/skills-builtin/NOTICE.md).

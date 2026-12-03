@@ -678,13 +678,16 @@ function BuiltinSkills({ onChange }: { onChange: () => void }) {
       const next = await api.setBuiltinSkills(on, name);
       setR(next);
       onChange();
+      if (next.parked) s.toast(`Turned off ${next.parked} of your skill${next.parked === 1 ? "" : "s"} that ${next.parked === 1 ? "does" : "do"} the same job. ${next.parked === 1 ? "It comes" : "They come"} back when you turn the Podyum one off.`);
+      else if (next.restored) s.toast(`Turned ${next.restored} of your skill${next.restored === 1 ? "" : "s"} back on.`);
+      if (next.kept) s.toast(`${next.kept} of your skill${next.kept === 1 ? " was" : "s were"} kept in ~/.podyum/skills-off because a folder of the same name exists again.`);
       if (next.left.length) s.toast(`${next.left.length} folder${next.left.length === 1 ? " was" : "s were"} left alone because you changed ${next.left.length === 1 ? "it" : "them"} or ${next.left.length === 1 ? "it is" : "they are"} not Podyum's.`);
     } catch (err) {
       s.toast(err instanceof Error ? err.message : "Could not change the Podyum skills.");
     } finally { setBusy(false); }
   };
   const label: Record<string, string> = { current: "", old: "update ready", edited: "changed by you", taken: "name in use", missing: "" };
-  const twins = r.skills.filter((k) => k.same.length && k.state === "missing");
+  const parked = r.skills.flatMap((k) => k.parked);
   return (
     <div className="bicard">
       <div className="bicard-h">
@@ -694,14 +697,14 @@ function BuiltinSkills({ onChange }: { onChange: () => void }) {
         </div>
         <Toggle label="Podyum skills" on={r.installed} onChange={(v) => { if (!busy) void flip(v); }} />
       </div>
-      {twins.length > 0 && <p className="bicard-n">{twins.length === 1 ? "1 skill is" : `${twins.length} skills are`} left out because you already have one that does the same job. Turn {twins.length === 1 ? "it" : "them"} on below if you want both.</p>}
+      {parked.length > 0 && <p className="bicard-n">Your {parked.join(", ")} {parked.length === 1 ? "is" : "are"} turned off while the Podyum skill that does the same job is on. Turning that one off brings {parked.length === 1 ? "it" : "them"} back.</p>}
       <button className="linkbtn" onClick={() => setOpen((v) => !v)}>{open ? "Hide the list" : "Show the list"}</button>
       {open && r.skills.map((k) => {
         const on = k.state === "current" || k.state === "old" || k.state === "edited";
         return (
           <div key={k.name} className="bicard-r">
             <code>{k.name}</code>
-            <span>{k.description}{k.same.length > 0 && <em className="bicard-same"> You also have {k.same.join(", ")}, which does the same job.</em>}</span>
+            <span>{k.description}{k.parked.length > 0 ? <em className="bicard-same"> Your {k.parked.join(", ")} is off while this is on.</em> : k.same.length > 0 && <em className="bicard-same"> Turning this on turns off your {k.same.join(", ")}, which does the same job.</em>}</span>
             <span className="bicard-t">
               {label[k.state] && <span className="tag plain">{label[k.state]}</span>}
               {k.state !== "taken" && k.state !== "edited" && <Toggle label={k.name} on={on} onChange={(v) => { if (!busy) void flip(v, k.name); }} />}

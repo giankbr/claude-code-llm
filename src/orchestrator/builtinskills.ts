@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { listSkills, parseSkillHead } from "./skills.ts";
@@ -8,7 +8,7 @@ export const BUILTIN_DIR = new URL("./skills-builtin/", import.meta.url).pathnam
 const MARK = ".podyum.json";
 
 export type BuiltinState = "missing" | "current" | "old" | "edited" | "taken";
-export type BuiltinSkill = { name: string; description: string; state: BuiltinState; same: string[] };
+export type BuiltinSkill = { name: string; description: string; state: BuiltinState; same: string[]; parked: string[] };
 
 export const SAME_AS: Record<string, string[]> = {
   "podyum-debugging": ["systematic-debugging", "debugging", "debug"],
@@ -55,10 +55,6 @@ export function hashSkill(dir: string): string {
   return h.digest("hex");
 }
 
-export function newSkillsToInstall(report: BuiltinReport): string[] {
-  return report.skills.filter((s) => s.state !== "taken" && s.same.length === 0).map((s) => s.name);
-}
-
 export function builtinNames(from = BUILTIN_DIR): string[] {
   if (!existsSync(from)) return [];
   return readdirSync(from).filter((n) => n.startsWith("podyum-") && existsSync(path.join(from, n, "SKILL.md"))).sort();
@@ -83,14 +79,15 @@ const worst = (states: BuiltinState[]): BuiltinState => {
   return "current";
 };
 
-export function builtinReport(home = os.homedir(), from = BUILTIN_DIR): BuiltinReport {
+export function builtinReport(home = os.homedir(), from = BUILTIN_DIR, stateDir?: string): BuiltinReport {
   const roots = builtinRoots(home);
   const same = sameSkills(listSkills(home).map((s) => s.name));
+  const parked = stateDir ? readParked(stateDir) : [];
   const skills = builtinNames(from).map((name) => {
     const src = path.join(from, name);
     const want = hashSkill(src);
     const head = parseSkillHead(readFileSync(path.join(src, "SKILL.md"), "utf8").slice(0, 8192));
-    return { name, description: head.description ?? "", state: worst(roots.map((r) => stateOf(path.join(r, name), want))), same: same[name] ?? [] };
+    return { name, description: head.description ?? "", state: worst(roots.map((r) => stateOf(path.join(r, name), want))), same: same[name] ?? [], parked: [...new Set(parked.filter((p) => p.skill === name).map((p) => p.twin))] };
   });
   const tilde = (p: string) => (p.startsWith(home + path.sep) ? "~" + p.slice(home.length) : p);
   return { installed: skills.some((s) => s.state === "current" || s.state === "old" || s.state === "edited"), skills, roots: roots.map(tilde) };
@@ -133,4 +130,80 @@ export function removeBuiltin(home = os.homedir(), from = BUILTIN_DIR, only?: re
     }
   }
   return kept;
+}
+
+export type Parked = { skill: string; twin: string; from: string; to: string };
+
+export function twinRoots(home = os.homedir()): string[] {
+  return [
+    path.join(home, ".claude", "skills"),
+    path.join(home, ".agents", "skills"),
+    path.join(home, ".codex", "skills"),
+    path.join(home, ".config", "opencode", "skills"),
+    path.join(home, ".gemini", "skills"),
+  ];
+}
+
+const parkFile = (stateDir: string) => path.join(stateDir, "skills-off.json");
+
+export function readParked(stateDir: string): Parked[] {
+  try {
+    const raw = JSON.parse(readFileSync(parkFile(stateDir), "utf8"));
+    return Array.isArray(raw) ? raw.filter((p): p is Parked => !!p && typeof p.from === "string" && typeof p.to === "string" && typeof p.skill === "string" && typeof p.twin === "string") : [];
+  } catch { return []; }
+}
+
+const writeParked = (stateDir: string, list: Parked[]) => {
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(parkFile(stateDir), JSON.stringify(list, null, 2) + "\n");
+};
+
+function move(from: string, to: string): void {
+  mkdirSync(path.dirname(to), { recursive: true });
+  try { renameSync(from, to); }
+  catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    rmSync(from, { recursive: true, force: true });
+  }
+}
+
+function skillNameAt(dir: string): string {
+  try { return (parseSkillHead(readFileSync(path.join(dir, "SKILL.md"), "utf8").slice(0, 8192)).name || path.basename(dir)).toLowerCase(); }
+  catch { return path.basename(dir).toLowerCase(); }
+}
+
+export function parkTwins(skills: readonly string[], stateDir: string, home = os.homedir()): Parked[] {
+  const list = readParked(stateDir);
+  const done: Parked[] = [];
+  for (const root of twinRoots(home)) {
+    let names: string[] = [];
+    try { names = readdirSync(root); } catch { continue; }
+    for (const entry of names) {
+      if (entry.startsWith("podyum-") || entry.startsWith(".")) continue;
+      const from = path.join(root, entry);
+      try { if (!lstatSync(from).isDirectory() && !lstatSync(from).isSymbolicLink()) continue; } catch { continue; }
+      const twin = skillNameAt(from);
+      const skill = skills.find((k) => (SAME_AS[k] ?? []).includes(twin) || (SAME_AS[k] ?? []).includes(entry.toLowerCase()));
+      if (!skill) continue;
+      const to = path.join(stateDir, "skills-off", createHash("sha256").update(root).digest("hex").slice(0, 8), entry);
+      if (existsSync(to)) continue;
+      try { move(from, to); } catch { continue; }
+      const p = { skill, twin, from, to };
+      list.push(p); done.push(p);
+    }
+  }
+  writeParked(stateDir, list);
+  return done;
+}
+
+export function restoreTwins(stateDir: string, skills?: readonly string[]): { restored: Parked[]; kept: Parked[] } {
+  const restored: Parked[] = [], kept: Parked[] = [], left: Parked[] = [];
+  for (const p of readParked(stateDir)) {
+    if (skills && !skills.includes(p.skill)) { left.push(p); continue; }
+    if (existsSync(p.from) || !existsSync(p.to)) { kept.push(p); if (existsSync(p.to)) left.push(p); continue; }
+    try { move(p.to, p.from); restored.push(p); } catch { kept.push(p); left.push(p); }
+  }
+  writeParked(stateDir, left);
+  return { restored, kept };
 }

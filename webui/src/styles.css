@@ -810,3 +810,4 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .bicard-n { margin: 0 0 6px; color: var(--fg2); font-size: 12.5px; }
 .bicard-same { font-style: normal; color: var(--warn, #d9a441); }
 .bicard-t { display: inline-flex; align-items: center; gap: 8px; }
+.toggle { flex: none; min-width: 36px; box-sizing: border-box; }

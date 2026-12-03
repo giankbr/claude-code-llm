@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, newSkillsToInstall, removeBuiltin, sameSkills } from "./builtinskills.ts";
+import { BUILTIN_DIR, builtinNames, builtinReport, installBuiltin, parkTwins, readParked, removeBuiltin, restoreTwins, sameSkills } from "./builtinskills.ts";
 import { parseSkillHead } from "./skills.ts";
 
 const home = () => mkdtempSync(path.join(os.tmpdir(), "podyum-skills-"));
@@ -54,7 +54,7 @@ test("refreshing only updates skills that are already installed", () => {
   expect(builtinReport(h).installed).toBe(false);
 });
 
-test("a built-in skill with a twin the user already has is found and left out when turning all on", () => {
+test("a built-in skill with a twin the user already has is found, and each skill turns on and off alone", () => {
   expect(sameSkills(["frontend-design", "Code-Review", "other"])).toMatchObject({ "podyum-frontend-design": ["frontend-design"], "podyum-review": ["code-review"], "podyum-tdd": [] });
   const h = home();
   const mine = path.join(h, ".agents", "skills", "frontend-design");
@@ -62,9 +62,7 @@ test("a built-in skill with a twin the user already has is found and left out wh
   writeFileSync(path.join(mine, "SKILL.md"), "---\nname: frontend-design\ndescription: mine\n---\n");
   const report = builtinReport(h);
   expect(report.skills.find((s) => s.name === "podyum-frontend-design")?.same).toEqual(["frontend-design"]);
-  const pick = newSkillsToInstall(report);
-  expect(pick).not.toContain("podyum-frontend-design");
-  installBuiltin(h, BUILTIN_DIR, false, pick);
+  installBuiltin(h, BUILTIN_DIR, false, ["podyum-verify"]);
   expect(existsSync(path.join(h, ".claude", "skills", "podyum-frontend-design"))).toBe(false);
   expect(existsSync(path.join(h, ".claude", "skills", "podyum-verify"))).toBe(true);
   installBuiltin(h, BUILTIN_DIR, false, ["podyum-frontend-design"]);
@@ -72,4 +70,42 @@ test("a built-in skill with a twin the user already has is found and left out wh
   removeBuiltin(h, BUILTIN_DIR, ["podyum-frontend-design"]);
   expect(existsSync(path.join(h, ".claude", "skills", "podyum-frontend-design"))).toBe(false);
   expect(existsSync(path.join(h, ".claude", "skills", "podyum-verify"))).toBe(true);
+});
+
+test("turning a Podyum skill on parks the user's twin, and turning it off brings it back", () => {
+  const h = home();
+  const state = path.join(h, ".podyum");
+  const mine = path.join(h, ".agents", "skills", "frontend-design");
+  const other = path.join(h, ".claude", "skills", "my-own");
+  for (const [dir, name] of [[mine, "frontend-design"], [other, "my-own"]] as const) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: x\n---\n`);
+  }
+  installBuiltin(h);
+  const parked = parkTwins(builtinNames(), state, h);
+  expect(parked.map((p) => p.twin)).toEqual(["frontend-design"]);
+  expect(existsSync(mine)).toBe(false);
+  expect(existsSync(other)).toBe(true);
+  expect(builtinReport(h, BUILTIN_DIR, state).skills.find((s) => s.name === "podyum-frontend-design")?.parked).toEqual(["frontend-design"]);
+  expect(restoreTwins(state, ["podyum-review"]).restored).toEqual([]);
+  expect(existsSync(mine)).toBe(false);
+  const back = restoreTwins(state);
+  expect(back.restored.length).toBe(1);
+  expect(readFileSync(path.join(mine, "SKILL.md"), "utf8")).toContain("frontend-design");
+  expect(readParked(state)).toEqual([]);
+});
+
+test("a twin is not restored over a folder the user made again", () => {
+  const h = home();
+  const state = path.join(h, ".podyum");
+  const mine = path.join(h, ".claude", "skills", "code-review");
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(path.join(mine, "SKILL.md"), "---\nname: code-review\ndescription: x\n---\n");
+  parkTwins(["podyum-review"], state, h);
+  mkdirSync(mine, { recursive: true });
+  writeFileSync(path.join(mine, "SKILL.md"), "new");
+  const r = restoreTwins(state);
+  expect(r.kept.length).toBe(1);
+  expect(readFileSync(path.join(mine, "SKILL.md"), "utf8")).toBe("new");
+  expect(readParked(state).length).toBe(1);
 });

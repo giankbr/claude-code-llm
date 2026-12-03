@@ -532,7 +532,7 @@ The web server can also listen on the local network (port 4124, all interfaces) 
 ## Podyum skills
 
 - `GET /api/skills/builtin` → `{ installed, roots, skills: { name, description, state }[] }`. The skills ship in `src/orchestrator/skills-builtin/` with the `podyum-` prefix. `state` per skill is `missing`, `current`, `old` (an update is ready), `edited` (the user changed the installed copy) or `taken` (a folder of that name is not Podyum's).
-- Each skill also has `same`: names of skills the user already has that do the same job. `POST /api/skills/builtin { on: true }` without a name installs only the skills with no such twin.
+- Each skill also has `same`, names of skills the user already has that do the same job, and `parked`, the ones Podyum set aside for it. Turning a Podyum skill on moves its twins from the user's skill folders into `~/.podyum/skills-off` (listed in `~/.podyum/skills-off.json`); turning it off moves them back, unless a folder of that name exists again. The response says how many were `parked`, `restored` and `kept`.
 - `POST /api/skills/builtin { on, name? }` with `name` turns one skill on or off. Without it, it installs into `~/.claude/skills` and `~/.agents/skills`, or removes them. Each installed folder carries `.podyum.json` with a hash; folders that were edited or are not Podyum's are never overwritten or removed and come back in `left`. The daemon updates already installed skills when it starts.
 
 ## Checks after a turn, format on edit, tighter review

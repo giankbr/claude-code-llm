@@ -4,7 +4,7 @@ import { usageReport } from "./usage.ts";
 export const STALE_DAEMON = "The background service is older than this window. Restart it to use this.";
 import { foundMcpServer, foundMcpServers } from "./mcpfound.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { PID_PATH } from "./paths.ts";
+import { PID_PATH, STATE_DIR } from "./paths.ts";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -19,7 +19,7 @@ import { listFonts } from "./fonts.ts";
 import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
-import { builtinNames, builtinReport, installBuiltin, newSkillsToInstall, removeBuiltin } from "./builtinskills.ts";
+import { builtinNames, builtinReport, installBuiltin, parkTwins, removeBuiltin, restoreTwins } from "./builtinskills.ts";
 import { listenPorts, previewProxy, validPort } from "./preview.ts";
 import { readChat } from "./transcript.ts";
 import { planAsk } from "./core/plan.ts";
@@ -288,15 +288,25 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       return json(res, 200, { url: `http://127.0.0.1:${await previewProxy(target)}/` });
     }
     if (get && pathname === "/api/skills/builtin") {
-      return json(res, 200, builtinReport());
+      return json(res, 200, builtinReport(undefined, undefined, STATE_DIR));
     }
     if (post && pathname === "/api/skills/builtin") {
       const body = await readJson(req);
       if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
       const named = typeof body.name === "string" && body.name ? [body.name] : undefined;
       if (named && !builtinNames().includes(named[0]!)) throw new HttpError(400, "No Podyum skill has that name.");
-      const left = body.on ? installBuiltin(undefined, undefined, false, named ?? newSkillsToInstall(builtinReport())) : removeBuiltin(undefined, undefined, named);
-      return json(res, 200, { ...builtinReport(), left });
+      const names = named ?? builtinNames();
+      let left: string[], parked = 0, restored = 0, kept = 0;
+      if (body.on) {
+        left = installBuiltin(undefined, undefined, false, names);
+        const on = builtinReport().skills.filter((k) => names.includes(k.name) && (k.state === "current" || k.state === "old" || k.state === "edited")).map((k) => k.name);
+        parked = parkTwins(on, STATE_DIR).length;
+      } else {
+        left = removeBuiltin(undefined, undefined, names);
+        const r = restoreTwins(STATE_DIR, named);
+        restored = r.restored.length; kept = r.kept.length;
+      }
+      return json(res, 200, { ...builtinReport(undefined, undefined, STATE_DIR), left, parked, restored, kept });
     }
     if (post && pathname === "/api/skills/install") {
       const body = await readJson(req);
