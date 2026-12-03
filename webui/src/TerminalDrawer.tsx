@@ -34,8 +34,25 @@ export function TerminalDrawer({ threadId, onClose }: { threadId?: string; onClo
     api.kill(id).then(() => api.remove(id)).catch(() => {}).finally(() => s.reload());
   };
 
+  // Drag the top edge to resize; the height is remembered for next time.
+  const [height, setHeight] = useState(() => Number(localStorage.getItem("maestro.termHeight")) || 300);
+  const [drag, setDrag] = useState(false);
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const y0 = e.clientY, h0 = height;
+    let last = h0;
+    setDrag(true);
+    const move = (ev: PointerEvent) => { last = Math.max(140, Math.min(window.innerHeight * 0.8, h0 + (y0 - ev.clientY))); setHeight(last); };
+    const up = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      setDrag(false); localStorage.setItem("maestro.termHeight", String(Math.round(last)));
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
+
   return (
-    <div className="termdrawer">
+    <div className="termdrawer" style={{ height }}>
+      <div className={"termgrip" + (drag ? " drag" : "")} onPointerDown={startDrag} title="Drag to resize" />
       <div className="termbar">
         <Icon.terminal />
         {ids.map((id, i) => (

@@ -125,6 +125,7 @@ for the user and may be shown as is.
 | Method + path | Body / query | Response |
 |---|---|---|
 | GET `/api/agents` | | `AgentInfo[]` |
+| GET `/api/skills` | | `{ skills: { name, description, source, plugin?, path }[] }` — SKILL.md files in the agents' user-level folders |
 | GET `/api/list` | | `SessionMeta[]` |
 | POST `/api/spawn` | `{ agent, cwd?, name?, prompt?, worktree?: boolean }` | `SessionMeta` |
 | GET `/api/thread` | `id`, `since` | `ThreadResponse` |

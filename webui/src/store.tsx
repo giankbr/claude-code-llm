@@ -10,6 +10,7 @@ export type ThreadData = { items: ThreadItem[]; state: ThreadState; rev: number 
 
 type Store = {
   agents: AgentInfo[];
+  refreshAgents: () => Promise<void>;
   sessions: SessionMeta[];
   settings: Settings | null;
   tabs: Tab[];
@@ -180,6 +181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const refreshAgents = useCallback(() => api.agents().then(setAgents).catch(() => {}), []);
   const saveUi = useCallback((p: UiPrefs) => saveSettings({ ui: { ...(settingsRef.current?.ui ?? {}), ...p } }), [saveSettings]);
 
   // Throws on a rejected value so the MCP editor can show the server's message.
@@ -204,10 +206,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const value = useMemo<Store>(() => ({
-    agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
+    refreshAgents, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
     thread: (id) => threads[id], send, reload, saveSettings, saveUi, saveServers, removeSession,
-  }), [saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
+  }), [refreshAgents, saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { uiPrefs } from "./api";
-import type { McpServer, Settings } from "./api";
+import { useEffect, useMemo, useState } from "react";
+import { api, uiPrefs } from "./api";
+import type { McpServer, Settings, SkillInfo } from "./api";
+import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
 
@@ -115,12 +116,125 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   return <button role="switch" aria-checked={on} aria-label={label} className={"toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><i /></button>;
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "notifications" | "mcp";
+// What to run in a terminal to install or sign in to each agent.
+const SETUP: Record<string, { install: string; login: string }> = {
+  claude: { install: "npm install -g @anthropic-ai/claude-code", login: "claude auth login" },
+  codex: { install: "npm install -g @openai/codex", login: "codex login" },
+  opencode: { install: "npm install -g opencode-ai", login: "opencode auth login" },
+  gemini: { install: "npm install -g @google/gemini-cli@latest", login: "gemini" },
+};
+
+function Cmd({ label, cmd }: { label: string; cmd: string }) {
+  const s = useStore();
+  const copy = () => navigator.clipboard.writeText(cmd).then(() => s.toast("Copied"), () => s.toast("Could not copy"));
+  return (
+    <div className="cmdline">
+      <span className="k">{label}</span>
+      <code>{cmd}</code>
+      <button className="btn sm" onClick={copy}>Copy</button>
+    </div>
+  );
+}
+
+function AgentsSection() {
+  const s = useStore();
+  const st = s.settings!;
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const agents = s.agents.filter((a) => a.transport === "acp");
+  useEffect(() => { s.refreshAgents(); }, []);
+  const recheck = () => { setBusy(true); s.refreshAgents().finally(() => setBusy(false)); };
+  return (
+    <>
+      <Row title="Default agent" hint="Preselected when you start a new thread.">
+        <select className="sselect" value={st.defaultAgent ?? ""} onChange={(e) => s.saveSettings({ defaultAgent: e.target.value })}>
+          <option value="">First available</option>
+          {agents.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (needs setup)"}</option>)}
+        </select>
+      </Row>
+      <div className="shead"><span>Installed agents</span><button className="btn sm" onClick={recheck} disabled={busy}>{busy ? "Checking…" : "Check again"}</button></div>
+      <div className="alist">
+        {agents.map((a) => {
+          const setup = SETUP[a.id];
+          const shown = open === a.id || (!a.available && open === null && agents.find((x) => !x.available)?.id === a.id);
+          return (
+            <div key={a.id} className="acard">
+              <button className="acard-h" onClick={() => setOpen(shown ? "" : a.id)}>
+                <AgentIcon agent={a.id} />
+                <span className="nm">{a.name}</span>
+                {st.defaultAgent === a.id && <span className="tag">Default</span>}
+                <span className={"state " + (a.available ? "ok" : "warn")}><i />{a.available ? "Ready" : "Needs setup"}</span>
+                <Icon.chevron className={"chev" + (shown ? " flip" : "")} />
+              </button>
+              {shown && (
+                <div className="acard-b">
+                  {!a.available && <p className="why">{a.reason || "Not installed."}</p>}
+                  {setup ? (
+                    <>
+                      <Cmd label={a.available ? "Update" : "Install"} cmd={setup.install} />
+                      <Cmd label="Sign in" cmd={setup.login} />
+                      <p className="hint">Run these in a terminal, then press Check again.</p>
+                    </>
+                  ) : <p className="hint">No setup steps are known for this agent.</p>}
+                  {a.available && st.defaultAgent !== a.id && <button className="btn sm" onClick={() => s.saveSettings({ defaultAgent: a.id })}>Make default</button>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function SkillsSection() {
+  const [skills, setSkills] = useState<SkillInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [q, setQ] = useState("");
+  const [src, setSrc] = useState("All");
+  useEffect(() => { api.skills().then((r) => setSkills(r.skills)).catch(() => setFailed(true)); }, []);
+  const sources = useMemo(() => ["All", ...new Set((skills ?? []).map((x) => x.source))], [skills]);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return (skills ?? []).filter((x) => {
+      if (src !== "All" && x.source !== src) return false;
+      const hay = `${x.name} ${x.description} ${x.plugin ?? ""}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [skills, q, src]);
+  if (failed) return <div className="notice" style={{ padding: "14px 0" }}>Could not read the skills on this machine. Restart Maestro and try again.</div>;
+  return (
+    <>
+      <div className="skbar">
+        <div className="skfind"><Icon.search /><input autoFocus placeholder="Search skills…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <span className="count">{skills ? `${shown.length} of ${skills.length}` : "Loading…"}</span>
+      </div>
+      {sources.length > 2 && (
+        <div className="seg skseg" style={{ padding: 0, gap: 6 }}>
+          {sources.map((x) => <button key={x} className={x === src ? "on" : ""} onClick={() => setSrc(x)}>{x}</button>)}
+        </div>
+      )}
+      <div className="sklist">
+        {shown.map((x) => (
+          <div key={x.path} className="skrow" title={x.description}>
+            <div className="skrow-h"><b>{x.name}</b><span className="tag">{x.source}</span>{x.plugin && <span className="tag plain">{x.plugin}</span>}</div>
+            {x.description && <p>{x.description}</p>}
+            <code>{x.path}</code>
+          </div>
+        ))}
+        {skills && shown.length === 0 && <div className="notice" style={{ padding: "14px 0" }}>{skills.length ? "No skill matches that search." : "No skills are installed yet."}</div>}
+      </div>
+    </>
+  );
+}
+
+type Section = "appearance" | "chat" | "terminal" | "agents" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "agents", label: "Agents", icon: "spark" },
+  { id: "skills", label: "Skills", icon: "file" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "mcp", label: "MCP servers", icon: "server" },
 ];
@@ -181,14 +295,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                 </div>
               </Row>
             )}
-            {sec === "agents" && (
-              <Row title="Default agent" hint="Preselected when you start a new thread.">
-                <select className="sselect" value={st.defaultAgent ?? ""} onChange={(e) => s.saveSettings({ defaultAgent: e.target.value })}>
-                  <option value="">First available</option>
-                  {s.agents.filter((a) => a.transport === "acp").map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (not installed)"}</option>)}
-                </select>
-              </Row>
-            )}
+            {sec === "agents" && <AgentsSection />}
+            {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
               <>
                 <Row title="Needs you" hint="An agent is waiting for an answer or a permission."><Toggle label="Needs you" on={st.notify.needsYou} onChange={(v) => s.saveSettings({ notify: { ...st.notify, needsYou: v } })} /></Row>

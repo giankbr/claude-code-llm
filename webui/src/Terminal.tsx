@@ -96,5 +96,11 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
   // refit when this terminal becomes the visible tab
   useEffect(() => { if (active) requestAnimationFrame(() => { try { state.current.fit?.fit(); } catch { /* */ } }); }, [active]);
 
-  return <div ref={mount} style={{ position: "absolute", inset: 0, padding: "6px 8px", display: active ? "block" : "none" }} />;
+  // The fit addon measures the mount's parent and ignores that parent's padding,
+  // so the padding lives on an outer box and the mount fills what is left.
+  return (
+    <div style={{ position: "absolute", inset: "8px 6px 10px 12px", display: active ? "block" : "none" }}>
+      <div ref={mount} style={{ width: "100%", height: "100%" }} />
+    </div>
+  );
 }

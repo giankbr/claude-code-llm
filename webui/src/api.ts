@@ -84,6 +84,8 @@ export type GitStatus = {
   pr?: { url: string; number: number; state: string } | null;
 };
 
+export type SkillInfo = { name: string; description: string; source: string; plugin?: string; path: string };
+
 export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
 
 export type Checkpoint = { id: string; turn: number; ts: number; label: string; files: number };
@@ -116,6 +118,7 @@ const qs = (o: Record<string, string | number | undefined>) =>
 
 export const api = {
   agents: () => req<AgentInfo[]>("GET", "/api/agents"),
+  skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),

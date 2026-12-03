@@ -10,6 +10,7 @@ import { FileInputError, findFiles, PROMPT_FILES_MAX } from "./files.ts";
 import { handleGitRoute } from "./gitapi.ts";
 import { checkPromptImages, ImageInputError } from "./core/images.ts";
 import type { AgentInfo, Event, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
+import { listSkills } from "./skills.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 
@@ -226,6 +227,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         if (err instanceof BrowseError) throw new HttpError(err.status, err.message);
         throw err;
       }
+    }
+    if (get && pathname === "/api/skills") {
+      // Names and descriptions of the skills installed for the agents on this machine.
+      return json(res, 200, { skills: listSkills() });
     }
     if (get && pathname === "/api/agents") {
       return json(res, 200, await daemon<AgentInfo[]>({ type: "agents" }));
