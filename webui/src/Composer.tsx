@@ -138,6 +138,16 @@ export function Composer(props: {
   const u = props.state?.usage;
   const ctx = u && u.size > 0 ? { used: u.used, size: u.size, pct: Math.round((u.used / u.size) * 100) } : null;
   const plan = store.limits.find((l) => l.agent === props.agentId)?.limits.find((l) => l.label === "Current session");
+  // Offered only when the agent has a /compact command of its own.
+  const canCompact = !!props.sessionId && (props.state?.commands ?? []).some((c) => c.name === "compact");
+  const [compacting, setCompacting] = useState(false);
+  const compact = () => {
+    if (!props.sessionId || compacting) return;
+    setCompacting(true);
+    api.prompt(props.sessionId, "/compact", undefined, "main")
+      .then(() => store.toast("Compacting the conversation…"), (e) => store.toast(e instanceof Error ? e.message : "Could not compact."))
+      .finally(() => window.setTimeout(() => setCompacting(false), 1500));
+  };
   const roles = props.roles ?? [];
   const roleNow = roles.find((r) => r.id === props.role);
   const agentName = (id: string) => props.agents?.find((a) => a.id === id)?.name ?? id;
@@ -252,6 +262,11 @@ export function Composer(props: {
               <span className={"cctx" + (ctx.pct >= 80 ? " hot" : ctx.pct >= 60 ? " warm" : "")} title={`Context: ${ctx.used.toLocaleString()} of ${ctx.size.toLocaleString()} tokens. Every message re-reads all of it, so a full context costs more per turn. Start a new thread (or switch the agent) to reset it.`}>
                 <i><b style={{ width: Math.min(100, ctx.pct) + "%" }} /></i>{ctx.pct}% context
               </span>
+            )}
+            {props.mode === "thread" && ctx && canCompact && ctx.pct >= 25 && (
+              <button className={"mbtn compactbtn" + (ctx.pct >= 60 ? " warm" : "")} disabled={activeTurn || compacting} onClick={compact} title="Summarise the conversation so far and continue with a small context. Each reply then costs far fewer tokens. Small details may be lost.">
+                {compacting ? "Compacting…" : "Compact"}
+              </button>
             )}
             {props.mode === "thread" && activeTurn && <span className="cworking"><span className="spin" /> Working…</span>}
           </div>

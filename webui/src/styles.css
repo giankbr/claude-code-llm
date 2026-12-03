@@ -643,3 +643,6 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .cctx, .cworking { white-space: nowrap; flex: none; }
 .cfoot .cfolder { flex: 0 1 auto; min-width: 40px; }
 .cfoot .cacct { flex: 0 2 auto; }
+.compactbtn { flex: none; height: 22px; padding: 0 8px; font-size: 11.5px; border: 1px solid var(--border); border-radius: 6px; }
+.compactbtn.warm { color: #e3a008; border-color: color-mix(in srgb, #e3a008 45%, var(--border)); }
+.compactbtn:disabled { opacity: .5; cursor: default; }
