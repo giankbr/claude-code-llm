@@ -96,6 +96,12 @@ export type GitStatus = {
   pr?: { url: string; number: number; state: string } | null;
 };
 
+export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number; messages: number };
+export type UsageReport = {
+  at: number; last5h: Tokens; today: Tokens; week: Tokens;
+  models: ({ model: string } & Tokens)[]; folders: ({ folder: string } & Tokens)[]; days: ({ day: string } & Tokens)[];
+  sources: string[]; partial: boolean;
+};
 export type FontFamily = { family: string; mono: boolean };
 export type SkillInfo = { name: string; description: string; source: string; plugin?: string; path: string };
 
@@ -131,6 +137,7 @@ const qs = (o: Record<string, string | number | undefined>) =>
 
 export const api = {
   agents: () => req<AgentInfo[]>("GET", "/api/agents"),
+  usage: () => req<UsageReport>("GET", "/api/usage"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),

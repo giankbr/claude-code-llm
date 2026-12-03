@@ -1,4 +1,5 @@
 import http from "node:http";
+import { usageReport } from "./usage.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -251,6 +252,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (get && pathname === "/api/fonts") {
       // Font families installed on this machine, for the settings font picker.
       return json(res, 200, { fonts: await listFonts() });
+    }
+    if (get && pathname === "/api/usage") {
+      // Tokens the Claude CLI used in the last 7 days, summed from its own session logs.
+      return json(res, 200, await usageReport());
     }
     if (get && pathname === "/api/skills") {
       // Names and descriptions of the skills installed for the agents on this machine.

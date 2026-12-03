@@ -135,6 +135,8 @@ export function Composer(props: {
   };
 
   const agent = props.agents?.find((a) => a.id === props.agentId);
+  const u = props.state?.usage;
+  const ctx = u && u.size > 0 ? { used: u.used, size: u.size, pct: Math.round((u.used / u.size) * 100) } : null;
   const roles = props.roles ?? [];
   const roleNow = roles.find((r) => r.id === props.role);
   const agentName = (id: string) => props.agents?.find((a) => a.id === id)?.name ?? id;
@@ -225,7 +227,10 @@ export function Composer(props: {
                 {props.onHome && props.folderLabel !== "Home folder" && <button className="mbtn icon" onClick={props.onHome} title="Back to the home folder"><Icon.x /></button>}
               </>
             ) : (
-              <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
+              <>
+                <span className="cfolder"><Icon.folder /> <span>{props.folderLabel ?? "Home folder"}</span></span>
+                {agent && <span className="cfolder cacct" title={`This thread runs on ${agent.name}${agent.detail ? " — " + agent.detail : ""}`}><AgentIcon agent={agent.id} /> <span>{agent.name}{agent.detail ? ` · ${agent.detail}` : ""}</span></span>}
+              </>
             )}
             <div className="sp" />
             {props.mode === "launch" && (
@@ -236,6 +241,11 @@ export function Composer(props: {
                   </button>
                 )}
               </>
+            )}
+            {props.mode === "thread" && ctx && (
+              <span className={"cctx" + (ctx.pct >= 80 ? " hot" : ctx.pct >= 60 ? " warm" : "")} title={`Context: ${ctx.used.toLocaleString()} of ${ctx.size.toLocaleString()} tokens. Every message re-reads all of it, so a full context costs more per turn. Start a new thread (or switch the agent) to reset it.`}>
+                <i><b style={{ width: Math.min(100, ctx.pct) + "%" }} /></i>{ctx.pct}% context
+              </span>
             )}
             {props.mode === "thread" && activeTurn && <span className="cworking"><span className="spin" /> Working…</span>}
           </div>

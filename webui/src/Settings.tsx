@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { FontFamily, McpServer, Role, Settings, SkillInfo, Team } from "./api";
+import type { FontFamily, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -436,12 +436,57 @@ function SkillsSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "skills" | "notifications" | "mcp";
+const fmtTok = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+// Fresh tokens: what was sent and written new. Cache reads are counted apart, they cost about a tenth.
+const fresh = (t: Tokens) => t.input + t.output + t.cacheWrite;
+
+// Tokens the Claude CLI used on this machine, from its own session logs.
+function UsageSection() {
+  const [r, setR] = useState<UsageReport | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(true);
+  const load = () => { setBusy(true); api.usage().then((d) => { setR(d); setErr(""); }, (e) => setErr(e instanceof Error ? e.message : "Could not read the usage.")).finally(() => setBusy(false)); };
+  useEffect(load, []);
+  if (!r) return <p className="rolehint">{err || "Reading the session logs…"}</p>;
+  const maxDay = Math.max(1, ...r.days.map(fresh));
+  const maxModel = Math.max(1, ...r.models.map(fresh));
+  const maxFolder = Math.max(1, ...r.folders.map(fresh));
+  const Tile = ({ label, t }: { label: string; t: Tokens }) => (
+    <div className="utile"><span>{label}</span><b>{fmtTok(fresh(t))}</b><small>{fmtTok(t.output)} out · {fmtTok(t.cacheRead)} cache read · {t.messages.toLocaleString()} replies</small></div>
+  );
+  const Bars = ({ rows, max }: { rows: { name: string; t: Tokens }[]; max: number }) => (
+    <div className="ubars">{rows.map((x) => (
+      <div key={x.name} className="ubar" title={`${x.name}: ${fresh(x.t).toLocaleString()} fresh tokens, ${x.t.cacheRead.toLocaleString()} cache read`}>
+        <span className="n">{x.name}</span><i><b style={{ width: Math.max(1, (fresh(x.t) / max) * 100) + "%" }} /></i><span className="v">{fmtTok(fresh(x.t))}</span>
+      </div>
+    ))}</div>
+  );
+  return (
+    <>
+      <div className="shead"><span>Claude · fresh tokens (input + output + cache writes)</span><button className="btn sm" onClick={load} disabled={busy}>{busy ? "Reading…" : "Refresh"}</button></div>
+      <div className="utiles"><Tile label="Last 5 hours" t={r.last5h} /><Tile label="Today" t={r.today} /><Tile label="Last 7 days" t={r.week} /></div>
+      <div className="shead"><span>Per day</span></div>
+      <div className="udays">{r.days.map((d) => (
+        <div key={d.day} title={`${d.day}: ${fresh(d).toLocaleString()} fresh tokens`}><i><b style={{ height: Math.max(2, (fresh(d) / maxDay) * 100) + "%" }} /></i><span>{d.day.slice(5)}</span></div>
+      ))}</div>
+      <div className="shead"><span>By model · 7 days</span></div>
+      <Bars rows={r.models.map((m) => ({ name: m.model, t: m }))} max={maxModel} />
+      <div className="shead"><span>By folder · 7 days</span></div>
+      <Bars rows={r.folders.map((f) => ({ name: f.folder, t: f }))} max={maxFolder} />
+      <p className="rolehint" style={{ marginTop: 14 }}>
+        Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}. Counts every Claude CLI session on this machine, in Maestro or not. Profiles that share this folder are counted together, and this is not the limit your plan shows: run <code>/usage</code> in a Claude terminal for that.
+      </p>
+    </>
+  );
+}
+
+type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "agents", label: "Agents", icon: "spark" },
+  { id: "usage", label: "Usage", icon: "history" },
   { id: "skills", label: "Skills", icon: "file" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "mcp", label: "MCP servers", icon: "server" },
@@ -514,6 +559,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               </Row>
             )}
             {sec === "agents" && <AgentsSection />}
+            {sec === "usage" && <UsageSection />}
             {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
               <>

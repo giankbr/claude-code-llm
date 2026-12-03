@@ -7,18 +7,27 @@ import { Icon } from "./icons";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 
+const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
+
 function ToolItem({ it }: { it: Extract<ThreadItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
-  const stWord = it.status === "in_progress" ? "running" : it.status === "pending" ? "…" : it.status === "failed" ? "failed" : "";
+  const running = it.status === "in_progress" || it.status === "pending";
+  const failed = it.status === "failed";
+  const Glyph = Icon[TOOL_ICON[it.toolKind] ?? "terminal"];
+  // A command's title is the command itself: do not print it twice.
+  const squash = (t: string) => t.replace(/\s+/g, " ").replace(/…$/, "").trim();
+  const dup = !!it.detail && (squash(it.title).startsWith(squash(it.detail).slice(0, 24)) || squash(it.detail).startsWith(squash(it.title).slice(0, 24)));
+  const detail = dup ? "" : it.detail;
+  const code = it.toolKind === "execute";
   const body = it.content.map((c) => c.type === "text" ? c.text : `--- ${c.path}\n${c.newText}`).join("\n");
   return (
-    <div className={"tool" + (open ? " open" : "")}>
-      <div className="tool-h" onClick={() => setOpen((v) => !v)}>
-        <span className="ti"><Icon.terminal /></span>
-        <span className="tt">{it.title}</span>
-        {it.detail && <span className="det">{it.detail}</span>}
+    <div className={"tool" + (open ? " open" : "") + (running ? " running" : "") + (failed ? " failed" : "")}>
+      <div className="tool-h" onClick={() => body && setOpen((v) => !v)} style={body ? undefined : { cursor: "default" }} title={it.title}>
+        <span className="ti">{running ? <span className="spin" /> : <Glyph />}</span>
+        <span className={"tt" + (code ? " code" : "") + (detail ? "" : " wide")}>{it.title}</span>
+        {detail && <span className="det">{detail}</span>}
         {it.diffStat && <span className="det" style={{ color: "var(--diff-added)" }}>+{it.diffStat.added} <span style={{ color: "var(--diff-removed)" }}>-{it.diffStat.removed}</span></span>}
-        <span className="st">{stWord}</span>
+        <span className="st">{failed ? "failed" : ""}</span>
         {body && <Icon.chevron className={"tchev" + (open ? " flip" : "")} />}
       </div>
       {open && body && <div className="tool-b">{body}</div>}
@@ -64,6 +73,29 @@ function Item({ it, sessionId }: { it: ThreadItem; sessionId: string }) {
   );
   if (it.kind === "notice") return <div className={"notice" + (it.level === "error" ? " error" : "")}>{it.text}</div>;
   return null;
+}
+
+// The agent is busy: a line at the end of the conversation, with how long the turn has run.
+function Working({ agent, since, blocked }: { agent?: string; since: number; blocked: boolean }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t); }, []);
+  const secs = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  const time = secs >= 60 ? `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, "0")}s` : `${secs}s`;
+  return (
+    <div className={"working" + (blocked ? " blocked" : "")} role="status">
+      <span className="working-i"><AgentIcon agent={agent} /></span>
+      <span className="shimmer">{blocked ? "Waiting for your answer" : "Working"}</span>
+      {since > 0 && <span className="working-t">{time}</span>}
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="skel" aria-label="Loading the conversation">
+      <i style={{ width: "38%", alignSelf: "flex-end", height: 34 }} /><i style={{ width: "82%" }} /><i style={{ width: "64%" }} /><i style={{ width: "74%" }} />
+    </div>
+  );
 }
 
 // What a role did for this thread: its task, live status and answer.
@@ -134,11 +166,17 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
   };
 
   const exited = meta && meta.status === "exited";
+  const busy = !!data?.state.activeTurn;
+  let turnStart = 0;
+  for (let i = items.length - 1; i >= 0 && !turnStart; i--) { const it = items[i]; if (it.kind === "message" && it.role === "user") turnStart = it.ts; }
+  const blocked = items.some((it) => it.kind === "permission" && !it.resolved);
   return (
     <div className="body" ref={bodyRef} onScroll={onScroll}>
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
         {rows.map((r) => "it" in r ? <Item key={r.it.id} it={r.it} sessionId={sessionId} /> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {!data && <Skeleton />}
+        {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && <div className="notice error">{data.state.error}</div>}
         {exited && (
           <div className="exited"><Icon.power /> {(meta?.agent || "agent")} is not running. Send a message to start it again.</div>
