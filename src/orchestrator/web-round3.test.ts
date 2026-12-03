@@ -144,6 +144,23 @@ describe("terminal for a thread (HTTP)", () => {
     expect((await list()).some((s) => s.id === id || s.attachedTo === id)).toBe(false);
     await waitFor("shell gone", () => !alive(next.pid!));
   }, 30000);
+
+  test("POST /api/terminal/new always makes a fresh terminal, so a thread can show several", async () => {
+    const id = await newThread("fake");
+    const a = (await post<SessionMeta>("/api/terminal", { id })).data;
+    const b = (await post<SessionMeta>("/api/terminal/new", { id })).data;
+    const c = (await post<SessionMeta>("/api/terminal/new", { id })).data;
+    expect(new Set([a.id, b.id, c.id]).size).toBe(3);
+    for (const t of [a, b, c]) expect(t).toMatchObject({ transport: "pty", attachedTo: id, cwd: repo, status: "running" });
+    // all three are listed under the thread; /api/terminal still returns the first
+    expect(new Set((await list()).filter((s) => s.attachedTo === id).map((s) => s.id))).toEqual(new Set([a.id, b.id, c.id]));
+    expect((await post<SessionMeta>("/api/terminal", { id })).data.id).toBe(a.id);
+    expect(await post("/api/terminal/new", { id: "t999" })).toEqual({ status: 404, data: { error: "No session t999" } });
+    expect(await post("/api/terminal/new", { id: a.id })).toEqual({ status: 400, data: { error: "That is a terminal, not a thread" } });
+    // removing the thread ends every terminal it had
+    expect(await post("/api/remove", { id })).toEqual({ status: 200, data: { ok: true } });
+    expect((await list()).some((s) => s.attachedTo === id)).toBe(false);
+  }, 30000);
 });
 
 describe("attachments (HTTP)", () => {

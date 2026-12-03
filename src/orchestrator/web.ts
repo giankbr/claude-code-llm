@@ -282,6 +282,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       const body = await readJson(req);
       return json(res, 200, await daemon<SessionMeta>({ type: "terminal", sessionId: str(body.id, "id") }));
     }
+    if (post && pathname === "/api/terminal/new") {
+      const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "terminalNew", sessionId: str(body.id, "id") }));
+    }
     if (post && pathname === "/api/resize") {
       const body = await readJson(req);
       await daemon({

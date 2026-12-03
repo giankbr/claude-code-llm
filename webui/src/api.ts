@@ -117,6 +117,10 @@ export const api = {
   tree: (id: string, path?: string) => req<{ entries: TreeEntry[]; truncated: boolean }>("GET", "/api/fs/tree" + qs({ id, path })),
   openApps: () => req<{ apps: { id: string; name: string }[] }>("GET", "/api/open/apps"),
   open: (id: string, app: string, path?: string) => req<{ ok: true }>("POST", "/api/open", { id, app, path }),
+  terminal: (id: string) => req<SessionMeta>("POST", "/api/terminal", { id }),
+  terminalNew: (id: string) => req<SessionMeta>("POST", "/api/terminal/new", { id }),
+  ptySend: (id: string, data: string) => req<{ ok: true }>("POST", "/api/send", { id, data, enter: false }),
+  ptyResize: (id: string, cols: number, rows: number) => req<{ ok: true }>("POST", "/api/resize", { id, cols, rows }),
 };
 
 export { ApiError };

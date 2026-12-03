@@ -173,6 +173,9 @@ class Daemon {
       case "terminal":
         return ok(this.manager.terminal(String(req.sessionId)).meta());
 
+      case "terminalNew":
+        return ok(this.manager.newTerminal(String(req.sessionId)).meta());
+
       case "getSettings":
         return ok(this.manager.settings());
 

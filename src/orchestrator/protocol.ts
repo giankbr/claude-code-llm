@@ -234,6 +234,8 @@ export type Request =
   | { id: string; type: "prompt"; sessionId: string; text: string; files?: string[]; images?: PromptImage[] }
   /** → SessionMeta of the thread's helper terminal: the running one, else a new shell. */
   | { id: string; type: "terminal"; sessionId: string }
+  /** → SessionMeta of a brand-new helper terminal for the thread (always a new shell). */
+  | { id: string; type: "terminalNew"; sessionId: string }
   /** → Settings */
   | { id: string; type: "getSettings" }
   /** Merge a partial `Settings`, validate, save. → the new Settings */

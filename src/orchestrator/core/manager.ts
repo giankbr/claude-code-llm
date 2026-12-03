@@ -259,6 +259,16 @@ export class SessionManager {
     return running ?? this.spawnAttached({ agent: "bash", attachedTo: threadId, name: "Terminal" });
   }
 
+  /** A brand-new helper terminal for a thread, even when one is already running
+   * (the page may show several side by side). Ended ones are swept first. */
+  newTerminal(threadId: string): AgentSession {
+    this.threadFor(threadId);
+    for (const s of [...this.sessions.values()]) {
+      if (s instanceof AgentSession && s.attachedTo === threadId && s.status === "exited") this.discard(s);
+    }
+    return this.spawnAttached({ agent: "bash", attachedTo: threadId, name: "Terminal" });
+  }
+
   /** Forget a PTY session and end it if it still runs. */
   private discard(session: AgentSession): void {
     this.sessions.delete(session.id);

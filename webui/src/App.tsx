@@ -8,6 +8,7 @@ import { Launch } from "./Launch";
 import { Icon } from "./ui";
 import { SettingsModal } from "./Settings";
 import { DetailsPanel } from "./DetailsPanel";
+import { TerminalDrawer } from "./TerminalDrawer";
 import "./styles.css";
 
 function rel(ts?: number) {
@@ -28,11 +29,10 @@ function title(m: SessionMeta) { return m.name || m.title || "New thread"; }
 
 function AgentMark() { return <Icon.spark className="agentmark" />; }
 
-function Sidebar() {
+function Sidebar({ onSettings }: { onSettings: () => void }) {
   const s = useStore();
   const [tab, setTab] = useState<"projects" | "chats">("chats");
   const [q, setQ] = useState("");
-  const [showSettings, setShowSettings] = useState(false);
 
   const threads = s.sessions.filter((m) => m.transport === "acp" && !m.attachedTo && !m.archived);
   const filtered = q ? threads.filter((m) => title(m).toLowerCase().includes(q.toLowerCase())) : threads;
@@ -76,8 +76,7 @@ function Sidebar() {
           </div>
         ))}
       </div>
-      <div className="side-foot"><button className="iconbtn" onClick={() => setShowSettings(true)}><Icon.gear /></button></div>
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      <div className="side-foot"><button className="iconbtn" onClick={onSettings}><Icon.gear /></button></div>
     </aside>
   );
 }
@@ -105,7 +104,7 @@ function TabBar({ onToggleSide, onTogglePanel, panelOn, onToggleTerm }: { onTogg
   );
 }
 
-function StatusBar({ meta }: { meta: SessionMeta | undefined }) {
+function StatusBar({ meta, onTerm, onSettings }: { meta: SessionMeta | undefined; onTerm: () => void; onSettings: () => void }) {
   const s = useStore();
   const vscode = s.openApps.find((a) => a.id === "vscode") || s.openApps[0];
   return (
@@ -114,9 +113,9 @@ function StatusBar({ meta }: { meta: SessionMeta | undefined }) {
       <button className="sb"><Icon.folder /> ~</button>
       <div className="sp" />
       {meta && vscode && <button className="sb" onClick={() => api.open(meta.id, vscode.id)}><Icon.ext /> Open in {vscode.name}</button>}
-      <button className="sb"><Icon.terminal /></button>
-      <button className="sb"><Icon.bell /></button>
-      <button className="sb"><Icon.gear /></button>
+      <button className="sb" onClick={onTerm} title="Terminal"><Icon.terminal /></button>
+      <button className="sb" title="Notifications"><Icon.bell /></button>
+      <button className="sb" onClick={onSettings} title="Settings"><Icon.gear /></button>
     </div>
   );
 }
@@ -125,6 +124,8 @@ function Main() {
   const s = useStore();
   const [mini, setMini] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [term, setTerm] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const tab = s.activeTab;
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
@@ -134,9 +135,9 @@ function Main() {
 
   return (
     <div className="app" style={{ gridTemplateColumns: cols }}>
-      {!mini && <Sidebar />}
+      {!mini && <Sidebar onSettings={() => setSettingsOpen(true)} />}
       <main>
-        <TabBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((v) => !v)} panelOn={showPanel} onToggleTerm={() => setPanel(true)} />
+        <TabBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((v) => !v)} panelOn={showPanel} onToggleTerm={() => setTerm((v) => !v)} />
         {tab && !tab.sessionId ? (
           <Launch
             agents={s.agents}
@@ -146,6 +147,7 @@ function Main() {
         ) : tab ? (
           <>
             <Thread sessionId={tab.sessionId!} data={data} meta={meta} />
+            {term && tab.sessionId && <TerminalDrawer key={tab.sessionId} threadId={tab.sessionId} onClose={() => setTerm(false)} />}
             <Composer
               mode="thread"
               state={data?.state}
@@ -155,9 +157,10 @@ function Main() {
             />
           </>
         ) : null}
-        <StatusBar meta={meta} />
+        <StatusBar meta={meta} onTerm={() => tab?.sessionId && setTerm((v) => !v)} onSettings={() => setSettingsOpen(true)} />
       </main>
       {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(false)} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>
   );

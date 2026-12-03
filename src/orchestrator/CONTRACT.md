@@ -447,3 +447,14 @@ type Branches = { isRepo: boolean; current?: string;                 // absent w
 ```
 
   `switch` runs `git switch <branch>` (or `git switch -c <branch>` with `create`), never with force or discard; git's own refusal (uncommitted changes that would be overwritten, a branch checked out in another worktree) comes back as `ok: false` with its reason. Refused while a turn is running ("Stop the agent before switching branches."). A branch name is validated (`git check-ref-format --branch`) and can never be read as an option.
+
+---
+
+# Round 5: several terminals per thread
+
+Everything above still holds. A thread may show more than one helper terminal
+at once (the page lays them out as tabs).
+
+- Daemon request `{ type: "terminalNew"; sessionId }` → `SessionMeta` of a **new** helper terminal, always a fresh shell even when one is already running. Ended terminals of the thread are swept first. (`terminal` is unchanged: the running one, else a new shell.)
+- POST `/api/terminal/new` `{ id }` → `SessionMeta`. The existing `/api/terminal` still returns the thread's first/default terminal.
+- A thread's terminals are the `SessionMeta` in `/api/list` with `attachedTo` equal to the thread id; the page lists them from there. Closing one is `/api/kill` (end it) or `/api/remove` (end and forget). All of a thread's terminals end when the thread is removed, as before.

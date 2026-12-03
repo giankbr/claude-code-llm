@@ -86,7 +86,15 @@ a { color: inherit; }
 .side-group { color: var(--mfg); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 12px 10px 4px; }
 
 /* main column */
-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: 44px minmax(0, 1fr) auto; position: relative; }
+main { min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+main > .body, main > .launchwrap { flex: 1; min-height: 0; }
+
+/* terminal drawer */
+.termdrawer { display: flex; flex-direction: column; height: 300px; min-height: 120px; border-top: 1px solid var(--border); background: var(--box2); }
+.termbar { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; border-bottom: 1px solid var(--border); color: var(--mfg); }
+.termbar > svg { width: 15px; height: 15px; margin: 0 4px; }
+.termhost { flex: 1; position: relative; min-height: 0; }
+.termhost .xterm { height: 100%; }
 
 /* tab bar */
 .tabbar { display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }

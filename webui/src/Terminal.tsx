@@ -1,0 +1,79 @@
+// A real terminal (xterm.js) bound to one PTY session, streamed over SSE.
+// xterm and the fit addon are the browser builds the server vendors at /vendor.
+import { useEffect, useRef } from "react";
+import { api } from "./api";
+
+declare global {
+  interface Window { Terminal?: any; FitAddon?: any; }
+}
+
+let loader: Promise<void> | null = null;
+function loadXterm(): Promise<void> {
+  if (loader) return loader;
+  loader = new Promise<void>((resolve, reject) => {
+    if (window.Terminal && window.FitAddon) return resolve();
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "/vendor/xterm.css";
+    document.head.appendChild(css);
+    const add = (src: string) => new Promise<void>((ok, no) => {
+      const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = () => no(new Error("load " + src));
+      document.head.appendChild(s);
+    });
+    add("/vendor/xterm.js").then(() => add("/vendor/addon-fit.js")).then(() => {
+      if (!window.Terminal || !window.FitAddon) return reject(new Error("terminal library missing"));
+      resolve();
+    }).catch(reject);
+  });
+  return loader;
+}
+
+function theme() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
+  return {
+    background: v("--box2", "#0d0e0f"), foreground: v("--fg", "#e5e5e6"),
+    cursor: v("--primary", "#3b9eff"), selectionBackground: "rgba(59,158,255,.3)",
+  };
+}
+
+export function Terminal({ id, active }: { id: string; active: boolean }) {
+  const mount = useRef<HTMLDivElement>(null);
+  const state = useRef<{ term?: any; fit?: any; es?: EventSource; ro?: ResizeObserver }>({});
+
+  useEffect(() => {
+    let dead = false;
+    loadXterm().then(() => {
+      if (dead || !mount.current) return;
+      const term = new window.Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--fmono").trim() || "monospace", fontSize: 12.5, lineHeight: 1.1, cursorBlink: true, scrollback: 4000, theme: theme(), allowProposedApi: true });
+      const fit = new window.FitAddon.FitAddon();
+      term.loadAddon(fit);
+      term.open(mount.current);
+      try { fit.fit(); } catch { /* not sized yet */ }
+      term.onData((d: string) => api.ptySend(id, d).catch(() => {}));
+      term.onResize(({ cols, rows }: { cols: number; rows: number }) => api.ptyResize(id, cols, rows).catch(() => {}));
+      const ro = new ResizeObserver(() => { try { fit.fit(); } catch { /* */ } });
+      ro.observe(mount.current);
+      state.current = { term, fit, ro };
+
+      const es = new EventSource("/api/pty/stream?id=" + encodeURIComponent(id));
+      state.current.es = es;
+      es.addEventListener("screen", (e) => { try { const d = JSON.parse((e as MessageEvent).data); term.reset(); term.write(d.d || ""); fit.fit(); } catch { /* */ } });
+      es.addEventListener("data", (e) => { try { const d = JSON.parse((e as MessageEvent).data); term.write(d.d || ""); } catch { /* */ } });
+      es.addEventListener("exit", () => { term.write("\r\n\x1b[2m[process exited]\x1b[0m\r\n"); es.close(); });
+      requestAnimationFrame(() => { try { fit.fit(); } catch { /* */ } });
+    }).catch(() => { if (mount.current) mount.current.textContent = "The terminal library is not available."; });
+
+    return () => {
+      dead = true;
+      const s = state.current;
+      s.es?.close(); s.ro?.disconnect();
+      try { s.term?.dispose(); } catch { /* */ }
+      state.current = {};
+    };
+  }, [id]);
+
+  // refit when this terminal becomes the visible tab
+  useEffect(() => { if (active) requestAnimationFrame(() => { try { state.current.fit?.fit(); } catch { /* */ } }); }, [active]);
+
+  return <div ref={mount} style={{ position: "absolute", inset: 0, padding: "6px 8px", display: active ? "block" : "none" }} />;
+}
