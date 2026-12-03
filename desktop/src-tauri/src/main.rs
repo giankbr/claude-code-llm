@@ -250,6 +250,7 @@ fn main() {
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(900.0, 600.0)
                 .initialization_script(LINK_SCRIPT)
+                .disable_drag_drop_handler()
                 .on_navigation(move |url| {
                     if is_own_page(url, port) {
                         return true;

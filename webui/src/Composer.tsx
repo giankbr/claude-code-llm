@@ -105,6 +105,24 @@ export function Composer(props: {
       reader.readAsDataURL(f);
     }
   };
+  const addRef = useRef(addImages);
+  addRef.current = addImages;
+  useEffect(() => {
+    const files = (e: DragEvent) => [...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file");
+    const shown = () => !!ta.current && ta.current.offsetParent !== null;
+    const over = (e: DragEvent) => { if (!files(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = shown() ? "copy" : "none"; };
+    const drop = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      if (shown() && e.dataTransfer?.files.length) addRef.current(e.dataTransfer.files);
+    };
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setDragging(false); };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    window.addEventListener("dragleave", leave);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); window.removeEventListener("dragleave", leave); };
+  }, []);
   const onPaste = (e: React.ClipboardEvent) => {
     const list = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
     if (!list.length) return;
@@ -218,8 +236,7 @@ export function Composer(props: {
         <div className="ctrayx">
           <div className={"cbox" + (dragging ? " drop" : "")}
             onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.kind === "file")) { e.preventDefault(); setDragging(true); } }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); addImages(e.dataTransfer.files); }}>
+            onDragLeave={() => setDragging(false)}>
             {images.length > 0 && (
               <div className="cimgs">
                 {images.map((im, i) => (
