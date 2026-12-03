@@ -1,3 +1,4 @@
+import type { PromptImage } from "./api";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { uiPrefs } from "./api";
@@ -13,6 +14,8 @@ function mentionAt(text: string, caret: number): { query: string; start: number 
   if (!m) return null;
   return { query: m[2], start: caret - m[2].length };
 }
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 export function Composer(props: {
   mode: "launch" | "thread";
@@ -34,7 +37,7 @@ export function Composer(props: {
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
-  onSend: (text: string, files?: string[]) => void;
+  onSend: (text: string, files?: string[], images?: PromptImage[]) => void;
   onStop?: () => void;
 }) {
   const store = useStore();
@@ -73,6 +76,34 @@ export function Composer(props: {
   const ta = useRef<HTMLTextAreaElement>(null);
   const back = useRef(-1);
   const activeTurn = props.state?.activeTurn ?? false;
+
+  const [images, setImages] = useState<(PromptImage & { url: string })[]>([]);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const addImages = (list: FileList | File[] | null | undefined) => {
+    const all = [...(list ?? [])];
+    const picked = all.filter((f) => IMAGE_TYPES.includes(f.type));
+    if (all.length && !picked.length) { store.toast("Only PNG, JPEG, GIF and WebP images can be added."); return; }
+    if (props.mode === "thread" && props.state?.prompt && !props.state.prompt.image && store.sessions.find((m) => m.id === props.sessionId)?.status === "running") {
+      store.toast(`${agent?.name ?? "This agent"} does not accept images.`); return;
+    }
+    for (const f of picked) {
+      if (f.size > 5 * 1024 * 1024) { store.toast(`${f.name || "The image"} is larger than 5 MB.`); continue; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = String(reader.result);
+        const data = url.slice(url.indexOf(",") + 1);
+        setImages((prev) => prev.length >= 6 ? (store.toast("At most 6 images per message."), prev) : [...prev, { mime: f.type, data, url }]);
+      };
+      reader.readAsDataURL(f);
+    }
+  };
+  const onPaste = (e: React.ClipboardEvent) => {
+    const list = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+    if (!list.length) return;
+    e.preventDefault();
+    addImages(list);
+  };
 
   const [mention, setMention] = useState<{ query: string; start: number } | null>(null);
   const [files, setFiles] = useState<string[]>([]);
@@ -114,11 +145,11 @@ export function Composer(props: {
   };
 
   const submit = () => {
-    const t = text.trim();
+    const t = text.trim() || (images.length ? "Look at the attached image." : "");
     if (!t) return;
     const files = [...picked.current].filter((p) => t.includes("@" + p));
-    props.onSend(t, files.length ? files : undefined);
-    setText(""); setMention(null); setFiles([]); picked.current.clear(); back.current = -1;
+    props.onSend(t, files.length ? files : undefined, images.length ? images.map(({ mime, data }) => ({ mime, data })) : undefined);
+    setText(""); setMention(null); setFiles([]); picked.current.clear(); back.current = -1; setImages([]);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (mention && files.length) {
@@ -162,7 +193,7 @@ export function Composer(props: {
   const sendBtn = activeTurn ? (
     <button className="send stop" onClick={props.onStop} title="Stop"><span /></button>
   ) : (
-    <button className="send" onClick={submit} disabled={!text.trim()} title="Send"><Icon.up /></button>
+    <button className="send" onClick={submit} disabled={!text.trim() && !images.length} title="Send"><Icon.up /></button>
   );
 
   return (
@@ -178,8 +209,23 @@ export function Composer(props: {
           </div>
         )}
         <div className="ctrayx">
-          <div className="cbox">
+          <div className={"cbox" + (dragging ? " drop" : "")}
+            onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.kind === "file")) { e.preventDefault(); setDragging(true); } }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); addImages(e.dataTransfer.files); }}>
+            {images.length > 0 && (
+              <div className="cimgs">
+                {images.map((im, i) => (
+                  <div key={i} className="cimg">
+                    <img src={im.url} alt={`Image ${i + 1}`} />
+                    <button title="Remove" onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}><Icon.x /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input ref={imageInput} type="file" accept={IMAGE_TYPES.join(",")} multiple hidden onChange={(e) => { addImages(e.target.files); e.target.value = ""; }} />
             <textarea
+              onPaste={onPaste}
               ref={ta}
               value={text}
               onChange={(e) => { back.current = -1; setText(e.target.value); syncMention(); }}
@@ -220,6 +266,7 @@ export function Composer(props: {
                   onCompact={canCompact ? compact : undefined}
                 />
               )}
+              <button className="pill icon" title="Add an image (or paste or drop one)" onClick={() => imageInput.current?.click()}><Icon.image /></button>
               {props.mode === "thread" && props.sessionId && (
                 <button className="pill icon" title="Mention a file" onClick={startMention}><Icon.clip /></button>
               )}

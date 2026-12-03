@@ -73,7 +73,7 @@ function ErrorNote({ text }: { text: string }) {
 
 function Item({ it, sessionId, live }: { it: ThreadItem; sessionId: string; live: boolean }) {
   if (it.kind === "message") {
-    if (it.role === "user") return <div className="msg user"><div className="bubble">{it.text}</div></div>;
+    if (it.role === "user") return <div className="msg user">{it.images ? <span className="imgtag"><Icon.image /> {it.images === 1 ? "1 image" : `${it.images} images`}</span> : null}<div className="bubble">{it.text}</div></div>;
     if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
     return <div className="msg"><Markdown text={it.text} /></div>;
   }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import type { AgentInfo } from "./api";
+import type { AgentInfo, PromptImage } from "./api";
 import { Composer } from "./Composer";
 import { Mark, Icon, useOutside } from "./ui";
 
@@ -39,7 +39,7 @@ export function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick:
   );
 }
 
-export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean) => void }) {
+export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean, images?: PromptImage[]) => void }) {
   const [agent, setAgent] = useState("");
   const [cwd, setCwd] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
@@ -68,7 +68,7 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
           onPickFolder={() => setPicking(true)}
           worktree={worktree}
           onWorktree={setWorktree}
-          onSend={(text) => agent && onSend(text, agent, cwd, worktree)}
+          onSend={(text, _files, images) => agent && onSend(text, agent, cwd, worktree, images)}
         />
       </div>
       {picking && <FolderPicker onClose={() => setPicking(false)} onPick={(p) => { setCwd(p); setPicking(false); }} />}

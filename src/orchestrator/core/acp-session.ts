@@ -403,7 +403,7 @@ export class AcpSession extends EventEmitter {
   prompt(text: string, files: string[] = [], images: PromptImage[] = []): PromptResult {
     if (typeof text !== "string" || !text.trim()) throw new Error("The message is empty");
     if (this.status === "exited" && !this.resumable) throw new Error(this.thread.error || "This session has ended");
-    if (images.length > 0 && !this.thread.promptImage) throw new Error(`${this.agent} does not accept images.`);
+    if (images.length > 0 && this.status === "running" && !this.thread.promptImage) throw new Error(`${this.agent} does not accept images.`);
 
     if (this.archived) {
       this.archived = undefined;

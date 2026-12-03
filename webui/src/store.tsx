@@ -1,3 +1,4 @@
+import type { PromptImage } from "./api";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
@@ -32,7 +33,7 @@ type Store = {
   setActive: (key: string) => void;
 
   thread: (id: string) => ThreadData | undefined;
-  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string }) => Promise<void>;
+  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[] }) => Promise<void>;
   retarget: (key: string, sessionId: string) => void;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
@@ -174,10 +175,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTabs((prev) => prev.map((t) => (t.key === key ? { ...t, sessionId } : t)));
   }, []);
 
-  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string }) => {
+  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[] }) => {
     let sessionId = tab.sessionId;
     if (!sessionId) {
-      const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: opts.text, worktree: opts.worktree });
+      const withImages = !!opts.images?.length;
+      const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: withImages ? undefined : opts.text, worktree: opts.worktree });
+      if (withImages) await api.prompt(meta.id, opts.text, undefined, undefined, opts.images).catch((err) => toast(err instanceof Error ? err.message : "Could not send the images."));
       sessionId = meta.id;
       setSessions((prev) => [meta, ...prev.filter((s) => s.id !== meta.id)]);
       setTabs((prev) => prev.map((t) => t.key === tab.key ? { ...t, sessionId: meta.id } : t));
@@ -185,7 +188,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const r = await api.prompt(sessionId, opts.text, opts.files, opts.role);
+      const r = await api.prompt(sessionId, opts.text, opts.files, opts.role, opts.images);
       if (r.routed) {
         const role = settingsRef.current?.roles?.find((x) => x.id === r.routed!.role);
         toast(`Sent to ${role?.name ?? r.routed.role}.`);

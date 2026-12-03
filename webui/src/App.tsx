@@ -303,7 +303,7 @@ function Main() {
             <Launch
               agents={s.agents}
               defaultAgent={s.settings?.defaultAgent}
-              onSend={(text, agent, cwd, worktree) => s.send(tab, { agent, cwd, text, worktree })}
+              onSend={(text, agent, cwd, worktree, images) => s.send(tab, { agent, cwd, text, worktree, images })}
             />
             {term && <TerminalDrawer key="home" onClose={() => setTerm(false)} />}
           </>
@@ -327,7 +327,7 @@ function Main() {
               roles={isTask ? undefined : roles}
               role={role}
               onRole={(r) => tab.sessionId && setRoleBy((prev) => ({ ...prev, [tab.sessionId!]: r }))}
-              onSend={(text, files) => s.send(tab, { agent: meta?.agent || "", text, files, role: role === "main" ? undefined : role })}
+              onSend={(text, files, images) => s.send(tab, { agent: meta?.agent || "", text, files, images, role: role === "main" ? undefined : role })}
               onStop={() => tab.sessionId && api.cancel(tab.sessionId)}
             />
           </>
