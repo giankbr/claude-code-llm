@@ -534,6 +534,12 @@ function SkillsSection() {
 const fmtTok = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
 // Fresh tokens: what was sent and written new. Cache reads are counted apart, they cost about a tenth.
 const fresh = (t: Tokens) => t.input + t.output + t.cacheWrite;
+// "claude-opus-5-5" reads better as "Opus 5.5".
+const modelName = (id: string) => {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(id);
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id;
+};
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Plan limits per Claude account, as Claude's own /usage reports them.
 function PlanLimits() {
@@ -547,8 +553,8 @@ function PlanLimits() {
     api.restartDaemon().then(() => { s.reload(); s.refreshAgents(); load(true); }, (e) => s.toast(e instanceof Error ? e.message : "Could not restart it.")).finally(() => setRestarting(false));
   };
   return (
-    <>
-      <div className="shead" style={{ marginTop: 0 }}><span>Plan limits</span><button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Checking…" : "Refresh"}</button></div>
+    <section className="usec">
+      <header className="usec-h"><h3>Plan limits</h3><button className="btn sm" onClick={() => load(true)} disabled={busy}>{busy ? "Checking…" : "Refresh"}</button></header>
       {s.limitsError ? (
         <div className="stale">
           <p>{s.limitsError}</p>
@@ -565,17 +571,23 @@ function PlanLimits() {
           <div key={a.agent} className="plan">
             <div className="plan-h"><AgentIcon agent={a.agent} /><b>{a.name}</b>{a.detail && <span>{a.detail}</span>}{a.plan && <span className="tag plain">{a.plan}</span>}</div>
             {a.error && <p className="rolehint" style={{ margin: 0 }}>{a.error}</p>}
-            {a.limits.map((l) => (
-              <div key={l.label} className={"limit" + (l.used >= 90 ? " hot" : l.used >= 70 ? " warm" : "")}>
-                <div className="limit-t"><span>{l.label}</span><b>{l.used}% used</b></div>
-                <i><b style={{ width: Math.max(l.used ? 1 : 0, l.used) + "%" }} /></i>
-                {l.resets && <small>Resets {l.resets}</small>}
-              </div>
-            ))}
+            {a.limits.map((l) => {
+              const level = l.used >= 90 ? "hot" : l.used >= 70 ? "warm" : "";
+              return (
+                <div key={l.label} className={"limit " + level}>
+                  <div className="limit-t">
+                    <span>{l.label}</span>
+                    <b>{l.used}%{level && <em>{level === "hot" ? "Almost out" : "Running high"}</em>}</b>
+                  </div>
+                  <i role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={l.used} aria-label={l.label}><b style={{ width: Math.max(l.used ? 1.5 : 0, l.used) + "%" }} /></i>
+                  {l.resets && <small>Resets {l.resets}</small>}
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
-    </>
+    </section>
   );
 }
 
@@ -584,38 +596,70 @@ function UsageSection() {
   const [r, setR] = useState<UsageReport | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(true);
+  const [hover, setHover] = useState<number | null>(null);
   const load = () => { setBusy(true); api.usage().then((d) => { setR(d); setErr(""); }, (e) => setErr(e instanceof Error ? e.message : "Could not read the usage.")).finally(() => setBusy(false)); };
   useEffect(load, []);
   if (!r) return <><PlanLimits /><p className="rolehint">{err || "Reading the session logs…"}</p></>;
   const maxDay = Math.max(1, ...r.days.map(fresh));
-  const maxModel = Math.max(1, ...r.models.map(fresh));
-  const maxFolder = Math.max(1, ...r.folders.map(fresh));
-  const Tile = ({ label, t }: { label: string; t: Tokens }) => (
-    <div className="utile"><span>{label}</span><b>{fmtTok(fresh(t))}</b><small>{fmtTok(t.output)} out · {fmtTok(t.cacheRead)} cache read · {t.messages.toLocaleString()} replies</small></div>
+  const weekFresh = Math.max(1, fresh(r.week));
+  const shown = hover !== null ? r.days[hover] : null;
+  const dayLabel = (day: string) => { const d = new Date(day + "T12:00:00"); return { wd: WEEKDAY[d.getDay()], dm: `${d.getDate()}/${d.getMonth() + 1}` }; };
+  const Stat = ({ label, t }: { label: string; t: Tokens }) => (
+    <div className="ustat">
+      <span>{label}</span>
+      <b>{fmtTok(fresh(t))}</b>
+      <small>{fmtTok(t.output)} written</small><small>{fmtTok(t.cacheRead)} re-read</small>
+    </div>
   );
-  const Bars = ({ rows, max }: { rows: { name: string; t: Tokens }[]; max: number }) => (
-    <div className="ubars">{rows.map((x) => (
-      <div key={x.name} className="ubar" title={`${x.name}: ${fresh(x.t).toLocaleString()} fresh tokens, ${x.t.cacheRead.toLocaleString()} cache read`}>
-        <span className="n">{x.name}</span><i><b style={{ width: Math.max(1, (fresh(x.t) / max) * 100) + "%" }} /></i><span className="v">{fmtTok(fresh(x.t))}</span>
-      </div>
-    ))}</div>
+  const Share = ({ title, rows }: { title: string; rows: { key: string; name: string; hint: string; t: Tokens }[] }) => (
+    <div className="ushare">
+      <h4>{title}</h4>
+      {rows.map((x) => {
+        const pct = (fresh(x.t) / weekFresh) * 100;
+        return (
+          <div key={x.key} className="ushare-r" title={`${x.hint}\n${fresh(x.t).toLocaleString()} tokens, ${x.t.cacheRead.toLocaleString()} re-read from cache, ${x.t.messages.toLocaleString()} replies`}>
+            <div className="ushare-t"><span>{x.name}</span><b>{fmtTok(fresh(x.t))}</b><em>{pct >= 1 ? Math.round(pct) : "<1"}%</em></div>
+            <i><b style={{ width: Math.max(1, pct) + "%" }} /></i>
+          </div>
+        );
+      })}
+      {!rows.length && <p className="rolehint" style={{ margin: 0 }}>Nothing in the last 7 days.</p>}
+    </div>
   );
   return (
     <>
       <PlanLimits />
-      <div className="shead" style={{ marginTop: 20 }}><span>Tokens on this machine: input + output + cache writes</span><button className="btn sm" onClick={load} disabled={busy}>{busy ? "Reading…" : "Refresh"}</button></div>
-      <div className="utiles"><Tile label="Last 5 hours" t={r.last5h} /><Tile label="Today" t={r.today} /><Tile label="Last 7 days" t={r.week} /></div>
-      <div className="shead"><span>Per day</span></div>
-      <div className="udays">{r.days.map((d) => (
-        <div key={d.day} title={`${d.day}: ${fresh(d).toLocaleString()} fresh tokens`}><i><b style={{ height: Math.max(2, (fresh(d) / maxDay) * 100) + "%" }} /></i><span>{d.day.slice(5)}</span></div>
-      ))}</div>
-      <div className="shead"><span>By model · 7 days</span></div>
-      <Bars rows={r.models.map((m) => ({ name: m.model, t: m }))} max={maxModel} />
-      <div className="shead"><span>By folder · 7 days</span></div>
-      <Bars rows={r.folders.map((f) => ({ name: f.folder, t: f }))} max={maxFolder} />
-      <p className="rolehint" style={{ marginTop: 14 }}>
-        Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}. Counts every Claude CLI session on this machine, in Maestro or not. Accounts that share this folder are counted together.
-      </p>
+      <section className="usec">
+        <header className="usec-h"><h3>Tokens on this machine</h3><button className="btn sm" onClick={load} disabled={busy}>{busy ? "Reading…" : "Refresh"}</button></header>
+        <div className="ucard">
+          <div className="ustats"><Stat label="Last 5 hours" t={r.last5h} /><Stat label="Today" t={r.today} /><Stat label="Last 7 days" t={r.week} /></div>
+          <div className="uchart">
+            <div className="uchart-h">
+              <span>{shown ? `${dayLabel(shown.day).wd} ${dayLabel(shown.day).dm}` : "Per day"}</span>
+              <span className="uchart-v">{shown ? <><b>{fmtTok(fresh(shown))}</b> tokens · {fmtTok(shown.output)} written · {fmtTok(shown.cacheRead)} re-read · {shown.messages.toLocaleString()} replies</> : `Peak ${fmtTok(maxDay)}`}</span>
+            </div>
+            <div className="uchart-p" onMouseLeave={() => setHover(null)}>
+              {r.days.map((d, i) => {
+                const l = dayLabel(d.day);
+                return (
+                  <button key={d.day} className={"ucol" + (i === r.days.length - 1 ? " today" : "") + (hover === i ? " on" : "")} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
+                    aria-label={`${l.wd} ${l.dm}: ${fresh(d).toLocaleString()} tokens`}>
+                    <i><b style={{ height: fresh(d) ? Math.max(3, (fresh(d) / maxDay) * 100) + "%" : 0 }} /></i>
+                    <span>{i === r.days.length - 1 ? "Today" : l.wd}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <div className="ushares">
+          <Share title="By model, 7 days" rows={[...r.models].sort((a, b) => fresh(b) - fresh(a)).map((m) => ({ key: m.model, name: modelName(m.model), hint: m.model, t: m }))} />
+          <Share title="By folder, 7 days" rows={[...r.folders].sort((a, b) => fresh(b) - fresh(a)).slice(0, 6).map((f) => ({ key: f.folder, name: f.folder.split("/").filter(Boolean).pop() ?? f.folder, hint: f.folder, t: f }))} />
+        </div>
+        <p className="unote">
+          Tokens are input, output and cache writes. Text re-read from cache is listed apart: it costs about a tenth. Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}, so it counts every Claude session on this machine, and accounts that share that folder together.
+        </p>
+      </section>
     </>
   );
 }
