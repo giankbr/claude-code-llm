@@ -174,6 +174,19 @@ class Daemon {
       case "prompt":
         return ok(await this.manager.prompt(req.sessionId, req.text, req.files, req.images, req.role));
 
+      case "automations":
+        return ok(this.manager.automations());
+
+      case "automationSave":
+        return ok(this.manager.saveAutomation(req.automation));
+
+      case "automationRemove":
+        this.manager.removeAutomation(req.automationId);
+        return ok();
+
+      case "automationRun":
+        return ok((await this.manager.runAutomation(req.automationId)).meta());
+
       case "claudeHistory":
         return ok(await this.manager.claudeHistory());
 

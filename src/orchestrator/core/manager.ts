@@ -14,7 +14,8 @@ import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMa
 import os from "node:os";
 import { parseLimits } from "./limits.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
-import { BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+import { AutomationStore, isDue, type Automation } from "./automations.ts";
+import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
@@ -78,6 +79,8 @@ export class SessionManager {
       return session instanceof AcpSession ? session.record() : undefined;
     });
     this.loadStored();
+    // Automations are looked at twice a minute; the timer never keeps the daemon alive.
+    setInterval(() => void this.runDueAutomations(), 30_000).unref();
   }
 
   /** Bring back the sessions of earlier daemon runs as dormant sessions. One bad file never stops the rest. */
@@ -358,6 +361,46 @@ export class SessionManager {
       mcpServers: this.mcpServers,
       checkpoint: takeCheckpoint,
     });
+  }
+
+  // ---- automations ------------------------------------------------------------------
+
+  private readonly automationStore = new AutomationStore(AUTOMATIONS_PATH);
+  private readonly automationsRunning = new Set<string>();
+
+  automations(): Automation[] { return this.automationStore.all(); }
+  saveAutomation(input: unknown): Automation { return this.automationStore.save(input); }
+  removeAutomation(id: unknown): void { if (typeof id === "string") this.automationStore.remove(id); }
+
+  /** Start an automation's thread now. When its last thread is still in a turn, nothing starts: runs never pile up. */
+  async runAutomation(id: unknown): Promise<AcpSession> {
+    const a = typeof id === "string" ? this.automationStore.get(id) : undefined;
+    if (!a) throw new Error("That automation is gone.");
+    if (this.automationsRunning.has(a.id)) throw new Error("It is starting already.");
+    const last = a.lastThreadId ? this.sessions.get(a.lastThreadId) : undefined;
+    if (last instanceof AcpSession && last.thread.activeTurn) throw new Error(`Its last run (${last.id}) is still working.`);
+    this.automationsRunning.add(a.id);
+    try {
+      if (!existsSync(a.cwd)) throw new Error(`The folder is gone: ${a.cwd}.`);
+      const session = await this.spawn({ agent: a.agent, cwd: a.cwd, name: a.name, transport: "acp", prompt: a.prompt });
+      this.automationStore.ran(a.id, { threadId: session.id });
+      return session as AcpSession;
+    } catch (err) {
+      this.automationStore.ran(a.id, { error: err instanceof Error ? err.message : String(err) });
+      throw err;
+    } finally {
+      this.automationsRunning.delete(a.id);
+    }
+  }
+
+  private async runDueAutomations(): Promise<void> {
+    const now = Date.now();
+    for (const a of this.automationStore.all()) {
+      if (!isDue(a, now)) continue;
+      const last = a.lastThreadId ? this.sessions.get(a.lastThreadId) : undefined;
+      if (last instanceof AcpSession && last.thread.activeTurn) continue; // tried again at the next look
+      await this.runAutomation(a.id).catch(() => {}); // the reason is kept with the automation
+    }
   }
 
   // ---- conversations of the Claude CLI ---------------------------------------------

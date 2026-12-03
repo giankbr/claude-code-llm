@@ -502,3 +502,12 @@ at once (the page lays them out as tabs).
 ## MCP servers per thread
 
 - `POST /api/thread/mcp { id, off: string[] }` → `{ ok: true }`. `off` holds the ids of the user's MCP servers this thread goes without; it replaces the list. `SessionMeta.mcpOff` reports it and it is stored with the thread. An agent gets its servers when it starts: an idle running agent is stopped at once and the next message starts it again in the same conversation; during a turn the change waits for the next start and the thread says so.
+
+## Automations
+
+A prompt an agent is given on a schedule, in a new thread each time. Kept in `<state dir>/automations.json`; the daemon looks twice a minute.
+
+- `Automation = { id, name, agent, cwd, prompt, schedule, enabled, createdAt, lastRunAt?, lastThreadId?, lastError? }`, `schedule = { kind: "interval", minutes }` (15 minutes to 7 days, counted from the last run) or `{ kind: "daily", at: "HH:MM" }` (local time, once a day; missed while the daemon was off, it runs when the daemon is back that day).
+- `GET /api/automations` → `{ automations }`. `POST /api/automations` with an automation adds it (no `id`) or changes it (with `id`); run records are the daemon's and cannot be set. At most 20.
+- `POST /api/automations/remove { id }` → `{ ok: true }`. `POST /api/automations/run { id }` → `SessionMeta` of the thread it started.
+- A run starts nothing while the automation's last thread is still in a turn. A run that cannot start (folder gone, agent missing) records `lastError`.

@@ -27,6 +27,10 @@ export type SessionMeta = {
   task?: { of: string; kind: "delegate" | "review" | "handoff"; role?: string; ask?: string; result?: string };
 };
 /** A session a role runs for a thread: shown inside that thread, not as a thread. */
+/** A prompt an agent is given on a schedule, in a new thread each time. */
+export type Schedule = { kind: "interval"; minutes: number } | { kind: "daily"; at: string };
+export type Automation = { id: string; name: string; agent: string; cwd: string; prompt: string; schedule: Schedule; enabled: boolean; createdAt: number; lastRunAt?: number; lastThreadId?: string; lastError?: string };
+
 /** A conversation of the Claude CLI on this machine that can be brought in as a thread. */
 export type ClaudeConversation = { sessionId: string; cwd: string; title: string; updatedAt: number; size: number; threadId?: string };
 
@@ -149,6 +153,10 @@ export const api = {
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
   fork: (id: string, model?: string) => req<SessionMeta>("POST", "/api/fork", { id, model }),
+  automations: () => req<{ automations: Automation[] }>("GET", "/api/automations"),
+  saveAutomation: (a: Partial<Automation>) => req<Automation>("POST", "/api/automations", a),
+  removeAutomation: (id: string) => req<{ ok: true }>("POST", "/api/automations/remove", { id }),
+  runAutomation: (id: string) => req<SessionMeta>("POST", "/api/automations/run", { id }),
   claudeHistory: () => req<{ conversations: ClaudeConversation[] }>("GET", "/api/history/claude"),
   importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),

@@ -319,6 +319,11 @@ export type Request =
   | { id: string; type: "limits"; refresh?: boolean }
   /** A second thread that starts from this one's conversation; the first goes on. */
   | { id: string; type: "fork"; sessionId: string; model?: string }
+  /** Scheduled prompts: list, add or change (no `id` adds), remove, and start one now. */
+  | { id: string; type: "automations" }
+  | { id: string; type: "automationSave"; automation: unknown }
+  | { id: string; type: "automationRemove"; automationId: string }
+  | { id: string; type: "automationRun"; automationId: string }
   /** Recent conversations of the Claude CLI on this machine. */
   | { id: string; type: "claudeHistory" }
   /** Bring one of them in as a thread. `sessionId` is the Claude CLI's id of the conversation. */

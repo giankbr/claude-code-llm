@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { ClaudeConversation, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { Automation, ClaudeConversation, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -140,6 +140,88 @@ function ImportSection({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+    </>
+  );
+}
+
+type AutoDraft = Omit<Automation, "createdAt" | "id"> & { id?: string };
+const EVERY: [number, string][] = [[30, "Every 30 minutes"], [60, "Every hour"], [180, "Every 3 hours"], [360, "Every 6 hours"], [720, "Every 12 hours"]];
+
+function AutomationCard({ auto, onSaved, onGone, onOpen, onCancel }: { auto: AutoDraft; onSaved: () => void; onGone?: () => void; onOpen: (id: string) => void; onCancel?: () => void }) {
+  const s = useStore();
+  const agents = s.agents.filter((a) => a.transport === "acp");
+  const [d, setD] = useState<AutoDraft>(auto);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  useEffect(() => { setD(auto); }, [auto]);
+  const isNew = !auto.id;
+  const dirty = isNew || JSON.stringify(d) !== JSON.stringify(auto);
+  const set = (p: Partial<AutoDraft>) => { setD((v) => ({ ...v, ...p })); setErr(""); };
+  const fail = (e: unknown, what: string) => setErr(e instanceof Error ? e.message : what);
+  const save = (patch: Partial<AutoDraft> = {}) => {
+    setBusy("save");
+    api.saveAutomation({ ...d, ...patch }).then(onSaved, (e) => fail(e, "Could not save it.")).finally(() => setBusy(""));
+  };
+  const run = () => {
+    setBusy("run");
+    api.runAutomation(auto.id!).then((m) => { s.reload(); onSaved(); onOpen(m.id); }, (e) => { fail(e, "Could not start it."); onSaved(); }).finally(() => setBusy(""));
+  };
+  const when = d.schedule.kind === "daily" ? "daily" : String(d.schedule.minutes);
+  const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  return (
+    <div className="rolecard">
+      <div className="rolecard-r"><span className="k">Name</span><input className="field" value={d.name} maxLength={80} placeholder="Morning test run" onChange={(e) => set({ name: e.target.value })} /></div>
+      <div className="rolecard-r"><span className="k">Agent</span>
+        <select className="sselect" value={d.agent} onChange={(e) => set({ agent: e.target.value })}>
+          {!agents.some((a) => a.id === d.agent) && <option value={d.agent}>{d.agent || "Choose an agent"}</option>}
+          {agents.map((a) => <option key={a.id} value={a.id}>{a.name}{a.detail ? ` (${a.detail})` : ""}{a.available ? "" : " (needs setup)"}</option>)}
+        </select>
+      </div>
+      <div className="rolecard-r"><span className="k">Folder</span><input className="field" value={d.cwd} maxLength={1000} placeholder="/Users/you/project" onChange={(e) => set({ cwd: e.target.value })} /></div>
+      <div className="rolecard-r" style={{ alignItems: "flex-start" }}><span className="k" style={{ paddingTop: 7 }}>Prompt</span><textarea value={d.prompt} maxLength={20000} placeholder="What the agent should do each time, for example: run the tests and fix what fails." onChange={(e) => set({ prompt: e.target.value })} /></div>
+      <div className="rolecard-r"><span className="k">When</span>
+        <select className="sselect" value={when} onChange={(e) => set({ schedule: e.target.value === "daily" ? { kind: "daily", at: d.schedule.kind === "daily" ? d.schedule.at : "09:00" } : { kind: "interval", minutes: Number(e.target.value) } })}>
+          {EVERY.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+          {d.schedule.kind === "interval" && !EVERY.some(([m]) => m === (d.schedule as { minutes: number }).minutes) && <option value={d.schedule.minutes}>Every {d.schedule.minutes} minutes</option>}
+          <option value="daily">Every day at</option>
+        </select>
+        {d.schedule.kind === "daily" && <input className="field" type="time" style={{ width: 110, flex: "none" }} value={d.schedule.at} onChange={(e) => e.target.value && set({ schedule: { kind: "daily", at: e.target.value } })} />}
+      </div>
+      {err && <p className="bad">{err}</p>}
+      {!err && auto.lastError && <p className="bad">Last try: {auto.lastError}</p>}
+      <div className="rolecard-f">
+        {!isNew && <code>{auto.enabled ? "On" : "Off"}{auto.lastRunAt ? ` · last run ${ago(auto.lastRunAt)}` : " · not run yet"}</code>}
+        {!isNew && auto.lastThreadId && s.sessions.some((m) => m.id === auto.lastThreadId) && <button className="linkbtn" onClick={() => onOpen(auto.lastThreadId!)}>Open last thread</button>}
+        <span className="sp" />
+        {onCancel && <button className="btn sm" onClick={onCancel}>Cancel</button>}
+        {!isNew && <button className="btn sm" disabled={!!busy} onClick={() => save({ enabled: !auto.enabled })}>{auto.enabled ? "Turn off" : "Turn on"}</button>}
+        {!isNew && <button className="btn sm" disabled={!!busy || dirty} title={dirty ? "Save first" : "Start a thread with this prompt now"} onClick={run}>{busy === "run" ? "Starting…" : "Run now"}</button>}
+        {onGone && <button className="btn sm" disabled={!!busy} onClick={() => api.removeAutomation(auto.id!).then(onGone, (e) => fail(e, "Could not delete it."))}>Delete</button>}
+        <button className="btn sm" disabled={!dirty || !!busy || !d.agent || !d.cwd.trim() || !d.prompt.trim()} onClick={() => save()}>{busy === "save" ? "Saving…" : isNew ? "Add" : "Save"}</button>
+      </div>
+    </div>
+  );
+}
+
+// Prompts an agent is given on a schedule. Each run is a new thread.
+function AutomationsSection({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const [list, setList] = useState<Automation[] | null>(null);
+  const [err, setErr] = useState("");
+  const [adding, setAdding] = useState(false);
+  const load = useCallback(() => { api.automations().then((r) => { setList(r.automations); setErr(""); }, (e) => setErr(e instanceof Error ? e.message : "Could not read the automations.")); }, []);
+  useEffect(() => { load(); }, [load]);
+  const open = (id: string) => { s.openSession(id); onClose(); };
+  const first = s.agents.find((a) => a.transport === "acp" && a.available)?.id ?? "";
+  return (
+    <>
+      <p className="rolehint" style={{ marginTop: 0 }}>An automation gives an agent the same prompt on a schedule, each time in a new thread. It runs while the background service runs, even with this window closed. Every run uses your plan limits like a message you send, so keep the prompt narrow and the schedule slow.</p>
+      {err && <div className="notice" style={{ padding: 10 }}>{err.includes("Unknown request") ? "The background service is older than this window. Restart it from Usage, then come back." : err}</div>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {(list ?? []).map((a) => <AutomationCard key={a.id} auto={a} onSaved={load} onGone={load} onOpen={open} />)}
+        {adding && <AutomationCard auto={{ name: "", agent: first, cwd: "", prompt: "", schedule: { kind: "daily", at: "09:00" }, enabled: true }} onSaved={() => { setAdding(false); load(); }} onOpen={open} onCancel={() => setAdding(false)} />}
+      </div>
+      {list && !adding && <button className="btn sm" style={{ marginTop: 12 }} disabled={list.length >= 20} onClick={() => setAdding(true)}>Add automation</button>}
     </>
   );
 }
@@ -727,7 +809,7 @@ function UsageSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "skills" | "notifications" | "mcp";
+type Section = "appearance" | "chat" | "terminal" | "agents" | "usage" | "import" | "automations" | "skills" | "notifications" | "mcp";
 const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "chat", label: "Chat", icon: "chat" },
@@ -735,6 +817,7 @@ const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
   { id: "agents", label: "Agents", icon: "spark" },
   { id: "usage", label: "Usage", icon: "history" },
   { id: "import", label: "Import", icon: "chat" },
+  { id: "automations", label: "Automations", icon: "history" },
   { id: "skills", label: "Skills", icon: "file" },
   { id: "notifications", label: "Notifications", icon: "bell" },
   { id: "mcp", label: "MCP servers", icon: "server" },
@@ -809,6 +892,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
             {sec === "agents" && <AgentsSection />}
             {sec === "usage" && <UsageSection />}
             {sec === "import" && <ImportSection onClose={onClose} />}
+            {sec === "automations" && <AutomationsSection onClose={onClose} />}
             {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
               <>
