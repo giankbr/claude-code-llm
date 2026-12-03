@@ -39,7 +39,7 @@ export function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick:
   );
 }
 
-export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean, images?: PromptImage[]) => void }) {
+export function Launch({ agents, defaultAgent, plan, onPlan, onSend }: { agents: AgentInfo[]; defaultAgent?: string; plan: boolean; onPlan: (v: boolean) => void; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean, images?: PromptImage[]) => void }) {
   const [agent, setAgent] = useState("");
   const [cwd, setCwd] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
@@ -68,6 +68,8 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
           onPickFolder={() => setPicking(true)}
           worktree={worktree}
           onWorktree={setWorktree}
+          plan={plan}
+          onPlan={onPlan}
           onSend={(text, _files, images) => agent && onSend(text, agent, cwd, worktree, images)}
         />
       </div>

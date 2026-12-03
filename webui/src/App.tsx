@@ -15,6 +15,7 @@ import type { PanelTab } from "./DetailsPanel";
 import { TerminalDrawer } from "./TerminalDrawer";
 import { Shortcuts } from "./Shortcuts";
 import { SearchOverlay, type Command } from "./Search";
+import { isPlanAsk, stripPlanAsk } from "./plan";
 import "./styles.css";
 
 function rel(ts?: number) {
@@ -274,8 +275,21 @@ function Main() {
   const picked = tab?.sessionId ? roleBy[tab.sessionId] : undefined;
   const role = isTask || !roles.length ? "main" : picked && (picked === "main" || picked === "auto" || roles.some((r) => r.id === picked)) ? picked : s.settings?.team?.auto ? "auto" : "main";
   const tasks = useMemo(() => (tab?.sessionId ? s.sessions.filter((m) => isRoleTask(m) && m.task!.of === tab.sessionId) : []), [s.sessions, tab?.sessionId]);
-  const recall = useMemo(() => (data?.items ?? []).flatMap((it) => (it.kind === "message" && it.role === "user" && it.text.trim() ? [it.text] : [])), [data?.items]);
-
+  const recall = useMemo(() => (data?.items ?? []).flatMap((it) => (it.kind === "message" && it.role === "user" && it.text.trim() ? [stripPlanAsk(it.text)] : [])).filter(Boolean), [data?.items]);
+  const [planBy, setPlanBy] = useState<Record<string, boolean>>({});
+  const planKey = tab ? tab.sessionId ?? tab.key : "";
+  const planDefault = useMemo(() => {
+    const queued = data?.state.queued ?? [];
+    if (queued.length) return isPlanAsk(queued[queued.length - 1]!.text);
+    const items = data?.items ?? [];
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i]!;
+      if (it.kind === "message" && it.role === "user") return isPlanAsk(it.text);
+    }
+    return false;
+  }, [data?.items, data?.state.queued]);
+  const plan = !isTask && (planBy[planKey] ?? (tab?.sessionId ? planDefault : false));
+  const setPlan = (v: boolean) => planKey && setPlanBy((prev) => ({ ...prev, [planKey]: v }));
   const [moving, setMoving] = useState(false);
   const moveFolder = async (cwd: string) => {
     setMoving(false);
@@ -306,6 +320,7 @@ function Main() {
   const inThread = !!tab?.sessionId && !!meta && !isTask;
   const commands: Command[] = [
     { label: "New thread", hint: mod + "N", run: s.newTab },
+    ...(tab && !isTask ? [{ label: plan ? "Turn off Plan first" : "Turn on Plan first", hint: "Plan, then build in a fresh thread", run: () => { setPlan(!plan); s.toast(plan ? "Plan first is off." : "Plan first is on. The agent plans and edits nothing."); } }] : []),
     ...(inThread ? [
       { label: "Fork this thread", hint: "Try another direction", run: () => void fork() },
       { label: "Move this thread to another folder", run: () => setMoving(true) },
@@ -351,7 +366,9 @@ function Main() {
             <Launch
               agents={s.agents}
               defaultAgent={s.settings?.defaultAgent}
-              onSend={(text, agent, cwd, worktree, images) => s.send(tab, { agent, cwd, text, worktree, images })}
+              plan={plan}
+              onPlan={setPlan}
+              onSend={(text, agent, cwd, worktree, images) => s.send(tab, { agent, cwd, text, worktree, images, plan })}
             />
             {term && <TerminalDrawer key="home" onClose={() => setTerm(false)} />}
           </>
@@ -375,7 +392,9 @@ function Main() {
               roles={isTask ? undefined : roles}
               role={role}
               onRole={(r) => tab.sessionId && setRoleBy((prev) => ({ ...prev, [tab.sessionId!]: r }))}
-              onSend={(text, files, images) => s.send(tab, { agent: meta?.agent || "", text, files, images, role: role === "main" ? undefined : role })}
+              plan={plan}
+              onPlan={isTask ? undefined : setPlan}
+              onSend={(text, files, images) => s.send(tab, { agent: meta?.agent || "", text, files, images, role: role === "main" ? undefined : role, plan })}
               onStop={() => tab.sessionId && api.cancel(tab.sessionId)}
             />
           </>

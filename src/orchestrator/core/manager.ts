@@ -15,6 +15,7 @@ import os from "node:os";
 import { parseLimits } from "./limits.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, lastUserText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 import { CHECK_ROUNDS, CHECK_TIMEOUT_MS, checkFixPrompt, detectCheck, formatCommand, outputTail, runCommand } from "../checks.ts";
+import { buildPrompt, planAt, specOf } from "./plan.ts";
 import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
 import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
@@ -650,7 +651,7 @@ export class SessionManager {
     );
     if (busy) return;
     cycle.reviewed = true;
-    this.delegate(session.id, roleId, reviewTask(cycle.paths), undefined, "review").catch((err) => {
+    this.delegate(session.id, roleId, reviewTask(cycle.paths, specOf(session.thread.items)), undefined, "review").catch((err) => {
       session.thread.notice("info", `The review did not start: ${err instanceof Error ? err.message : err}`);
     });
   }
@@ -845,5 +846,22 @@ export class SessionManager {
 
   presetNames(): string[] {
     return Object.keys(PRESETS);
+  }
+
+  async buildPlan(id: string, itemId: unknown, model?: unknown): Promise<AcpSession> {
+    const old = this.acp(id);
+    if (old.task && old.task.kind !== "handoff") throw new Error("Build from the thread this session works for");
+    if (typeof itemId !== "string" || !itemId) throw new Error("No message given");
+    const { plan, ask } = planAt(old.thread.items, itemId);
+    const meta = old.meta();
+    const name = meta.title || meta.name;
+    const next = await this.spawnAcp(
+      { agent: old.agent, cwd: old.cwd, git: old.git, name: name ? `Build: ${name}`.slice(0, NAME_MAX) : "Build from plan", prompt: buildPrompt(plan, ask), transport: "acp" },
+      { model: typeof model === "string" && model ? model : undefined }
+    );
+    next.thread.notice("info", `Building the plan from ${old.id} in a fresh thread.`);
+    this.adopt(next);
+    old.thread.notice("info", `Building this plan in ${next.id}.`);
+    return next;
   }
 }

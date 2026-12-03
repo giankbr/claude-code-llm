@@ -36,6 +36,8 @@ export function Composer(props: {
   onPickFolder?: () => void;
   worktree?: boolean;
   onWorktree?: (v: boolean) => void;
+  plan?: boolean;
+  onPlan?: (v: boolean) => void;
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
@@ -256,7 +258,7 @@ export function Composer(props: {
               onKeyDown={onKey}
               onKeyUp={syncMention}
               onClick={syncMention}
-              placeholder={props.mode === "launch" ? "Ask anything…  The first message starts the thread" : (roles.length ? "Ask anything…  (@role to delegate, @ for files)" : "Ask anything…  (/ for commands, @ for files)")}
+              placeholder={props.plan ? "Describe the change. The agent plans it first and edits nothing." : props.mode === "launch" ?"Ask anything…  The first message starts the thread" : (roles.length ? "Ask anything…  (@role to delegate, @ for files)" : "Ask anything…  (/ for commands, @ for files)")}
               rows={props.mode === "launch" ? 3 : 1}
               name="composer"
               autoComplete="off"
@@ -320,6 +322,11 @@ export function Composer(props: {
               </>
             )}
             <div className="sp" />
+            {props.onPlan && (
+              <button className={"mbtn" + (props.plan ? " on" : "")} aria-pressed={!!props.plan} onClick={() => props.onPlan!(!props.plan)} title="The agent writes a plan with acceptance criteria and edits nothing. Build it in a fresh thread when it looks right.">
+                <Icon.plan /> Plan first
+              </button>
+            )}
             {props.mode === "launch" && (
               <>
                 {props.onWorktree && (

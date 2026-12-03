@@ -228,6 +228,7 @@ export type Request =
   | { id: string; type: "handoff"; sessionId: string; agent: string;  model?: string;  cwd?: string }
   | { id: string; type: "limits"; refresh?: boolean }
   | { id: string; type: "fork"; sessionId: string; model?: string; upTo?: string }
+  | { id: string; type: "buildPlan"; sessionId: string; itemId: string; model?: string }
   | { id: string; type: "automations" }
   | { id: string; type: "automationSave"; automation: unknown }
   | { id: string; type: "automationRemove"; automationId: string }

@@ -193,6 +193,9 @@ class Daemon {
       case "fork":
         return ok((await this.manager.fork(req.sessionId, req.model, req.upTo)).meta());
 
+      case "buildPlan":
+        return ok((await this.manager.buildPlan(req.sessionId, req.itemId, req.model)).meta());
+
       case "terminal":
         return ok(this.manager.terminal(String(req.sessionId)).meta());
 

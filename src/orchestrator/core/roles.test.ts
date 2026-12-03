@@ -154,3 +154,8 @@ test("the handoff transcript keeps the newest talk, full user words and the last
   expect(cut.startsWith("…")).toBe(true);
   expect(cut).toContain("m59 ");
 });
+
+test("the review task carries the plan when the thread builds one", () => {
+  expect(reviewTask(["a.ts"], "Acceptance criteria:\n- [ ] it works")).toContain("acceptance criterion");
+  expect(reviewTask(["a.ts"])).not.toContain("acceptance criterion");
+});

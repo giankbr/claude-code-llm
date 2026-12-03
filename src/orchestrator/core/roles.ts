@@ -126,12 +126,13 @@ export function handoffPreface(fromAgent: string, items: readonly ThreadItem[], 
   ].join("\n\n");
 }
 
-export function reviewTask(paths: readonly string[]): string {
+export function reviewTask(paths: readonly string[], spec?: string): string {
   const list = paths.slice(0, 40).map((p) => `- ${p}`).join("\n");
   const more = paths.length > 40 ? `\n- and ${paths.length - 40} more` : "";
   return [
     "Review the changes the main agent just made in this folder. Do not change any file.",
     `Changed files:\n${list}${more}`,
+    ...(spec ? [`The plan this work follows. Also report any acceptance criterion it does not meet:\n\n${spec.length > 6000 ? spec.slice(0, 6000) + " …" : spec}`] : []),
     "Review only the diff of these files: run git diff on them, and read a new file whole. Report only problems that affect correctness, security or data loss. Skip style, naming, formatting and suggestions.",
     "Write one finding per line, starting with its level in brackets, then the file and what is wrong. For example:\n[high] src/auth.ts: the token is never checked for expiry\nUse [high] for a bug, crash, security hole or data loss in normal use, [medium] for a case that can really happen, [low] for an unlikely edge case.",
     'When there is nothing to report, answer exactly "No issues found."',
