@@ -175,6 +175,8 @@ export function claudeProfiles(text: string, home: string, taken: ReadonlySet<st
 }
 
 function profileEntries(taken: ReadonlySet<string>): Entry[] {
+  // `MAESTRO_CLAUDE_PROFILES=off` keeps the catalog independent of this machine's shell files (tests).
+  if (process.env.MAESTRO_CLAUDE_PROFILES === "off") return [];
   const home = os.homedir();
   let text = "";
   for (const name of SHELL_FILES) {

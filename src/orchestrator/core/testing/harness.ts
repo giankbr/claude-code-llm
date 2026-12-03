@@ -49,7 +49,8 @@ export function testEnv(dir: string, extra: Record<string, string> = {}): NodeJS
   return {
     ...process.env,
     SHELL: "/bin/sh",
-    MAESTRO_ACP_AGENTS: AGENTS,
+    MAESTRO_CLAUDE_PROFILES: "off",
+        MAESTRO_ACP_AGENTS: AGENTS,
     MAESTRO_NOTIFY_LOG: path.join(dir, "notify.log"),
     MAESTRO_NOTIFY_MIN_TURN_MS: "200",
     ...extra,

@@ -49,7 +49,7 @@ class TestDaemon {
   async start(env: Record<string, string> = {}, agent: { command: string; args: string[] } = { command: "node", args: [FAKE] }): Promise<void> {
     const proc = spawn("node", [DAEMON], {
       stdio: "ignore",
-      env: { ...process.env, ...env, MAESTRO_DIR: this.dir, MAESTRO_NOTIFY: "off", MAESTRO_ACP_AGENTS: JSON.stringify({ fake: { ...agent, name: "Fake" } }) },
+      env: { ...process.env, ...env, MAESTRO_DIR: this.dir, MAESTRO_NOTIFY: "off", MAESTRO_CLAUDE_PROFILES: "off", MAESTRO_ACP_AGENTS: JSON.stringify({ fake: { ...agent, name: "Fake" } }) },
     });
     this.proc = proc;
     const sockPath = path.join(this.dir, "daemon.sock");
