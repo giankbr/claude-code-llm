@@ -71,7 +71,12 @@ export function Thread({ sessionId, data, meta }: { sessionId: string; data: Thr
           <div className="exited"><Icon.power /> {(meta?.agent || "agent")} is not running. Send a message to start it again.</div>
         )}
         {data?.state.queued.map((q) => (
-          <div className="msg user" key={q.id}><div className="bubble dim" title="Queued">{q.text}</div></div>
+          <div className="msg user" key={q.id}>
+            <div className="bubble dim queued" title="Queued — click ✕ to remove">
+              {q.text}
+              <button className="unqueue" title="Remove from queue" onClick={() => api.unqueue(sessionId, q.id)}><Icon.x /></button>
+            </div>
+          </div>
         ))}
       </div>
     </div>

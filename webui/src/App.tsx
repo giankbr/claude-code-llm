@@ -198,7 +198,7 @@ function Main() {
           <Launch
             agents={s.agents}
             defaultAgent={s.settings?.defaultAgent}
-            onSend={(text, agent, cwd) => s.send(tab, { agent, cwd, text })}
+            onSend={(text, agent, cwd, worktree) => s.send(tab, { agent, cwd, text, worktree })}
           />
         ) : tab ? (
           <>

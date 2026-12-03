@@ -39,10 +39,11 @@ function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick: (path:
   );
 }
 
-export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string) => void }) {
+export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; defaultAgent?: string; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean) => void }) {
   const [agent, setAgent] = useState("");
   const [cwd, setCwd] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
+  const [worktree, setWorktree] = useState(false);
 
   useEffect(() => {
     if (agent) return;
@@ -65,7 +66,9 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
           folderLabel={cwd ? basename(cwd) : "Home folder"}
           onHome={() => setCwd(undefined)}
           onPickFolder={() => setPicking(true)}
-          onSend={(text) => agent && onSend(text, agent, cwd)}
+          worktree={worktree}
+          onWorktree={setWorktree}
+          onSend={(text) => agent && onSend(text, agent, cwd, worktree)}
         />
       </div>
       {picking && <FolderPicker onClose={() => setPicking(false)} onPick={(p) => { setCwd(p); setPicking(false); }} />}

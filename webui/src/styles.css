@@ -138,6 +138,10 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .msg { display: flex; flex-direction: column; gap: 6px; }
 .msg.user { align-items: flex-end; }
 .bubble { background: var(--muted); border-radius: 16px; padding: 9px 15px; max-width: 80%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.queued { position: relative; padding-right: 30px; opacity: .72; border: 1px dashed var(--border); background: transparent; }
+.bubble.queued .unqueue { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--mfg); cursor: pointer; }
+.bubble.queued .unqueue:hover { background: var(--muted); color: var(--destructive); }
+.bubble.queued .unqueue svg { width: 12px; height: 12px; }
 .msg .md { max-width: 100%; }
 .md { line-height: 1.6; overflow-wrap: anywhere; }
 .md p { margin: 0 0 10px; } .md p:last-child { margin: 0; }

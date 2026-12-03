@@ -19,6 +19,8 @@ export function Composer(props: {
   folderLabel?: string;
   onHome?: () => void;
   onPickFolder?: () => void;
+  worktree?: boolean;
+  onWorktree?: (v: boolean) => void;
   state?: ThreadState;
   sessionId?: string | null;
   exited?: boolean;
@@ -137,6 +139,11 @@ export function Composer(props: {
           <div className="sp" />
           <button className="mbtn" onClick={props.onHome}>Home folder</button>
           <button className="mbtn" onClick={props.onPickFolder}><Icon.folder /> Choose folder</button>
+          {props.onWorktree && (
+            <button className={"mbtn" + (props.worktree ? " on" : "")} onClick={() => props.onWorktree!(!props.worktree)} title="Start in a fresh git worktree">
+              <Icon.branch /> Worktree
+            </button>
+          )}
         </div>
       )}
     </div>
