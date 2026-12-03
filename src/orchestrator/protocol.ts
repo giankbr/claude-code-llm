@@ -174,6 +174,24 @@ export type Settings = {
   accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
+  /** Look-and-feel choices of the GUI. Every key is optional; an absent key means the default. */
+  ui?: UiPrefs;
+};
+
+/** GUI preferences. The daemon only stores and validates them; the page gives them meaning. */
+export type UiPrefs = {
+  /** Status bar fill: the slate slab (default) or the same neutral as the page. */
+  statusBar?: "slate" | "neutral";
+  /** The user's message bubble: tinted with the accent (default) or plain grey. */
+  bubble?: "accent" | "neutral";
+  /** Width of the chat column. Default "normal". */
+  chatWidth?: "narrow" | "normal" | "wide";
+  /** Terminal font size in px, 10 to 18. Default 12.5. */
+  termFontSize?: number;
+  /** What sends a message: Enter (default) or Cmd/Ctrl+Enter. */
+  sendKey?: "enter" | "mod-enter";
+  /** Show the starter cards on the new-thread screen. Default true. */
+  suggestions?: boolean;
 };
 
 /** A page reports whether it is in front and which thread it shows; valid for 20 seconds. */

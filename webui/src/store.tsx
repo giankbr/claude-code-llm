@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "./api";
-import type { AgentInfo, SessionMeta, Settings, ThreadItem, ThreadState } from "./api";
+import { uiPrefs } from "./api";
+import type { AgentInfo, SessionMeta, Settings, ThreadItem, ThreadState, UiPrefs } from "./api";
 
 export type Tab = { key: string; sessionId: string | null };
 
@@ -27,6 +28,8 @@ type Store = {
   send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[] }) => Promise<void>;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
+  /** Change some GUI preferences, keeping the rest. */
+  saveUi: (p: UiPrefs) => Promise<void>;
   saveServers: (list: Settings["mcpServers"]) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
 };
@@ -38,13 +41,19 @@ export const useStore = () => {
   return s;
 };
 
-function applyLook(s: Pick<Settings, "theme" | "textSize"> & { accent?: string }) {
+const CHAT_WIDTH = { narrow: "680px", normal: "768px", wide: "920px" } as const;
+
+function applyLook(s: Settings) {
   const r = document.documentElement;
   r.dataset.theme = s.theme === "light" ? "light" : "dark";
   const px = s.textSize === "small" ? "13px" : s.textSize === "large" ? "15px" : "14px";
   r.style.setProperty("--read", px);
   if (s.accent) r.style.setProperty("--accent", s.accent);
   else r.style.removeProperty("--accent");
+  const ui = uiPrefs(s);
+  r.dataset.sbar = ui.statusBar;
+  r.dataset.bubble = ui.bubble;
+  r.style.setProperty("--chat", CHAT_WIDTH[ui.chatWidth]);
 }
 
 let tabSeq = 1;
@@ -167,6 +176,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch { /* keep the optimistic value */ }
   }, []);
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const saveUi = useCallback((p: UiPrefs) => saveSettings({ ui: { ...(settingsRef.current?.ui ?? {}), ...p } }), [saveSettings]);
+
   // Throws on a rejected value so the MCP editor can show the server's message.
   const saveServers = useCallback(async (list: Settings["mcpServers"]) => {
     const s = await api.saveSettings({ mcpServers: list });
@@ -191,8 +204,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(() => ({
     agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
-    thread: (id) => threads[id], send, reload, saveSettings, saveServers, removeSession,
-  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
+    thread: (id) => threads[id], send, reload, saveSettings, saveUi, saveServers, removeSession,
+  }), [saveUi, agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers, removeSession]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

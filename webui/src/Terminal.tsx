@@ -1,7 +1,8 @@
 // A real terminal (xterm.js) bound to one PTY session, streamed over SSE.
 // xterm and the fit addon are the browser builds the server vendors at /vendor.
 import { useEffect, useRef } from "react";
-import { api } from "./api";
+import { api, uiPrefs } from "./api";
+import { useStore } from "./store";
 
 declare global {
   interface Window { Terminal?: any; FitAddon?: any; }
@@ -39,6 +40,16 @@ function theme() {
 export function Terminal({ id, active }: { id: string; active: boolean }) {
   const mount = useRef<HTMLDivElement>(null);
   const state = useRef<{ term?: any; fit?: any; es?: EventSource; ro?: ResizeObserver }>({});
+  const fontSize = uiPrefs(useStore().settings).termFontSize;
+  const fontSizeRef = useRef(fontSize);
+  fontSizeRef.current = fontSize;
+  // A changed size applies to the running terminal, then the grid is refitted.
+  useEffect(() => {
+    const { term, fit } = state.current;
+    if (!term || term.options.fontSize === fontSize) return;
+    term.options.fontSize = fontSize;
+    try { fit?.fit(); } catch { /* not visible */ }
+  }, [fontSize]);
 
   useEffect(() => {
     let dead = false;
@@ -46,7 +57,7 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
     const fonts = Promise.all([document.fonts.load('12.5px "Paper Mono"'), document.fonts.load('12.5px "Symbols Nerd Font Mono"', "")]).catch(() => {});
     Promise.all([loadXterm(), fonts]).then(() => {
       if (dead || !mount.current) return;
-      const term = new window.Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--fmono").trim() || "monospace", fontSize: 12.5, lineHeight: 1.1, cursorBlink: true, scrollback: 4000, theme: theme(), allowProposedApi: true });
+      const term = new window.Terminal({ fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--fmono").trim() || "monospace", fontSize: fontSizeRef.current, lineHeight: 1.1, cursorBlink: true, scrollback: 4000, theme: theme(), allowProposedApi: true });
       const fit = new window.FitAddon.FitAddon();
       term.loadAddon(fit);
       term.open(mount.current);

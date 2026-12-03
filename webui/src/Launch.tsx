@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, uiPrefs } from "./api";
+import { useStore } from "./store";
 import type { AgentInfo } from "./api";
 import { Composer } from "./Composer";
 import { Mark, Icon, useOutside } from "./ui";
@@ -52,6 +53,7 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
   const [picking, setPicking] = useState(false);
   const [worktree, setWorktree] = useState(false);
   const [preset, setPreset] = useState<{ text: string; n: number } | undefined>(undefined);
+  const showCards = uiPrefs(useStore().settings).suggestions;
 
   useEffect(() => {
     if (agent) return;
@@ -79,14 +81,14 @@ export function Launch({ agents, defaultAgent, onSend }: { agents: AgentInfo[]; 
           preset={preset}
           onSend={(text) => agent && onSend(text, agent, cwd, worktree)}
         />
-        <div className="sugg">
+        {showCards && <div className="sugg">
           {SUGGESTIONS.map((g) => (
             <button key={g.title} onClick={() => setPreset({ text: g.prompt, n: Date.now() })}>
               <b>{g.title}</b>
               <span>{g.desc}</span>
             </button>
           ))}
-        </div>
+        </div>}
       </div>
       {picking && <FolderPicker onClose={() => setPicking(false)} onPick={(p) => { setCwd(p); setPicking(false); }} />}
     </div>

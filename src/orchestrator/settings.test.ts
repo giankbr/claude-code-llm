@@ -114,6 +114,23 @@ describe("SettingsStore", () => {
     expect(bad({ accent: "red" })).toContain("accent");
   });
 
+  test("ui: keys merge one by one, null resets a key, and bad values are refused by name", () => {
+    const a = mergeSettings(defaultSettings(), { ui: { statusBar: "neutral", termFontSize: 13.2 } });
+    expect(a.ui).toEqual({ statusBar: "neutral", termFontSize: 13 });
+    const b = mergeSettings(a, { ui: { bubble: "neutral", suggestions: false } });
+    expect(b.ui).toEqual({ statusBar: "neutral", termFontSize: 13, bubble: "neutral", suggestions: false });
+    expect(mergeSettings(b, { theme: "light" }).ui).toEqual(b.ui); // carried forward
+    expect(mergeSettings(b, { ui: { statusBar: null } }).ui?.statusBar).toBeUndefined();
+    expect(mergeSettings(a, { ui: { statusBar: null, termFontSize: null } }).ui).toBeUndefined();
+    expect(mergeSettings(b, { ui: null }).ui).toBeUndefined();
+    expect(mergeSettings(defaultSettings(), { ui: { unknown: 1 } }).ui).toBeUndefined();
+    expect(bad({ ui: { statusBar: "pink" } })).toContain("ui.statusBar");
+    expect(bad({ ui: { termFontSize: 40 } })).toContain("ui.termFontSize");
+    expect(bad({ ui: { sendKey: "tab" } })).toContain("ui.sendKey");
+    expect(bad({ ui: { suggestions: "yes" } })).toContain("ui.suggestions");
+    expect(bad({ ui: [] })).toContain("ui");
+  });
+
   test("a bad change is refused and nothing is written", async () => {
     const file = path.join(tmp, "b.json");
     const store = new SettingsStore(file, () => {});

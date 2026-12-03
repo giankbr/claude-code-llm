@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { uiPrefs } from "./api";
 import type { McpServer, Settings } from "./api";
 import { useStore } from "./store";
 import { Icon, useOutside } from "./ui";
@@ -102,39 +103,100 @@ function McpSection() {
   );
 }
 
+function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="srow">
+      <div className="srow-t"><b>{title}</b>{hint && <span>{hint}</span>}</div>
+      <div className="srow-c">{children}</div>
+    </div>
+  );
+}
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button role="switch" aria-checked={on} aria-label={label} className={"toggle" + (on ? " on" : "")} onClick={() => onChange(!on)}><i /></button>;
+}
+
+type Section = "appearance" | "chat" | "terminal" | "agents" | "notifications" | "mcp";
+const SECTIONS: { id: Section; label: string; icon: keyof typeof Icon }[] = [
+  { id: "appearance", label: "Appearance", icon: "palette" },
+  { id: "chat", label: "Chat", icon: "chat" },
+  { id: "terminal", label: "Terminal", icon: "terminal" },
+  { id: "agents", label: "Agents", icon: "spark" },
+  { id: "notifications", label: "Notifications", icon: "bell" },
+  { id: "mcp", label: "MCP servers", icon: "server" },
+];
+
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const s = useStore();
   const ref = useOutside(onClose);
+  const [sec, setSec] = useState<Section>("appearance");
   const st = s.settings;
   if (!st) return null;
+  const ui = uiPrefs(st);
+  const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl";
   return (
     <div className="scrim" style={{ zIndex: 70, display: "grid", placeItems: "center", background: "rgba(0,0,0,.45)" }}>
-      <div ref={ref} style={{ width: 500, maxHeight: "82vh", background: "var(--popover)", border: "1px solid var(--popover-edge)", borderRadius: 12, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-        <div style={{ padding: "13px 16px", borderBottom: "1px solid var(--border)", fontWeight: 600 }}>Settings</div>
-        <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 20, overflow: "auto" }}>
-          <div><Label>Theme</Label><Seg val={st.theme} opts={[["dark", "Dark"], ["light", "Light"]]} onPick={(v) => s.saveSettings({ theme: v as "dark" | "light" })} /></div>
-          <div>
-            <Label>Accent</Label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {ACCENTS.map((c) => (
-                <button key={c} onClick={() => s.saveSettings({ accent: c })} title={c}
-                  style={{ width: 26, height: 26, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#0d74ce") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
-              ))}
-            </div>
+      <div ref={ref} className="settings">
+        <nav className="settings-nav">
+          <div className="settings-h">Settings</div>
+          {SECTIONS.map((x) => {
+            const I = Icon[x.icon];
+            return <button key={x.id} className={x.id === sec ? "on" : ""} onClick={() => setSec(x.id)}><I /> {x.label}</button>;
+          })}
+        </nav>
+        <div className="settings-body">
+          <div className="settings-top">
+            <b>{SECTIONS.find((x) => x.id === sec)!.label}</b>
+            <button className="iconbtn" onClick={onClose} title="Close"><Icon.x /></button>
           </div>
-          <div><Label>Text size</Label><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></div>
-          <div>
-            <Label>Notifications</Label>
-            <div style={{ display: "flex", gap: 16 }}>
-              <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={st.notify.needsYou} onChange={(e) => s.saveSettings({ notify: { ...st.notify, needsYou: e.target.checked } })} /> Needs you</label>
-              <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={st.notify.done} onChange={(e) => s.saveSettings({ notify: { ...st.notify, done: e.target.checked } })} /> Finished</label>
-            </div>
+          <div className="settings-scroll">
+            {sec === "appearance" && (
+              <>
+                <Row title="Theme"><Seg val={st.theme} opts={[["dark", "Dark"], ["light", "Light"]]} onPick={(v) => s.saveSettings({ theme: v as "dark" | "light" })} /></Row>
+                <Row title="Accent" hint="Send button, links and the tinted message bubble.">
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    {ACCENTS.map((c) => (
+                      <button key={c} onClick={() => s.saveSettings({ accent: c })} title={c}
+                        style={{ width: 24, height: 24, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#0d74ce") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
+                    ))}
+                  </div>
+                </Row>
+                <Row title="Text size"><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></Row>
+                <Row title="Status bar" hint="The bar under the chat."><Seg val={ui.statusBar} opts={[["slate", "Slate"], ["neutral", "Neutral"]]} onPick={(v) => s.saveUi({ statusBar: v as "slate" | "neutral" })} /></Row>
+                <Row title="Your messages" hint="Colour of the bubble around what you send."><Seg val={ui.bubble} opts={[["accent", "Accent tint"], ["neutral", "Grey"]]} onPick={(v) => s.saveUi({ bubble: v as "accent" | "neutral" })} /></Row>
+              </>
+            )}
+            {sec === "chat" && (
+              <>
+                <Row title="Chat width" hint="How wide the conversation column is."><Seg val={ui.chatWidth} opts={[["narrow", "Narrow"], ["normal", "Normal"], ["wide", "Wide"]]} onPick={(v) => s.saveUi({ chatWidth: v as "narrow" | "normal" | "wide" })} /></Row>
+                <Row title="Send with" hint={ui.sendKey === "enter" ? "Shift+Enter starts a new line." : "Enter starts a new line."}><Seg val={ui.sendKey} opts={[["enter", "Enter"], ["mod-enter", `${mod}+Enter`]]} onPick={(v) => s.saveUi({ sendKey: v as "enter" | "mod-enter" })} /></Row>
+                <Row title="Starter cards" hint="Suggested prompts on the new-thread screen."><Toggle label="Starter cards" on={ui.suggestions} onChange={(v) => s.saveUi({ suggestions: v })} /></Row>
+              </>
+            )}
+            {sec === "terminal" && (
+              <Row title="Font size" hint="Applies to open terminals right away.">
+                <div className="stepper">
+                  <button onClick={() => s.saveUi({ termFontSize: Math.max(10, ui.termFontSize - 0.5) })} disabled={ui.termFontSize <= 10}>−</button>
+                  <span>{ui.termFontSize}px</span>
+                  <button onClick={() => s.saveUi({ termFontSize: Math.min(18, ui.termFontSize + 0.5) })} disabled={ui.termFontSize >= 18}>+</button>
+                </div>
+              </Row>
+            )}
+            {sec === "agents" && (
+              <Row title="Default agent" hint="Preselected when you start a new thread.">
+                <select className="sselect" value={st.defaultAgent ?? ""} onChange={(e) => s.saveSettings({ defaultAgent: e.target.value })}>
+                  <option value="">First available</option>
+                  {s.agents.filter((a) => a.transport === "acp").map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (not installed)"}</option>)}
+                </select>
+              </Row>
+            )}
+            {sec === "notifications" && (
+              <>
+                <Row title="Needs you" hint="An agent is waiting for an answer or a permission."><Toggle label="Needs you" on={st.notify.needsYou} onChange={(v) => s.saveSettings({ notify: { ...st.notify, needsYou: v } })} /></Row>
+                <Row title="Finished" hint="An agent finished its turn while you were away."><Toggle label="Finished" on={st.notify.done} onChange={(v) => s.saveSettings({ notify: { ...st.notify, done: v } })} /></Row>
+              </>
+            )}
+            {sec === "mcp" && <McpSection />}
           </div>
-          <div style={{ height: 1, background: "var(--border)" }} />
-          <McpSection />
-        </div>
-        <div style={{ padding: 12, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end" }}>
-          <button className="pill" onClick={onClose}>Done</button>
         </div>
       </div>
     </div>

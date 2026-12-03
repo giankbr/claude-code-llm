@@ -59,7 +59,20 @@ export type Settings = {
   accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
+  ui?: UiPrefs;
 };
+export type UiPrefs = {
+  statusBar?: "slate" | "neutral";
+  bubble?: "accent" | "neutral";
+  chatWidth?: "narrow" | "normal" | "wide";
+  termFontSize?: number;
+  sendKey?: "enter" | "mod-enter";
+  suggestions?: boolean;
+};
+/** The GUI preferences with every default filled in. */
+export function uiPrefs(s: Settings | null | undefined): Required<UiPrefs> {
+  return { statusBar: "slate", bubble: "accent", chatWidth: "normal", termFontSize: 12.5, sendKey: "enter", suggestions: true, ...(s?.ui ?? {}) };
+}
 export type McpServer = { id: string; name: string; enabled: boolean; command: string; args: string[]; env: Record<string, string> };
 
 export type GitStatus = {

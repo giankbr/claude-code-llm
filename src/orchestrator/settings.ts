@@ -13,7 +13,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { which } from "./core/catalog.ts";
-import type { McpServer, Settings } from "./protocol.ts";
+import type { McpServer, Settings, UiPrefs } from "./protocol.ts";
 
 export const MCP_SERVERS_MAX = 30;
 export const MCP_NAME_MAX = 60;
@@ -116,9 +116,32 @@ function readServers(raw: unknown): McpServer[] {
   return servers;
 }
 
+/** `current` with the known keys of `patch` applied; a key set to null goes back to its default. */
+function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefined {
+  if (patch === null) return undefined;
+  if (!isObj(patch)) throw new SettingsError("ui must be an object.");
+  const next: Record<string, unknown> = { ...current };
+  const put = (key: keyof UiPrefs, read: (v: unknown) => unknown): void => {
+    if (!(key in patch)) return;
+    const v = patch[key];
+    if (v === null || v === undefined) delete next[key];
+    else next[key] = read(v);
+  };
+  put("statusBar", (v) => oneOf(v, ["slate", "neutral"] as const, "ui.statusBar"));
+  put("bubble", (v) => oneOf(v, ["accent", "neutral"] as const, "ui.bubble"));
+  put("chatWidth", (v) => oneOf(v, ["narrow", "normal", "wide"] as const, "ui.chatWidth"));
+  put("sendKey", (v) => oneOf(v, ["enter", "mod-enter"] as const, "ui.sendKey"));
+  put("suggestions", (v) => bool(v, "ui.suggestions"));
+  put("termFontSize", (v) => {
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 10 || v > 18) throw new SettingsError("ui.termFontSize must be a number from 10 to 18.");
+    return Math.round(v * 2) / 2;
+  });
+  return Object.keys(next).length ? (next as UiPrefs) : undefined;
+}
+
 /**
  * `current` with the known keys of `patch` applied. Unknown keys are ignored;
- * `mcpServers` is replaced as a whole; `notify` is merged key by key;
+ * `mcpServers` is replaced as a whole; `notify` and `ui` are merged key by key;
  * `defaultAgent: null` (or "") clears it. Throws `SettingsError` naming the
  * first bad field. Neither argument is changed.
  */
@@ -159,6 +182,8 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
     if (patch.notify.done !== undefined) next.notify.done = bool(patch.notify.done, "notify.done");
   }
   if (patch.mcpServers !== undefined) next.mcpServers = readServers(patch.mcpServers);
+  const ui = patch.ui !== undefined ? mergeUi(current.ui, patch.ui) : current.ui;
+  if (ui) next.ui = { ...ui };
   return next;
 }
 

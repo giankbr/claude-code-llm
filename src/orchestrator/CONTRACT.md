@@ -352,6 +352,14 @@ type Settings = {
   accent?: string;                                   // "#rrggbb" accent colour; absent = default blue
   notify: { needsYou: boolean; done: boolean };      // defaults true / true
   mcpServers: McpServer[];
+  ui?: {                                             // GUI preferences, merged key by key; null resets a key
+    statusBar?: "slate" | "neutral";                 // default "slate"
+    bubble?: "accent" | "neutral";                   // default "accent"
+    chatWidth?: "narrow" | "normal" | "wide";        // default "normal"
+    termFontSize?: number;                           // 10..18 in half steps, default 12.5
+    sendKey?: "enter" | "mod-enter";                 // default "enter"
+    suggestions?: boolean;                           // starter cards on the new-thread screen, default true
+  };
 };
 type McpServer = { id: string; name: string; enabled: boolean;
   command: string; args: string[]; env: Record<string, string> };   // stdio servers only

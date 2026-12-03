@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { uiPrefs } from "./api";
 import type { AgentInfo, ThreadState } from "./api";
+import { useStore } from "./store";
 import { Dropdown, Icon } from "./ui";
 
 // The "@token" immediately before the caret, or null. Used for file mentions.
@@ -31,6 +33,7 @@ export function Composer(props: {
   onSend: (text: string, files?: string[]) => void;
   onStop?: () => void;
 }) {
+  const modSend = uiPrefs(useStore().settings).sendKey === "mod-enter";
   const [text, setText] = useState("");
   const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +100,9 @@ export function Composer(props: {
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickFile(files[fsel]); return; }
       if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
     }
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    const send = modSend ? e.metaKey || e.ctrlKey : !e.shiftKey;
+    if (send) { e.preventDefault(); submit(); }
   };
 
   const agent = props.agents?.find((a) => a.id === props.agentId);
