@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { drafts } from "./Composer";
+import { isPlanAsk, planOfBuild, stripPlanAsk } from "./plan";
 
 const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
 
@@ -128,7 +129,30 @@ function ErrorNote({ text }: { text: string }) {
   );
 }
 
-type MsgActs = { onEdit?: (it: ThreadItem) => void; onRetry?: (it: ThreadItem) => void; lastUser?: string };
+type MsgActs = { onEdit?: (it: ThreadItem) => void; onRetry?: (it: ThreadItem) => void; onBuild?: (it: ThreadItem) => Promise<void>; lastUser?: string; plans?: Set<string> };
+
+function BuildBar({ onBuild }: { onBuild: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="planbar">
+      <button className="pill" disabled={busy} onClick={() => { setBusy(true); void onBuild().finally(() => setBusy(false)); }}>
+        <Icon.plan /> {busy ? "Starting…" : "Build from this plan"}
+      </button>
+      <span>Starts a fresh thread. Reply here to revise the plan.</span>
+    </div>
+  );
+}
+
+function BuildAsk({ plan }: { plan: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="bubble buildask">
+      <div><Icon.plan /> Build this plan. Done means every acceptance criterion holds.</div>
+      <button className="linkbtn" onClick={() => setOpen((v) => !v)}>{open ? "Hide the plan" : "Show the plan"}</button>
+      {open && <div className="buildplan"><Markdown text={plan} /></div>}
+    </div>
+  );
+}
 
 function clock(ts: number): string {
   const d = new Date(ts);
@@ -151,15 +175,22 @@ function MsgBar({ text, ts, onEdit, onRetry, user }: { text: string; ts: number;
 
 function Item({ it, sessionId, live, acts }: { it: ThreadItem; sessionId: string; live: boolean; acts?: MsgActs }) {
   if (it.kind === "message") {
-    if (it.role === "user") return (
+    if (it.role === "user") {
+      const asked = isPlanAsk(it.text);
+      const built = planOfBuild(it.text);
+      const shown = asked ? stripPlanAsk(it.text) : it.text;
+      return (
       <div className="msg user">
         {it.images ? <span className="imgtag"><Icon.image /> {it.images === 1 ? "1 image" : `${it.images} images`}</span> : null}
-        <div className="bubble">{it.text}</div>
-        <MsgBar user text={it.text} ts={it.ts} onEdit={acts?.onEdit && !live ? () => acts.onEdit!(it) : undefined} onRetry={acts?.onRetry && !live && acts.lastUser === it.id && !it.images ? () => acts.onRetry!(it) : undefined} />
+        {asked && <span className="imgtag"><Icon.plan /> Plan first</span>}
+        {built !== undefined ? <BuildAsk plan={built} /> : <div className="bubble">{shown}</div>}
+        <MsgBar user text={built ?? shown} ts={it.ts} onEdit={acts?.onEdit && !live ? () => acts.onEdit!(it) : undefined} onRetry={acts?.onRetry && !live && acts.lastUser === it.id && !it.images ? () => acts.onRetry!(it) : undefined} />
       </div>
-    );
+      );
+    }
     if (it.role === "thought") return <ThoughtItem text={it.text} streaming={it.streaming && live} />;
-    return <div className="msg"><Markdown text={it.text} />{!(it.streaming && live) && it.text.trim() && <MsgBar text={it.text} ts={it.ts} />}</div>;
+    const done = !(it.streaming && live) && !!it.text.trim();
+    return <div className="msg"><Markdown text={it.text} />{done && acts?.onBuild && acts.plans?.has(it.id) && <BuildBar onBuild={() => acts.onBuild!(it)} />}{done && <MsgBar text={it.text} ts={it.ts} />}</div>;
   }
   if (it.kind === "tool") return <div className="msg"><ToolItem it={it} /></div>;
   if (it.kind === "plan") return (
@@ -280,13 +311,37 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
   const store = useStore();
   const atBottom = useRef(true);
   const lastUser = [...items].reverse().find((it) => it.kind === "message" && it.role === "user")?.id;
+  const plans = useMemo(() => {
+    const out = new Set<string>();
+    let asked = false;
+    let last: string | undefined;
+    const close = () => { if (asked && last) out.add(last); };
+    for (const it of items) {
+      if (it.kind !== "message") continue;
+      if (it.role === "user") { close(); asked = isPlanAsk(it.text); last = undefined; }
+      else if (it.role === "agent" && it.text.trim()) last = it.id;
+    }
+    if (!turning) close();
+    return out;
+  }, [items, turning]);
   const acts: MsgActs = {
     lastUser,
+    plans,
+    onBuild: async (it) => {
+      try {
+        const next = await api.buildPlan(sessionId, it.id, data?.state?.configOptions.find((c) => c.category === "model")?.currentValue);
+        store.reload();
+        store.openSession(next.id);
+        store.toast("Building the plan in a fresh thread.");
+      } catch (err) {
+        store.toast(err instanceof Error ? err.message : "Could not start the build.");
+      }
+    },
     onEdit: async (it) => {
       if (it.kind !== "message") return;
       try {
         const next = await api.fork(sessionId, data?.state?.configOptions.find((c) => c.category === "model")?.currentValue, it.id);
-        drafts.set(next.id, it.text);
+        drafts.set(next.id, planOfBuild(it.text) ?? stripPlanAsk(it.text));
         store.reload();
         store.openSession(next.id);
         store.toast("Forked before that message. Edit it and send.");
@@ -363,7 +418,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
         {data?.state.queued.map((q) => (
           <div className="msg user" key={q.id}>
             <div className="bubble dim queued" title="Queued. Click ✕ to remove it.">
-              {q.text}
+              {isPlanAsk(q.text) ? stripPlanAsk(q.text) : q.text}
               <button className="unqueue" title="Remove from queue" onClick={() => api.unqueue(sessionId, q.id)}><Icon.x /></button>
             </div>
           </div>

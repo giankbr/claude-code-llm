@@ -528,3 +528,8 @@ The web server can also listen on the local network (port 4124, all interfaces) 
 ## Snoozing a thread
 
 - `POST /api/flag { id, snoozed }` with `snoozed` a time in milliseconds hides the thread from the main list until then; `null` wakes it. `SessionMeta.snoozed` reports the time while it is in the future, and it is stored with the thread. A snoozed thread that needs an answer shows in the main list again.
+
+## Plan first
+
+- `POST /api/spawn` and `POST /api/prompt` take `plan?: boolean`. When true the server appends a short planning note (`PLAN_NOTE` in `core/plan.ts`, marked `[Plan first]`) to the text: the agent must not change files and answers with a markdown plan (Goal, Approach, Files to change, Acceptance criteria, Risks). The note is stored as part of the user message; clients hide it and show a "Plan" tag (`stripPlanAsk`). A plan prompt always goes to the thread's own agent, never to a role.
+- `buildPlan` request `{ sessionId, itemId, model? }` and `POST /api/build-plan { id, itemId, model? }` → `SessionMeta` of a new thread with the same agent, folder and worktree, named "Build: <title>". Its first message (marked `[Build from plan]`) holds the plan (the agent reply `itemId`), the plan requests that led to it, and "Build this plan. Done means every acceptance criterion holds; run the project's checks". `specOf(items)` reads the plan back from a thread. The first thread keeps running. Errors: `itemId` is not a finished agent reply; the session is a role's.

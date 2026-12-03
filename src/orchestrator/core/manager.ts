@@ -13,6 +13,7 @@ import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
 import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
 import os from "node:os";
 import { parseLimits } from "./limits.ts";
+import { buildPrompt, planAt } from "./plan.ts";
 import { changedPaths, feedbackPrompt, handoffPreface, lastAgentText, mentionedRole, pickRole, reviewIsClean, reviewTask, rolePreface } from "./roles.ts";
 import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
 import { prDetails } from "../gitlog.ts";
@@ -741,5 +742,22 @@ export class SessionManager {
 
   presetNames(): string[] {
     return Object.keys(PRESETS);
+  }
+
+  async buildPlan(id: string, itemId: unknown, model?: unknown): Promise<AcpSession> {
+    const old = this.acp(id);
+    if (old.task && old.task.kind !== "handoff") throw new Error("Build from the thread this session works for");
+    if (typeof itemId !== "string" || !itemId) throw new Error("No message given");
+    const { plan, ask } = planAt(old.thread.items, itemId);
+    const meta = old.meta();
+    const name = meta.title || meta.name;
+    const next = await this.spawnAcp(
+      { agent: old.agent, cwd: old.cwd, git: old.git, name: name ? `Build: ${name}`.slice(0, NAME_MAX) : "Build from plan", prompt: buildPrompt(plan, ask), transport: "acp" },
+      { model: typeof model === "string" && model ? model : undefined }
+    );
+    next.thread.notice("info", `Building the plan from ${old.id} in a fresh thread.`);
+    this.adopt(next);
+    old.thread.notice("info", `Building this plan in ${next.id}.`);
+    return next;
   }
 }

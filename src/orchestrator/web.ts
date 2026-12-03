@@ -20,6 +20,7 @@ import type { ClaudeConversation } from "./claudehistory.ts";
 import type { Automation } from "./core/automations.ts";
 import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { readChat } from "./transcript.ts";
+import { planAsk } from "./core/plan.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
 
@@ -393,7 +394,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         throw err;
       }
       const role = typeof body.role === "string" && body.role ? body.role.slice(0, 40) : undefined;
-      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.text, files, images, role });
+      const result = await daemon<PromptResult>({ type: "prompt", sessionId: str(body.id, "id"), text: body.plan === true ? planAsk(body.text) : body.text, files, images, role: body.plan === true ? "main" : role });
       return json(res, 200, { ok: true, queued: !!result?.queued, ...(result?.routed ? { routed: result.routed } : {}) });
     }
     if (post && pathname === "/api/handoff") {
@@ -403,6 +404,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (post && pathname === "/api/fork") {
       const body = await readJson(req);
       return json(res, 200, await daemon<SessionMeta>({ type: "fork", sessionId: str(body.id, "id"), model: typeof body.model === "string" && body.model ? body.model.slice(0, 120) : undefined, upTo: typeof body.upTo === "string" && body.upTo ? body.upTo.slice(0, 200) : undefined }));
+    }
+    if (post && pathname === "/api/build-plan") {
+      const body = await readJson(req);
+      return json(res, 200, await daemon<SessionMeta>({ type: "buildPlan", sessionId: str(body.id, "id"), itemId: str(body.itemId, "itemId").slice(0, 200), model: typeof body.model === "string" && body.model ? body.model.slice(0, 120) : undefined }));
     }
     if (post && pathname === "/api/unqueue") {
       const body = await readJson(req);
@@ -621,7 +626,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
 
     const opts: SpawnOptions = { agent: agent.id, transport: agent.transport };
     if (typeof body.name === "string" && body.name.trim()) opts.name = body.name.trim();
-    if (typeof body.prompt === "string" && body.prompt.trim()) opts.prompt = body.prompt;
+    if (typeof body.prompt === "string" && body.prompt.trim()) opts.prompt = body.plan === true ? planAsk(body.prompt) : body.prompt;
     if (typeof body.cwd === "string" && body.cwd.trim()) {
       opts.cwd = path.resolve(body.cwd.trim().replace(/^~(?=\/|$)/, os.homedir()));
       if (!existsSync(opts.cwd) || !statSync(opts.cwd).isDirectory()) {
