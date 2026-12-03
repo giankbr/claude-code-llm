@@ -27,6 +27,7 @@ type Store = {
   send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean }) => Promise<void>;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
+  saveServers: (list: Settings["mcpServers"]) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -165,11 +166,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch { /* keep the optimistic value */ }
   }, []);
 
+  // Throws on a rejected value so the MCP editor can show the server's message.
+  const saveServers = useCallback(async (list: Settings["mcpServers"]) => {
+    const s = await api.saveSettings({ mcpServers: list });
+    setSettings(s); applyLook(s);
+  }, []);
+
   const value = useMemo<Store>(() => ({
     agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
     openSession, newTab, closeTab, setActive: setActiveKey,
-    thread: (id) => threads[id], send, reload, saveSettings,
-  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings]);
+    thread: (id) => threads[id], send, reload, saveSettings, saveServers,
+  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings, saveServers]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

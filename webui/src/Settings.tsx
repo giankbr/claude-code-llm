@@ -1,0 +1,142 @@
+import { useState } from "react";
+import type { McpServer, Settings } from "./api";
+import { useStore } from "./store";
+import { Icon, useOutside } from "./ui";
+
+const ACCENTS = ["#0d74ce", "#7c4ddb", "#d9480f", "#2f9e44", "#e8590c", "#c2255c", "#1098ad"];
+
+function Seg({ val, opts, onPick }: { val: string; opts: [string, string][]; onPick: (v: string) => void }) {
+  return (
+    <div className="seg" style={{ padding: 0, gap: 6 }}>
+      {opts.map(([v, l]) => <button key={v} className={v === val ? "on" : ""} onClick={() => onPick(v)}>{l}</button>)}
+    </div>
+  );
+}
+function Label({ children }: { children: React.ReactNode }) {
+  return <div style={{ color: "var(--mfg)", fontSize: 12, marginBottom: 8 }}>{children}</div>;
+}
+
+type Draft = { id: string; name: string; enabled: boolean; command: string; args: string; env: string };
+function toDraft(m: McpServer): Draft {
+  return { id: m.id, name: m.name, enabled: m.enabled, command: m.command, args: m.args.join(" "), env: Object.entries(m.env).map(([k, v]) => `${k}=${v}`).join("\n") };
+}
+function fromDraft(d: Draft): McpServer {
+  const env: Record<string, string> = {};
+  for (const line of d.env.split("\n")) { const t = line.trim(); if (!t) continue; const i = t.indexOf("="); if (i > 0) env[t.slice(0, i).trim()] = t.slice(i + 1); }
+  return { id: d.id, name: d.name.trim(), enabled: d.enabled, command: d.command.trim(), args: d.args.split(/\s+/).filter(Boolean), env };
+}
+
+function McpEditor({ draft, onChange, onSave, onCancel, err }: { draft: Draft; onChange: (d: Draft) => void; onSave: () => void; onCancel: () => void; err?: string }) {
+  const field = { width: "100%", height: 32, border: "1px solid var(--border)", borderRadius: 7, background: "var(--box)", padding: "0 10px", fontSize: 13, fontFamily: "var(--fmono)" } as React.CSSProperties;
+  return (
+    <div style={{ border: "1px solid var(--border)", borderRadius: 9, padding: 12, display: "flex", flexDirection: "column", gap: 9, background: "var(--card)" }}>
+      <input style={field} placeholder="Name" value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} />
+      <input style={field} placeholder="Command (e.g. npx)" value={draft.command} onChange={(e) => onChange({ ...draft, command: e.target.value })} />
+      <input style={field} placeholder="Arguments (space-separated)" value={draft.args} onChange={(e) => onChange({ ...draft, args: e.target.value })} />
+      <textarea style={{ ...field, height: 60, padding: "8px 10px", resize: "vertical" } as React.CSSProperties} placeholder={"Environment, one NAME=value per line"} value={draft.env} onChange={(e) => onChange({ ...draft, env: e.target.value })} />
+      <div style={{ color: "var(--mfg)", fontSize: 11 }}>Environment values are stored in plain text.</div>
+      {err && <div className="notice error">{err}</div>}
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <button className="pill" onClick={onCancel}>Cancel</button>
+        <button className="send" style={{ width: "auto", padding: "0 14px", fontSize: 13 }} onClick={onSave} disabled={!draft.name.trim() || !draft.command.trim()}>Save server</button>
+      </div>
+    </div>
+  );
+}
+
+function McpSection() {
+  const s = useStore();
+  const servers = s.settings?.mcpServers ?? [];
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [err, setErr] = useState<string>();
+  const [confirmDel, setConfirmDel] = useState<string>();
+
+  const save = async (list: McpServer[]) => {
+    setErr(undefined);
+    try { await s.saveServers(list); return true; }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); return false; }
+  };
+  const commitDraft = async () => {
+    const m = fromDraft(draft!);
+    const rest = servers.filter((x) => x.id !== m.id);
+    if (await save([...rest, m])) setDraft(null);
+  };
+  const toggle = (m: McpServer) => save(servers.map((x) => x.id === m.id ? { ...x, enabled: !x.enabled } : x));
+  const del = (id: string) => { save(servers.filter((x) => x.id !== id)); setConfirmDel(undefined); };
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <Label>MCP servers</Label>
+        <div style={{ flex: 1 }} />
+        {!draft && <button className="pill" onClick={() => { setErr(undefined); setDraft({ id: "", name: "", enabled: true, command: "", args: "", env: "" }); }}><Icon.plus /> Add server</button>}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {servers.length === 0 && !draft && <div className="notice" style={{ padding: "4px 2px" }}>No MCP servers yet. Add one to give agents extra tools.</div>}
+        {servers.map((m) => (
+          <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, border: "1px solid var(--border)", borderRadius: 9, padding: "9px 11px", background: "var(--card)" }}>
+            <Icon.server />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
+              <div style={{ color: "var(--mfg)", fontSize: 11.5, fontFamily: "var(--fmono)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.command} {m.args.join(" ")}</div>
+            </div>
+            {confirmDel === m.id ? (
+              <><button className="pill" onClick={() => setConfirmDel(undefined)}>Keep</button><button className="pill" style={{ color: "var(--destructive)" }} onClick={() => del(m.id)}>Delete</button></>
+            ) : (
+              <>
+                <button className="pill" onClick={() => toggle(m)} title={m.enabled ? "Enabled" : "Disabled"}>
+                  <span style={{ width: 30, height: 18, borderRadius: 10, background: m.enabled ? "var(--primary-fill)" : "var(--muted)", position: "relative", transition: "background .15s" }}>
+                    <span style={{ position: "absolute", top: 2, left: m.enabled ? 14 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+                  </span>
+                </button>
+                <button className="iconbtn" onClick={() => { setErr(undefined); setDraft(toDraft(m)); }}><Icon.edit /></button>
+                <button className="iconbtn" onClick={() => setConfirmDel(m.id)}><Icon.x /></button>
+              </>
+            )}
+          </div>
+        ))}
+        {draft && <McpEditor draft={draft} onChange={setDraft} onSave={commitDraft} onCancel={() => setDraft(null)} err={err} />}
+        {err && !draft && <div className="notice error">{err}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function SettingsModal({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const ref = useOutside(onClose);
+  const st = s.settings;
+  if (!st) return null;
+  return (
+    <div className="scrim" style={{ zIndex: 70, display: "grid", placeItems: "center", background: "rgba(0,0,0,.45)" }}>
+      <div ref={ref} style={{ width: 500, maxHeight: "82vh", background: "var(--popover)", border: "1px solid var(--popover-edge)", borderRadius: 12, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ padding: "13px 16px", borderBottom: "1px solid var(--border)", fontWeight: 600 }}>Settings</div>
+        <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 20, overflow: "auto" }}>
+          <div><Label>Theme</Label><Seg val={st.theme} opts={[["dark", "Dark"], ["light", "Light"]]} onPick={(v) => s.saveSettings({ theme: v as "dark" | "light" })} /></div>
+          <div>
+            <Label>Accent</Label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {ACCENTS.map((c) => (
+                <button key={c} onClick={() => s.saveSettings({ accent: c })} title={c}
+                  style={{ width: 26, height: 26, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#0d74ce") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
+              ))}
+            </div>
+          </div>
+          <div><Label>Text size</Label><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></div>
+          <div>
+            <Label>Notifications</Label>
+            <div style={{ display: "flex", gap: 16 }}>
+              <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={st.notify.needsYou} onChange={(e) => s.saveSettings({ notify: { ...st.notify, needsYou: e.target.checked } })} /> Needs you</label>
+              <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={st.notify.done} onChange={(e) => s.saveSettings({ notify: { ...st.notify, done: e.target.checked } })} /> Finished</label>
+            </div>
+          </div>
+          <div style={{ height: 1, background: "var(--border)" }} />
+          <McpSection />
+        </div>
+        <div style={{ padding: 12, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end" }}>
+          <button className="pill" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}

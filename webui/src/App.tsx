@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { api } from "./api";
-import type { SessionMeta, Settings as SettingsT } from "./api";
+import type { SessionMeta } from "./api";
 import { StoreProvider, useStore } from "./store";
 import { Thread } from "./Thread";
 import { Composer } from "./Composer";
 import { Launch } from "./Launch";
-import { Icon, useOutside } from "./ui";
+import { Icon } from "./ui";
+import { SettingsModal } from "./Settings";
+import { DetailsPanel } from "./DetailsPanel";
 import "./styles.css";
 
 function rel(ts?: number) {
@@ -75,55 +77,12 @@ function Sidebar() {
         ))}
       </div>
       <div className="side-foot"><button className="iconbtn" onClick={() => setShowSettings(true)}><Icon.gear /></button></div>
-      {showSettings && <Settings onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </aside>
   );
 }
 
-const ACCENTS = ["#0d74ce", "#7c4ddb", "#d9480f", "#2f9e44", "#e8590c", "#c2255c", "#1098ad"];
-
-function Settings({ onClose }: { onClose: () => void }) {
-  const s = useStore();
-  const ref = useOutside(onClose);
-  const st = s.settings;
-  if (!st) return null;
-  const Seg = ({ val, opts, onPick }: { val: string; opts: [string, string][]; onPick: (v: string) => void }) => (
-    <div className="seg" style={{ padding: 0, gap: 6 }}>
-      {opts.map(([v, l]) => <button key={v} className={v === val ? "on" : ""} onClick={() => onPick(v)}>{l}</button>)}
-    </div>
-  );
-  return (
-    <div className="scrim" style={{ zIndex: 70, display: "grid", placeItems: "center", background: "rgba(0,0,0,.45)" }}>
-      <div ref={ref} style={{ width: 460, background: "var(--popover)", border: "1px solid var(--popover-edge)", borderRadius: 12, boxShadow: "var(--shadow-pop)", overflow: "hidden" }}>
-        <div style={{ padding: "13px 16px", borderBottom: "1px solid var(--border)", fontWeight: 600 }}>Settings</div>
-        <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 18 }}>
-          <div>
-            <div style={{ color: "var(--mfg)", fontSize: 12, marginBottom: 8 }}>Theme</div>
-            <Seg val={st.theme} opts={[["dark", "Dark"], ["light", "Light"]]} onPick={(v) => s.saveSettings({ theme: v as "dark" | "light" })} />
-          </div>
-          <div>
-            <div style={{ color: "var(--mfg)", fontSize: 12, marginBottom: 8 }}>Accent</div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {ACCENTS.map((c) => (
-                <button key={c} onClick={() => s.saveSettings({ accent: c })} title={c}
-                  style={{ width: 26, height: 26, borderRadius: 7, background: c, border: st.accent === c || (!st.accent && c === "#0d74ce") ? "2px solid var(--fg)" : "2px solid transparent", cursor: "pointer" }} />
-              ))}
-            </div>
-          </div>
-          <div>
-            <div style={{ color: "var(--mfg)", fontSize: 12, marginBottom: 8 }}>Text size</div>
-            <Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as SettingsT["textSize"] })} />
-          </div>
-        </div>
-        <div style={{ padding: 12, borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end" }}>
-          <button className="pill" onClick={onClose}>Done</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TabBar({ onToggleSide }: { onToggleSide: () => void }) {
+function TabBar({ onToggleSide, onTogglePanel, panelOn, onToggleTerm }: { onToggleSide: () => void; onTogglePanel: () => void; panelOn: boolean; onToggleTerm: () => void }) {
   const s = useStore();
   return (
     <div className="tabbar">
@@ -139,8 +98,8 @@ function TabBar({ onToggleSide }: { onToggleSide: () => void }) {
         );
       })}
       <div className="grow" />
-      <button className="iconbtn" title="Terminal"><Icon.terminal /></button>
-      <button className="iconbtn" title="Details panel"><Icon.panel /></button>
+      <button className="iconbtn" title="Terminal" onClick={onToggleTerm}><Icon.terminal /></button>
+      <button className={"iconbtn" + (panelOn ? " on" : "")} title="Details panel" onClick={onTogglePanel}><Icon.panel /></button>
       <button className="iconbtn" onClick={s.newTab} title="New thread"><Icon.plus /></button>
     </div>
   );
@@ -165,15 +124,19 @@ function StatusBar({ meta }: { meta: SessionMeta | undefined }) {
 function Main() {
   const s = useStore();
   const [mini, setMini] = useState(false);
+  const [panel, setPanel] = useState(false);
   const tab = s.activeTab;
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
+  const sw = mini ? "0px" : "248px";
+  const showPanel = panel && !!tab?.sessionId;
+  const cols = `${sw} minmax(0,1fr)` + (showPanel ? " 340px" : "");
 
   return (
-    <div className={"app" + (mini ? " mini" : "")} style={{ ["--sw" as string]: mini ? "0px" : "248px" }}>
+    <div className="app" style={{ gridTemplateColumns: cols }}>
       {!mini && <Sidebar />}
       <main>
-        <TabBar onToggleSide={() => setMini((v) => !v)} />
+        <TabBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((v) => !v)} panelOn={showPanel} onToggleTerm={() => setPanel(true)} />
         {tab && !tab.sessionId ? (
           <Launch
             agents={s.agents}
@@ -194,6 +157,7 @@ function Main() {
         ) : null}
         <StatusBar meta={meta} />
       </main>
+      {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(false)} />}
       {s.toastMsg && <div className="toast">{s.toastMsg}</div>}
     </div>
   );

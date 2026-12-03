@@ -112,6 +112,7 @@ export const api = {
   saveSettings: (p: Partial<Settings>) => req<Settings>("POST", "/api/settings", p),
   browse: (path?: string, hidden?: boolean) => req<{ path: string; parent: string | null; home: string; repo: boolean; entries: { name: string; path: string; repo: boolean }[]; truncated: boolean }>("GET", "/api/browse" + qs({ path, hidden: hidden ? 1 : undefined })),
   gitStatus: (id: string) => req<GitStatus>("GET", "/api/git/status" + qs({ id })),
+  gitDiff: (id: string, path: string) => req<{ diff: string; truncated: boolean }>("GET", "/api/git/diff" + qs({ id, path })),
   gitAction: (id: string, action: string, message?: string) => req<{ ok: boolean; steps: { step: string; ok: boolean; message: string }[]; prUrl?: string }>("POST", "/api/git/action", { id, action, message }),
   tree: (id: string, path?: string) => req<{ entries: TreeEntry[]; truncated: boolean }>("GET", "/api/fs/tree" + qs({ id, path })),
   openApps: () => req<{ apps: { id: string; name: string }[] }>("GET", "/api/open/apps"),
