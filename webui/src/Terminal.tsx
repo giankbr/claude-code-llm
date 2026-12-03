@@ -51,6 +51,14 @@ export function Terminal({ id, active }: { id: string; active: boolean }) {
     try { fit?.fit(); } catch { /* not visible */ }
   }, [fontSize]);
 
+  const monoFont = uiPrefs(useStore().settings).monoFont;
+  useEffect(() => {
+    const { term, fit } = state.current;
+    if (!term) return;
+    term.options.fontFamily = getComputedStyle(document.documentElement).getPropertyValue("--fmono").trim() || "monospace";
+    try { fit?.fit(); } catch { /* not visible */ }
+  }, [monoFont]);
+
   useEffect(() => {
     let dead = false;
     // xterm measures its cell grid once, so the mono faces must be loaded before it opens.

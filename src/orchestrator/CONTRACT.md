@@ -358,6 +358,8 @@ type Settings = {
     chatWidth?: "narrow" | "normal" | "wide";        // default "normal"
     termFontSize?: number;                           // 10..18 in half steps, default 12.5
     sendKey?: "enter" | "mod-enter";                 // default "enter"
+    font?: "inter" | "system" | "mono";              // interface typeface, default "inter"
+    monoFont?: "paper" | "system" | "jetbrains";     // code + terminal typeface, default "paper"
   };
 };
 type McpServer = { id: string; name: string; enabled: boolean;

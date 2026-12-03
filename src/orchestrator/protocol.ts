@@ -186,6 +186,10 @@ export type UiPrefs = {
   bubble?: "accent" | "neutral";
   /** Width of the chat column. Default "normal". */
   chatWidth?: "narrow" | "normal" | "wide";
+  /** Interface typeface: bundled Inter (default), the system face, or the monospace face. */
+  font?: "inter" | "system" | "mono";
+  /** Code and terminal typeface: bundled Paper Mono (default), the system monospace, or JetBrains Mono when installed. */
+  monoFont?: "paper" | "system" | "jetbrains";
   /** Terminal font size in px, 10 to 18. Default 12.5. */
   termFontSize?: number;
   /** What sends a message: Enter (default) or Cmd/Ctrl+Enter. */

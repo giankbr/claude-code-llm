@@ -54,6 +54,8 @@ function applyLook(s: Settings) {
   r.dataset.sbar = ui.statusBar;
   r.dataset.bubble = ui.bubble;
   r.style.setProperty("--chat", CHAT_WIDTH[ui.chatWidth]);
+  r.dataset.font = ui.font;
+  r.dataset.mono = ui.monoFont;
 }
 
 let tabSeq = 1;

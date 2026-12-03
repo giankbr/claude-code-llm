@@ -56,6 +56,11 @@ body { background: var(--bg); color: var(--fg); font: 14px/20px var(--fsans); -w
   /* Inter character variants, as Troupe sets them. */
   font-feature-settings: "cv11", "ss01", "ss03", "cv02"; font-variant-ligatures: contextual; }
 code, pre, kbd, .xterm { font-feature-settings: normal; }
+:root[data-mono="system"] { --fmono: ui-monospace, "SF Mono", Menlo, Consolas, "Symbols Nerd Font Mono", monospace; }
+:root[data-mono="jetbrains"] { --fmono: "JetBrains Mono", "Symbols Nerd Font Mono", "Paper Mono", ui-monospace, Menlo, monospace; }
+:root[data-font="system"] { --fsans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+:root[data-font="mono"] { --fsans: var(--fmono); }
+:root[data-font="system"] body, :root[data-font="mono"] body { font-feature-settings: normal; }
 ::selection { background: rgba(47, 103, 246, .3); }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: rgba(var(--ink), .14); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }

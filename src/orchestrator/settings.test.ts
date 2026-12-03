@@ -120,6 +120,8 @@ describe("SettingsStore", () => {
     const b = mergeSettings(a, { ui: { bubble: "neutral", sendKey: "mod-enter" } });
     expect(b.ui).toEqual({ statusBar: "neutral", termFontSize: 13, bubble: "neutral", sendKey: "mod-enter" });
     expect(mergeSettings(b, { theme: "light" }).ui).toEqual(b.ui); // carried forward
+    expect(mergeSettings(b, { ui: { font: "system", monoFont: "jetbrains" } }).ui).toMatchObject({ font: "system", monoFont: "jetbrains" });
+    expect(bad({ ui: { font: "comic" } })).toContain("ui.font");
     expect(mergeSettings(b, { ui: { statusBar: null } }).ui?.statusBar).toBeUndefined();
     expect(mergeSettings(a, { ui: { statusBar: null, termFontSize: null } }).ui).toBeUndefined();
     expect(mergeSettings(b, { ui: null }).ui).toBeUndefined();

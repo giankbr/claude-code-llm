@@ -131,6 +131,8 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
   put("bubble", (v) => oneOf(v, ["accent", "neutral"] as const, "ui.bubble"));
   put("chatWidth", (v) => oneOf(v, ["narrow", "normal", "wide"] as const, "ui.chatWidth"));
   put("sendKey", (v) => oneOf(v, ["enter", "mod-enter"] as const, "ui.sendKey"));
+  put("font", (v) => oneOf(v, ["inter", "system", "mono"] as const, "ui.font"));
+  put("monoFont", (v) => oneOf(v, ["paper", "system", "jetbrains"] as const, "ui.monoFont"));
   put("termFontSize", (v) => {
     if (typeof v !== "number" || !Number.isFinite(v) || v < 10 || v > 18) throw new SettingsError("ui.termFontSize must be a number from 10 to 18.");
     return Math.round(v * 2) / 2;
