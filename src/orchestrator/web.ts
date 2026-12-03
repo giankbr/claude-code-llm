@@ -11,7 +11,7 @@ import { handleGitRoute } from "./gitapi.ts";
 import { checkPromptImages, ImageInputError } from "./core/images.ts";
 import type { AgentInfo, Event, PromptImage, PromptResult, SearchMatch, SessionMeta, Settings, SpawnOptions, ThreadResponse } from "./protocol.ts";
 import { listFonts } from "./fonts.ts";
-import { listSkills } from "./skills.ts";
+import { installSkills, listSkills, SkillInstallError } from "./skills.ts";
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 
@@ -255,6 +255,17 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (get && pathname === "/api/skills") {
       // Names and descriptions of the skills installed for the agents on this machine.
       return json(res, 200, { skills: listSkills() });
+    }
+    if (post && pathname === "/api/skills/install") {
+      // Copy skills in from a repository or a folder the user named in the settings page.
+      const body = await readJson(req);
+      const target = body.target === "shared" ? "shared" : "claude";
+      try {
+        return json(res, 200, await installSkills(str(body.source, "source"), target));
+      } catch (err) {
+        if (err instanceof SkillInstallError) throw new HttpError(400, err.message);
+        throw err;
+      }
     }
     if (get && pathname === "/api/agents") {
       return json(res, 200, await daemon<AgentInfo[]>({ type: "agents" }));

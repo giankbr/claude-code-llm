@@ -122,6 +122,7 @@ const qs = (o: Record<string, string | number | undefined>) =>
 export const api = {
   agents: () => req<AgentInfo[]>("GET", "/api/agents"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
+  installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),

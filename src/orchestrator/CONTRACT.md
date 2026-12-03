@@ -124,6 +124,7 @@ for the user and may be shown as is.
 
 | Method + path | Body / query | Response |
 |---|---|---|
+| POST `/api/skills/install` | `{ source, target?: "claude" \| "shared" }` — `source` is `owner/repo`, an https git or GitHub URL (optionally `/tree/<branch>/<folder>`), or a local folder | `{ installed: { name, path }[], skipped: { name, reason }[] }`; existing skills are never overwritten |
 | GET `/api/agents` | | `AgentInfo[]` |
 | GET `/api/fonts` | | `{ fonts: { family, mono }[] }` — font families installed on this machine |
 | GET `/api/skills` | | `{ skills: { name, description, source, plugin?, path }[] }` — SKILL.md files in the agents' user-level folders |

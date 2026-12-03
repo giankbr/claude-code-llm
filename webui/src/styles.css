@@ -445,3 +445,20 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .fontpick-o { display: flex; align-items: center; gap: 7px; padding: 0 4px; font-size: 12px; color: var(--mfg); cursor: pointer; }
 .fontpick-l { max-height: 230px; overflow: auto; margin: 0 -3px; }
 .fontpick-l button .lbl > span { font-size: 13.5px; }
+
+/* settings: add a skill */
+.btn.on { background: var(--muted); color: var(--fg); }
+.btn svg { width: 13px; height: 13px; }
+.field { flex: 1; min-width: 0; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--box); padding: 0 10px; font-size: 13px; }
+.addskill { display: flex; flex-direction: column; gap: 9px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.addskill-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.addskill-r .k { font-size: 12px; color: var(--mfg); flex: none; }
+.addskill-r .seg button { padding: 0 12px; flex: 0 0 auto; }
+.addskill code { font-family: var(--fmono); font-size: 11.5px; color: var(--mfg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.addskill p { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--fg2); }
+.addskill .hint { color: var(--mfg); }
+.addskill .bad { color: #f0625d; }
+.addskill-res { display: flex; flex-direction: column; gap: 4px; }
+.addskill-res p { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.addskill-res .good svg { width: 13px; height: 13px; color: #3fb950; flex: none; }
+.addskill-res b { font-weight: 500; color: var(--fg); flex: none; }

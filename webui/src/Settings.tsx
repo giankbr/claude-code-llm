@@ -255,13 +255,62 @@ function AgentsSection() {
   );
 }
 
+// Install skills from a GitHub repository or a folder on this machine.
+function AddSkill({ onDone }: { onDone: () => void }) {
+  const [source, setSource] = useState("");
+  const [target, setTarget] = useState<"claude" | "shared">("claude");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] } | null>(null);
+  const install = async () => {
+    if (!source.trim() || busy) return;
+    setBusy(true); setError(""); setResult(null);
+    try {
+      const r = await api.installSkills(source.trim(), target);
+      setResult(r);
+      if (r.installed.length) { setSource(""); onDone(); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not install from there.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="addskill">
+      <div className="addskill-r">
+        <input className="field" placeholder="owner/repo, a GitHub URL, or a folder path" value={source} onChange={(e) => setSource(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") install(); }} autoFocus spellCheck={false} autoCapitalize="off" autoCorrect="off" />
+        <button className="btn" onClick={install} disabled={busy || !source.trim()}>{busy ? "Installing…" : "Install"}</button>
+      </div>
+      <div className="addskill-r">
+        <span className="k">Install for</span>
+        <div className="seg" style={{ padding: 0, gap: 6 }}>
+          <button className={target === "claude" ? "on" : ""} onClick={() => setTarget("claude")}>Claude</button>
+          <button className={target === "shared" ? "on" : ""} onClick={() => setTarget("shared")}>All agents</button>
+        </div>
+        <code>{target === "claude" ? "~/.claude/skills" : "~/.agents/skills"}</code>
+      </div>
+      <p className="hint">Every folder with a SKILL.md is installed. A GitHub link to one folder installs only that one. Skills are instructions your agents follow, so install only from sources you trust.</p>
+      {error && <p className="bad">{error}</p>}
+      {result && (
+        <div className="addskill-res">
+          {result.installed.map((x) => <p key={x.path} className="good"><Icon.check /> Installed <b>{x.name}</b> <code>{x.path}</code></p>)}
+          {result.skipped.map((x) => <p key={x.name}>Skipped <b>{x.name}</b>: {x.reason}</p>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SkillsSection() {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
   const query = useDebounced(q, 160);
   const [src, setSrc] = useState("All");
-  useEffect(() => { api.skills().then((r) => setSkills(r.skills)).catch(() => setFailed(true)); }, []);
+  const load = () => api.skills().then((r) => setSkills(r.skills)).catch(() => setFailed(true));
+  useEffect(() => { load(); }, []);
+  const [adding, setAdding] = useState(false);
   const sources = useMemo(() => ["All", ...new Set((skills ?? []).map((x) => x.source))], [skills]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -277,7 +326,9 @@ function SkillsSection() {
       <div className="skbar">
         <div className="skfind"><Icon.search /><input autoFocus placeholder="Search skills…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <span className="count">{skills ? `${shown.length} of ${skills.length}` : "Loading…"}</span>
+        <button className={"btn sm" + (adding ? " on" : "")} onClick={() => setAdding((v) => !v)}><Icon.plus /> Add skill</button>
       </div>
+      {adding && <AddSkill onDone={load} />}
       {sources.length > 2 && (
         <div className="seg skseg" style={{ padding: 0, gap: 6 }}>
           {sources.map((x) => <button key={x} className={x === src ? "on" : ""} onClick={() => setSrc(x)}>{x}</button>)}

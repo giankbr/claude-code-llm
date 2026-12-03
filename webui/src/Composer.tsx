@@ -32,7 +32,39 @@ export function Composer(props: {
   onSend: (text: string, files?: string[]) => void;
   onStop?: () => void;
 }) {
-  const modSend = uiPrefs(useStore().settings).sendKey === "mod-enter";
+  const store = useStore();
+  const modSend = uiPrefs(store.settings).sendKey === "mod-enter";
+  const [changing, setChanging] = useState(false);
+  // Change model / mode / effort. A stopped agent cannot take the change, so it is
+  // started again first; failures are shown instead of being dropped.
+  const changeConfig = async (configId: string, value: string) => {
+    const id = props.sessionId;
+    if (!id || changing) return;
+    setChanging(true);
+    try {
+      const meta = store.sessions.find((m) => m.id === id);
+      if (meta?.status === "exited") {
+        store.toast("Starting the agent again…");
+        await api.resume(id);
+      }
+      if (!meta || meta.status !== "running") {
+        const until = Date.now() + 45_000;
+        for (;;) {
+          const now = (await api.list()).find((m) => m.id === id);
+          if (now?.status === "running") break;
+          if (now?.status === "exited" && Date.now() > until - 43_000) throw new Error(now.error || "The agent did not start.");
+          if (Date.now() > until) throw new Error("The agent took too long to start.");
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      await api.config(id, configId, value);
+      store.reload();
+    } catch (err) {
+      store.toast(err instanceof Error ? err.message : "Could not change that setting.");
+    } finally {
+      setChanging(false);
+    }
+  };
   const [text, setText] = useState("");
   const picked = useRef<Set<string>>(new Set());
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -149,8 +181,8 @@ export function Composer(props: {
               {props.mode === "thread" && configPills.map((c) => (
                 <Dropdown
                   key={c.id}
-                  trigger={(o) => <button className="pill" title={c.name}><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
-                  items={c.options.map((x) => ({ label: x.name, sub: x.description, on: x.value === c.currentValue, onClick: () => props.sessionId && api.config(props.sessionId, c.id, x.value) }))}
+                  trigger={(o) => <button className="pill" title={c.name} disabled={changing} style={changing ? { opacity: .6 } : undefined}><span>{c.options.find((x) => x.value === c.currentValue)?.name ?? c.currentValue}</span><Icon.chevron className={"chev" + (o ? " flip" : "")} /></button>}
+                  items={c.options.map((x) => ({ label: x.name, sub: x.description, on: x.value === c.currentValue, onClick: () => { if (x.value !== c.currentValue) void changeConfig(c.id, x.value); } }))}
                 />
               ))}
               <div className="sp" />
