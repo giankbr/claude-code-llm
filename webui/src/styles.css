@@ -579,3 +579,10 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .stale { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid color-mix(in srgb, #e3a008 45%, var(--border)); border-radius: 10px; background: var(--card); }
 .stale p { margin: 0; font-size: 13px; line-height: 19px; }
 .stale .hint { font-size: 12.5px; color: var(--mfg); }
+/* Settings → Agents: ready-made roles. */
+.presets { display: flex; flex-direction: column; border: 1px dashed var(--border); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+.presets-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; font-size: 12.5px; color: var(--mfg); }
+.preset { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.preset-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.preset-t b { font-weight: 550; flex: none; }
+.preset-t > span:last-child { color: var(--mfg); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -344,6 +344,22 @@ function RoleCard({ role, isNew, onSave, onDelete, onCancel }: { role: Role; isN
   );
 }
 
+// Ready-made roles. `tier` picks a Claude model: the cheap ones do the reading and checking.
+const PRESETS: { name: string; blurb: string; tier?: "haiku" | "sonnet" | "opus"; when: string; instructions: string }[] = [
+  { name: "Planner", blurb: "Breaks a task into steps before any code", tier: "opus", when: "plan, design, architecture, approach, rencana",
+    instructions: "Plan the work, do not write or change code. Read what you need, then answer with: the goal in one sentence, the files to touch, numbered steps small enough to do one at a time, and the risks or open questions. Keep it short." },
+  { name: "Coder", blurb: "Implements a change, keeps it small", tier: "sonnet", when: "implement, build, add, fix, refactor, buat, benerin, tambah",
+    instructions: "Implement exactly what is asked, with the smallest change that works. Follow the code style already in the folder. Run the project's type check or tests when they exist. End with which files changed and what you verified." },
+  { name: "Reviewer", blurb: "Checks changes for real bugs, edits nothing", tier: "sonnet", when: "review, audit, check, cek, periksa",
+    instructions: "Review the changes, do not edit files. Look at the actual diff. Report only real problems: bugs, broken behaviour, missed cases, security issues. One short item per problem with the file and line. Skip style and taste. Answer exactly \"No issues\" when there is nothing to fix." },
+  { name: "Tester", blurb: "Writes and runs tests for a change", tier: "sonnet", when: "test, tests, coverage, tes",
+    instructions: "Write tests for the behaviour described, using the test tools the project already has. Cover the normal case, the edges and one failure case. Run them and report which pass and which fail. Do not change the code under test; report a bug instead." },
+  { name: "Explainer", blurb: "Answers questions about the code, cheaply", tier: "haiku", when: "explain, what, why, how, where, jelasin, apa, kenapa, gimana",
+    instructions: "Answer the question about this codebase. Read only what you need and change nothing. Be brief: the answer first, then the files and lines it comes from." },
+  { name: "Researcher", blurb: "Looks things up and compares options", tier: "sonnet", when: "research, compare, find, docs, cari, bandingin",
+    instructions: "Research the question: read the code and the documentation, search the web when you can. Change nothing. Answer with a recommendation first, then the options you compared and their sources." },
+];
+
 // Roles: who does what, the review after changes, and automatic routing.
 function RolesSection() {
   const s = useStore();
@@ -358,17 +374,48 @@ function RolesSection() {
     await s.saveSettings({ roles: saved.roles ?? [], team: saved.team ?? {} });
   };
   const saveTeam = (p: Team) => s.saveSettings({ team: { ...team, ...p } });
+  // A preset runs on the default agent when it is ready, else the first ready one; the model hint only fits Claude.
+  const presetAgent = s.agents.find((a) => a.id === st.defaultAgent && a.available && a.transport === "acp")?.id ?? firstAgent;
+  const fromPreset = (p: (typeof PRESETS)[number]): Role => ({
+    id: slug(p.name), name: p.name, agent: presetAgent, instructions: p.instructions, when: p.when,
+    ...(p.tier && presetAgent.startsWith("claude") ? { model: p.tier } : {}),
+  });
+  const missing = PRESETS.filter((p) => !roles.some((r) => r.id === slug(p.name)));
+  const [showPresets, setShowPresets] = useState(false);
+  const addPresets = (list: typeof PRESETS) => {
+    const room = 12 - roles.length;
+    saveRoles([...roles, ...list.slice(0, room).map(fromPreset)]).then(
+      () => s.toast(list.length === 1 ? `Added ${list[0].name}.` : `Added ${Math.min(room, list.length)} roles.`),
+      (e) => s.toast(e instanceof Error ? e.message : "Could not add the role."),
+    );
+  };
+  const presetsOpen = missing.length > 0 && presetAgent !== "" && (showPresets || roles.length === 0);
   return (
     <>
-      <div className="shead"><span>Roles</span><button className="btn sm" onClick={() => setAdding(true)} disabled={adding || roles.length >= 12}>Add role</button></div>
+      <div className="shead"><span>Roles</span>
+        <span style={{ display: "flex", gap: 6 }}>
+          {roles.length > 0 && missing.length > 0 && <button className={"btn sm" + (showPresets ? " on" : "")} onClick={() => setShowPresets((v) => !v)}>Presets</button>}
+          <button className="btn sm" onClick={() => setAdding(true)} disabled={adding || roles.length >= 12}>Add role</button>
+        </span>
+      </div>
       <p className="rolehint">A role is an agent with a job. In a thread, choose it from the role pill or start a message with <code>@name</code>; its answer appears in the thread.</p>
       <div className="rolelist">
         {roles.map((r) => (
           <RoleCard key={r.id} role={r} onSave={(n) => saveRoles(roles.map((x) => (x.id === r.id ? n : x)))} onDelete={() => { saveRoles(roles.filter((x) => x.id !== r.id)).catch((e) => s.toast(e instanceof Error ? e.message : "Could not delete the role.")); }} />
         ))}
         {adding && <RoleCard isNew role={{ id: "", name: "", agent: firstAgent }} onSave={async (n) => { await saveRoles([...roles, n]); setAdding(false); }} onCancel={() => setAdding(false)} />}
-        {!roles.length && !adding && <p className="rolehint">No roles yet. Example: “Coder” on Claude, “Reviewer” on Codex.</p>}
       </div>
+      {presetsOpen && (
+        <div className="presets">
+          <div className="presets-h"><span>Ready-made roles, on {s.agents.find((a) => a.id === presetAgent)?.name ?? presetAgent}. Edit anything after adding.</span><button className="btn sm" onClick={() => addPresets(missing)} disabled={roles.length >= 12}>Add all</button></div>
+          {missing.map((p) => (
+            <div key={p.name} className="preset">
+              <div className="preset-t"><b>{p.name}</b>{p.tier && presetAgent.startsWith("claude") && <span className="tag plain">{p.tier}</span>}<span>{p.blurb}</span></div>
+              <button className="btn sm" onClick={() => addPresets([p])} disabled={roles.length >= 12}>Add</button>
+            </div>
+          ))}
+        </div>
+      )}
       {roles.length > 0 && (
         <>
           <Row title="Review after changes" hint="When the main agent changes files, this role reviews them.">
