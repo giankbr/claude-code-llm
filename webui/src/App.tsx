@@ -188,12 +188,18 @@ function Sidebar(p: SideProps) {
   );
 }
 
-function TitleBar({ onToggleSide, onTogglePanel, panelOn, canPanel }: { onToggleSide: () => void; onTogglePanel: () => void; panelOn: boolean; canPanel: boolean }) {
+function TitleBar({ onToggleSide, onTogglePanel, panelOn, canPanel, narrow }: { onToggleSide: () => void; onTogglePanel: () => void; panelOn: boolean; canPanel: boolean; narrow: boolean }) {
+  const s = useStore();
+  const m = s.activeTab?.sessionId ? s.sessions.find((x) => x.id === s.activeTab!.sessionId) : undefined;
+  const name = narrow ? (m ? title(m) : "New thread") : "Podyum";
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <button className="iconbtn" onClick={onToggleSide} title="Toggle sidebar"><Icon.side /></button>
-      <span className="tt" data-tauri-drag-region>Podyum</span>
-      <button className={"iconbtn" + (panelOn ? " on" : "")} title="Details panel" disabled={!canPanel} onClick={onTogglePanel}><Icon.panel /></button>
+      <button className="iconbtn" onClick={onToggleSide} title="Threads" aria-label="Threads"><Icon.side /></button>
+      <span className="tt" data-tauri-drag-region>{narrow && m && <AgentMark agent={m.agent} />}<span>{name}</span></span>
+      <span className="tbtools">
+        {narrow && <button className="iconbtn" onClick={s.newTab} title="New thread" aria-label="New thread"><Icon.plus /></button>}
+        <button className={"iconbtn" + (panelOn ? " on" : "")} title="Details panel" aria-label="Details panel" disabled={!canPanel} onClick={onTogglePanel}><Icon.panel /></button>
+      </span>
     </header>
   );
 }
@@ -354,13 +360,13 @@ function Main() {
 
   return (
     <div className={"app" + (tight ? " tight" : "") + (narrow ? " narrow" : "")} style={{ gridTemplateColumns: cols }}>
-      <TitleBar onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
+      <TitleBar narrow={narrow} onToggleSide={() => setMini((v) => !v)} onTogglePanel={() => setPanel((cur) => (cur ? null : "changes"))} panelOn={showPanel} canPanel={hasSession} />
       {narrow && !mini && <div className="drawer-scrim" onClick={() => setMini(true)} />}
       {(mini || narrow) && <span />}
       {mini ? null : <Sidebar sessionId={tab?.sessionId ?? undefined} folder={meta?.cwd} panel={showPanel ? panel : null} onPanel={openPanel}
-        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); }} />}
+        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); if (narrow) setMini(true); }} />}
       <main>
-        <TabBar onToggleTerm={toggleTerm} termOn={term} />
+        {!narrow && <TabBar onToggleTerm={toggleTerm} termOn={term} />}
         {tab && !tab.sessionId ? (
           <>
             <Launch
