@@ -349,6 +349,7 @@ type Settings = {
   defaultAgent?: string;                 // preselected in the launcher
   textSize: "small" | "normal" | "large";            // default "normal"
   theme: "dark" | "light";                           // default "dark"
+  accent?: string;                                   // "#rrggbb" accent colour; absent = default blue
   notify: { needsYou: boolean; done: boolean };      // defaults true / true
   mcpServers: McpServer[];
 };

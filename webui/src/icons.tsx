@@ -1,0 +1,33 @@
+// Inline stroke icons (lucide geometry), sized by the parent's font/box via width:1em in CSS.
+import type { JSX } from "react";
+
+const P = (d: string) => (props: { className?: string }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={props.className} aria-hidden>
+    <path d={d} />
+  </svg>
+);
+
+export const Icon: Record<string, (p: { className?: string }) => JSX.Element> = {
+  edit: P("M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"),
+  search: P("M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3"),
+  folder: P("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"),
+  chat: P("M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2Z"),
+  plus: P("M12 5v14 M5 12h14"),
+  x: P("M18 6 6 18 M6 6l12 12"),
+  copy: P("M9 9h10v10H9Z M5 15V5h10"),
+  retry: P("M3 12a9 9 0 1 0 3-6.7L3 8 M3 4v4h4"),
+  terminal: P("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M7 9l3 3-3 3 M13 15h4"),
+  panel: P("M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M15 4v16"),
+  bell: P("M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"),
+  gear: P("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 6.7 19.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 5 13.6H4.9a2 2 0 1 1 0-4H5a1.6 1.6 0 0 0 1.5-2.6l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 12 4.9V5a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8"),
+  up: P("M12 19V5 M5 12l7-7 7 7"),
+  side: P("M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M9 4v16"),
+  ext: P("M15 3h6v6 M10 14 21 3 M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"),
+  hand: P("M18 11V6a1.5 1.5 0 0 0-3 0 M15 10V4.5a1.5 1.5 0 0 0-3 0V10 M12 10V5.5a1.5 1.5 0 0 0-3 0V12 M9 11.5 7.5 10a1.6 1.6 0 0 0-2.3 2.2l3.3 4.3A5 5 0 0 0 12.5 19H15a4 4 0 0 0 4-4v-4"),
+  chevron: P("M6 9l6 6 6-6"),
+  branch: P("M6 3v12 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M6 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0a9 9 0 0 1-9 9"),
+  server: P("M4 4h16v6H4Z M4 14h16v6H4Z M8 7h.01 M8 17h.01"),
+  file: P("M14 3v5h5 M7 3h7l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"),
+  power: P("M12 4v8 M6.3 7.3a8 8 0 1 0 11.4 0"),
+  spark: P("M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5 18 18 M18 6l-2.5 2.5 M8.5 15.5 6 18"),
+};

@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Icon } from "./icons";
+
+// The italic "m" wordmark.
+export function Mark({ size = 20 }: { size?: number }) {
+  return (
+    <span style={{ fontWeight: 800, fontStyle: "italic", fontSize: size, lineHeight: 1, letterSpacing: "-.04em", color: "var(--logo)", fontFamily: "var(--fsans)" }}>
+      m
+    </span>
+  );
+}
+
+export type MenuItem = { label: string; sub?: string; on?: boolean; onClick: () => void } | "sep";
+
+// A click-to-open dropdown anchored under its trigger.
+export function Dropdown({ trigger, items, align = "left", width }: { trigger: (open: boolean) => ReactNode; items: MenuItem[]; align?: "left" | "right"; width?: number }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={wrap} style={{ position: "relative", display: "inline-flex" }}>
+      <span onClick={() => setOpen((v) => !v)} style={{ display: "inline-flex" }}>{trigger(open)}</span>
+      {open && (
+        <>
+          <div className="scrim" onClick={() => setOpen(false)} />
+          <div className="menu" style={{ bottom: "calc(100% + 6px)", [align]: 0, minWidth: width } as React.CSSProperties}>
+            {items.map((it, i) => it === "sep" ? <div className="sep" key={i} /> : (
+              <button key={i} className={it.on ? "on" : ""} onClick={() => { it.onClick(); setOpen(false); }}>
+                <span style={{ flex: 1 }}>{it.label}</span>
+                {it.sub && <span className="sub">{it.sub}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Close helper for custom popovers.
+export function useOutside(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("mousedown", h);
+    document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [onClose]);
+  return ref;
+}
+
+export { Icon };

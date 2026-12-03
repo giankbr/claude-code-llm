@@ -13,8 +13,19 @@ import type { AgentInfo, Event, PromptImage, PromptResult, SearchMatch, SessionM
 import { readChat } from "./transcript.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 
-// Named app.html (not index.html) because the repo .gitignore ignores index.html.
-const PAGE = new URL("./web/app.html", import.meta.url).pathname;
+// The React build (webui/) is emitted to web/ui/; its entry is named app.html
+// (not index.html) because the repo .gitignore ignores index.html. Hashed JS/CSS
+// live under web/ui/assets/ and are served with a long cache lifetime.
+const UI_DIR = new URL("./web/ui/", import.meta.url).pathname;
+const PAGE = UI_DIR + "app.html";
+
+const ASSET_TYPES: Record<string, string> = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+  ".map": "application/json; charset=utf-8",
+};
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -45,6 +56,9 @@ const VENDOR: Record<string, { file: string | null; type: string }> = {
   "/vendor/xterm.js": { file: pkgFile("@xterm/xterm", "main"), type: "text/javascript; charset=utf-8" },
   "/vendor/xterm.css": { file: pkgFile("@xterm/xterm", "style"), type: "text/css; charset=utf-8" },
   "/vendor/addon-fit.js": { file: pkgFile("@xterm/addon-fit", "main"), type: "text/javascript; charset=utf-8" },
+  // Symbols-only Nerd Font so a Powerline/Nerd-Font shell prompt renders its glyphs
+  // in the terminal instead of tofu boxes. Vendored in the repo, served as-is.
+  "/vendor/symbols-nerd-font.woff2": { file: new URL("./web/vendor/SymbolsNerdFontMono-Regular.woff2", import.meta.url).pathname, type: "font/woff2" },
 };
 
 /** An error with the HTTP status it should be answered with. */
@@ -195,6 +209,9 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (get && pathname.startsWith("/vendor/")) {
       return serveVendor(res, pathname);
+    }
+    if (get && pathname.startsWith("/assets/")) {
+      return serveAsset(res, pathname);
     }
     if (get && pathname === "/api/pty/stream") {
       return streamPty(res, query.get("id") || "");
@@ -426,6 +443,21 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     res.writeHead(200, { "content-type": entry.type, "cache-control": "public, max-age=31536000, immutable" });
     res.end(readFileSync(entry.file));
+  };
+
+  /** Serve a hashed build asset from web/ui/assets/. The request never forms a path
+   * outside that folder: only the base file name is used. 404 with a plain sentence. */
+  const serveAsset = (res: http.ServerResponse, pathname: string): void => {
+    const name = path.basename(pathname);
+    const file = path.join(UI_DIR, "assets", name);
+    const type = ASSET_TYPES[path.extname(name).toLowerCase()];
+    if (!type || path.dirname(file) !== path.join(UI_DIR, "assets") || !existsSync(file)) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+      res.end("Not found. Build the web UI (cd webui && bun run build).");
+      return;
+    }
+    res.writeHead(200, { "content-type": type, "cache-control": "public, max-age=31536000, immutable" });
+    res.end(readFileSync(file));
   };
 
   /**

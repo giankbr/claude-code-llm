@@ -170,6 +170,8 @@ export type Settings = {
   defaultAgent?: string;
   textSize: "small" | "normal" | "large";
   theme: "dark" | "light";
+  /** Accent colour as `#rrggbb`; absent means the default blue. */
+  accent?: string;
   notify: { needsYou: boolean; done: boolean };
   mcpServers: McpServer[];
 };

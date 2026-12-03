@@ -1,0 +1,175 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { api } from "./api";
+import type { AgentInfo, SessionMeta, Settings, ThreadItem, ThreadState } from "./api";
+
+export type Tab = { key: string; sessionId: string | null };
+
+export type ThreadData = { items: ThreadItem[]; state: ThreadState; rev: number };
+
+type Store = {
+  agents: AgentInfo[];
+  sessions: SessionMeta[];
+  settings: Settings | null;
+  tabs: Tab[];
+  activeKey: string;
+  activeTab: Tab | undefined;
+  openApps: { id: string; name: string }[];
+  toast: (msg: string) => void;
+  toastMsg: string | null;
+
+  openSession: (id: string) => void;
+  newTab: () => void;
+  closeTab: (key: string) => void;
+  setActive: (key: string) => void;
+
+  thread: (id: string) => ThreadData | undefined;
+  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean }) => Promise<void>;
+  reload: () => void;
+  saveSettings: (p: Partial<Settings>) => Promise<void>;
+};
+
+const Ctx = createContext<Store | null>(null);
+export const useStore = () => {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("no store");
+  return s;
+};
+
+function applyLook(s: Pick<Settings, "theme" | "textSize"> & { accent?: string }) {
+  const r = document.documentElement;
+  r.dataset.theme = s.theme === "light" ? "light" : "dark";
+  const px = s.textSize === "small" ? "13px" : s.textSize === "large" ? "15px" : "14px";
+  r.style.setProperty("--read", px);
+  if (s.accent) r.style.setProperty("--accent", s.accent);
+  else r.style.removeProperty("--accent");
+}
+
+let tabSeq = 1;
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [sessions, setSessions] = useState<SessionMeta[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [openApps, setOpenApps] = useState<{ id: string; name: string }[]>([]);
+  const [tabs, setTabs] = useState<Tab[]>([{ key: "new-0", sessionId: null }]);
+  const [activeKey, setActiveKey] = useState("new-0");
+  const [threads, setThreads] = useState<Record<string, ThreadData>>({});
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef(0);
+
+  const toast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2600);
+  }, []);
+
+  const reload = useCallback(() => { api.list().then(setSessions).catch(() => {}); }, []);
+
+  // initial load
+  useEffect(() => {
+    api.agents().then(setAgents).catch(() => {});
+    api.openApps().then((r) => setOpenApps(r.apps)).catch(() => {});
+    api.settings().then((s) => { setSettings(s); applyLook(s); }).catch(() => {});
+    reload();
+  }, [reload]);
+
+  // poll the session list
+  useEffect(() => {
+    const t = window.setInterval(reload, 1600);
+    return () => window.clearInterval(t);
+  }, [reload]);
+
+  const activeTab = tabs.find((t) => t.key === activeKey);
+  const activeSession = activeTab?.sessionId ?? null;
+
+  // poll the active thread incrementally
+  useEffect(() => {
+    if (!activeSession) return;
+    let stop = false;
+    const tick = async () => {
+      if (stop) return;
+      const cur = threadsRef.current[activeSession];
+      try {
+        const r = await api.thread(activeSession, cur ? cur.rev : 0);
+        if (stop) return;
+        setThreads((prev) => {
+          const old = prev[activeSession];
+          const byId = new Map((old?.items ?? []).map((i) => [i.id, i]));
+          for (const it of r.items) byId.set(it.id, it);
+          const items = [...byId.values()].sort((a, b) => a.ts - b.ts || a.rev - b.rev);
+          return { ...prev, [activeSession]: { items, state: r.state, rev: Math.max(old?.rev ?? 0, r.rev) } };
+        });
+      } catch { /* keep trying */ }
+    };
+    tick();
+    const t = window.setInterval(tick, 900);
+    return () => { stop = true; window.clearInterval(t); };
+  }, [activeSession]);
+
+  const threadsRef = useRef(threads);
+  threadsRef.current = threads;
+
+  const openSession = useCallback((id: string) => {
+    setTabs((prev) => {
+      const ex = prev.find((t) => t.sessionId === id);
+      if (ex) { setActiveKey(ex.key); return prev; }
+      const key = `s-${id}`;
+      setActiveKey(key);
+      return [...prev, { key, sessionId: id }];
+    });
+  }, []);
+
+  const newTab = useCallback(() => {
+    const key = `new-${tabSeq++}`;
+    setTabs((prev) => [...prev, { key, sessionId: null }]);
+    setActiveKey(key);
+  }, []);
+
+  const closeTab = useCallback((key: string) => {
+    setTabs((prev) => {
+      const idx = prev.findIndex((t) => t.key === key);
+      if (idx < 0) return prev;
+      const next = prev.filter((t) => t.key !== key);
+      const ensured = next.length ? next : [{ key: `new-${tabSeq++}`, sessionId: null }];
+      setActiveKey((ak) => ak === key ? (ensured[Math.max(0, idx - 1)] ?? ensured[0]).key : ak);
+      return ensured;
+    });
+  }, []);
+
+  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean }) => {
+    let sessionId = tab.sessionId;
+    if (!sessionId) {
+      const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: opts.text, worktree: opts.worktree });
+      sessionId = meta.id;
+      setSessions((prev) => [meta, ...prev.filter((s) => s.id !== meta.id)]);
+      setTabs((prev) => prev.map((t) => t.key === tab.key ? { ...t, sessionId: meta.id } : t));
+      reload();
+      return;
+    }
+    const r = await api.prompt(sessionId, opts.text);
+    if (r.queued) toast("Queued — it will send when the current turn ends.");
+    reload();
+  }, [reload, toast]);
+
+  const saveSettings = useCallback(async (p: Partial<Settings>) => {
+    // Apply right away so theme/accent/text size change without waiting on the round-trip.
+    setSettings((prev) => {
+      const merged = prev ? { ...prev, ...p } : prev;
+      if (merged) applyLook(merged);
+      return merged;
+    });
+    try {
+      const s = await api.saveSettings(p);
+      setSettings(s); applyLook(s);
+    } catch { /* keep the optimistic value */ }
+  }, []);
+
+  const value = useMemo<Store>(() => ({
+    agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg,
+    openSession, newTab, closeTab, setActive: setActiveKey,
+    thread: (id) => threads[id], send, reload, saveSettings,
+  }), [agents, sessions, settings, tabs, activeKey, activeTab, openApps, toast, toastMsg, openSession, newTab, closeTab, threads, send, reload, saveSettings]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

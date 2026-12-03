@@ -1,0 +1,121 @@
+// Typed client for the maestro web API (see src/orchestrator/CONTRACT.md).
+// Every route is 127.0.0.1-only and same-origin; the React app is served by the
+// same server, so plain fetch to a relative path works.
+
+export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; available: boolean; reason?: string };
+
+export type SessionMeta = {
+  id: string;
+  name?: string;
+  title?: string;
+  agent?: string;
+  transport: "pty" | "acp";
+  status: "starting" | "running" | "exited";
+  agentState?: "idle" | "working" | "blocked";
+  cwd?: string;
+  resumable?: boolean;
+  pinned?: boolean;
+  archived?: boolean;
+  attachedTo?: string;
+  activeTurn?: boolean;
+  error?: string;
+  ts?: number;
+  git?: { worktree?: string; base?: string };
+};
+
+export type ToolContent =
+  | { type: "text"; text: string }
+  | { type: "diff"; path: string; oldText: string; newText: string };
+
+export type ThreadItem = { id: string; rev: number; ts: number } & (
+  | { kind: "message"; role: "user" | "agent" | "thought"; text: string; streaming: boolean; images?: number }
+  | { kind: "tool"; title: string; toolKind: string; status: "pending" | "in_progress" | "completed" | "failed"; detail: string; content: ToolContent[]; diffStat?: { added: number; removed: number } }
+  | { kind: "plan"; entries: { content: string; status: "pending" | "in_progress" | "completed"; priority?: string }[] }
+  | { kind: "permission"; title: string; toolId?: string; options: { optionId: string; name: string; kind: string }[]; resolved?: string }
+  | { kind: "notice"; level: "info" | "error"; text: string }
+);
+
+export type ConfigOption = {
+  id: string; name: string; category?: string; currentValue: string;
+  options: { value: string; name: string; description?: string }[];
+};
+
+export type ThreadState = {
+  activeTurn: boolean;
+  configOptions: ConfigOption[];
+  usage?: { used: number; size: number };
+  error?: string;
+  queued: { id: string; text: string; images?: number }[];
+  commands: { name: string; description?: string; hint?: string }[];
+  prompt: { image: boolean };
+};
+
+export type ThreadResponse = { rev: number; items: ThreadItem[]; state: ThreadState };
+
+export type Settings = {
+  defaultAgent?: string;
+  textSize: "small" | "normal" | "large";
+  theme: "dark" | "light";
+  accent?: string;
+  notify: { needsYou: boolean; done: boolean };
+  mcpServers: McpServer[];
+};
+export type McpServer = { id: string; name: string; enabled: boolean; command: string; args: string[]; env: Record<string, string> };
+
+export type GitStatus = {
+  isRepo: boolean; branch?: string; base?: string;
+  hasUpstream?: boolean; ahead?: number; behind?: number;
+  files: { path: string; status: string; added: number; removed: number }[];
+  added: number; removed: number;
+  pr?: { url: string; number: number; state: string } | null;
+};
+
+export type TreeEntry = { name: string; path: string; kind: "dir" | "file"; ignored?: boolean };
+
+class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
+
+async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body !== undefined ? { "content-type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new ApiError(res.status, (data && data.error) || `Request failed (${res.status})`);
+  return data as T;
+}
+const qs = (o: Record<string, string | number | undefined>) =>
+  "?" + Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+
+export const api = {
+  agents: () => req<AgentInfo[]>("GET", "/api/agents"),
+  list: () => req<SessionMeta[]>("GET", "/api/list"),
+  spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
+  thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),
+  prompt: (id: string, text: string, files?: string[]) => req<{ ok: true; queued: boolean }>("POST", "/api/prompt", { id, text, files }),
+  cancel: (id: string) => req<{ ok: true }>("POST", "/api/cancel", { id }),
+  permission: (id: string, requestId: string, optionId: string | null) => req<{ ok: true }>("POST", "/api/permission", { id, requestId, optionId }),
+  config: (id: string, configId: string, value: string) => req<{ ok: true }>("POST", "/api/config", { id, configId, value }),
+  kill: (id: string) => req<{ ok: true }>("POST", "/api/kill", { id }),
+  resume: (id: string) => req<{ ok: true }>("POST", "/api/resume", { id }),
+  remove: (id: string) => req<{ ok: true }>("POST", "/api/remove", { id }),
+  rename: (id: string, name: string) => req<{ ok: true }>("POST", "/api/rename", { id, name }),
+  unqueue: (id: string, queueId: string) => req<{ ok: true }>("POST", "/api/unqueue", { id, queueId }),
+  flag: (id: string, b: { pinned?: boolean; archived?: boolean }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
+  files: (id: string, q: string) => req<{ files: string[] }>("GET", "/api/files" + qs({ id, q })),
+  search: (q: string) => req<{ matches: { id: string; itemId: string; role: string; snippet: string }[] }>("GET", "/api/search" + qs({ q })),
+  settings: () => req<Settings>("GET", "/api/settings"),
+  saveSettings: (p: Partial<Settings>) => req<Settings>("POST", "/api/settings", p),
+  browse: (path?: string, hidden?: boolean) => req<{ path: string; parent: string | null; home: string; repo: boolean; entries: { name: string; path: string; repo: boolean }[]; truncated: boolean }>("GET", "/api/browse" + qs({ path, hidden: hidden ? 1 : undefined })),
+  gitStatus: (id: string) => req<GitStatus>("GET", "/api/git/status" + qs({ id })),
+  gitAction: (id: string, action: string, message?: string) => req<{ ok: boolean; steps: { step: string; ok: boolean; message: string }[]; prUrl?: string }>("POST", "/api/git/action", { id, action, message }),
+  tree: (id: string, path?: string) => req<{ entries: TreeEntry[]; truncated: boolean }>("GET", "/api/fs/tree" + qs({ id, path })),
+  openApps: () => req<{ apps: { id: string; name: string }[] }>("GET", "/api/open/apps"),
+  open: (id: string, app: string, path?: string) => req<{ ok: true }>("POST", "/api/open", { id, app, path }),
+};
+
+export { ApiError };

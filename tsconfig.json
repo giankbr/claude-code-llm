@@ -26,5 +26,5 @@
     "noPropertyAccessFromIndexSignature": false
   },
   // The desktop app's build output contains generated .js files that are not source.
-  "exclude": ["node_modules", "desktop/src-tauri/target", "desktop/src-tauri/gen"]
+  "exclude": ["node_modules", "desktop/src-tauri/target", "desktop/src-tauri/gen", "webui"]
 }

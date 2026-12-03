@@ -131,7 +131,17 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
     mcpServers: current.mcpServers,
   };
   if (current.defaultAgent) next.defaultAgent = current.defaultAgent;
+  if (current.accent) next.accent = current.accent;
 
+  if ("accent" in patch) {
+    const v = patch.accent;
+    if (v === null || v === undefined || v === "") delete next.accent;
+    else {
+      const hex = text(v, "accent", 7).trim().toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(hex)) throw new SettingsError('accent must be a colour like "#0d74ce".');
+      next.accent = hex;
+    }
+  }
   if ("defaultAgent" in patch) {
     const v = patch.defaultAgent;
     if (v === null || v === undefined || v === "") delete next.defaultAgent;

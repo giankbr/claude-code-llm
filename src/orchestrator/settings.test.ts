@@ -103,6 +103,17 @@ describe("SettingsStore", () => {
     expect(lines).toEqual([]);
   });
 
+  test("accent: a #rrggbb colour is kept (lower-cased), cleared by null/\"\", and a bad value refused", () => {
+    expect(mergeSettings(defaultSettings(), { accent: "#0D74CE" }).accent).toBe("#0d74ce");
+    const withAccent = mergeSettings(defaultSettings(), { accent: "#7c4ddb" });
+    expect(mergeSettings(withAccent, { theme: "light" }).accent).toBe("#7c4ddb"); // carried forward
+    expect(mergeSettings(withAccent, { accent: null }).accent).toBeUndefined();
+    expect(mergeSettings(withAccent, { accent: "" }).accent).toBeUndefined();
+    expect(bad({ accent: "0d74ce" })).toContain("accent");
+    expect(bad({ accent: "#fff" })).toContain("accent");
+    expect(bad({ accent: "red" })).toContain("accent");
+  });
+
   test("a bad change is refused and nothing is written", async () => {
     const file = path.join(tmp, "b.json");
     const store = new SettingsStore(file, () => {});
