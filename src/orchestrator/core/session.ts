@@ -198,14 +198,16 @@ export class AgentSession extends EventEmitter {
 
   kill(signal: NodeJS.Signals = "SIGTERM"): void {
     try {
-      this.term.kill(signal);
+      if (process.platform === "win32") this.term.kill();
+      else this.term.kill(signal);
     } catch {
     }
     if (signal !== "SIGKILL") {
       setTimeout(() => {
         if (this.status !== "exited") {
           try {
-            this.term.kill("SIGKILL");
+            if (process.platform === "win32") this.term.kill();
+            else this.term.kill("SIGKILL");
           } catch {
           }
         }
