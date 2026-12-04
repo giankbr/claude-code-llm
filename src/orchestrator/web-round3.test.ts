@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { socketPath } from "./paths.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -73,7 +73,7 @@ beforeAll(async () => {
     });
   });
   base = `http://127.0.0.1:${port}`;
-  web = spawn("node", ["-e", `import(${JSON.stringify(WEB)}).then((m) => m.runWeb(${port}))`], { stdio: "ignore", env: testEnv(dir) });
+  web = spawn("node", ["-e", `import(${JSON.stringify(pathToFileURL(WEB).href)}).then((m) => m.runWeb(${port}))`], { stdio: "ignore", env: testEnv(dir) });
   await waitFor("web server", () => get("/api/list").then((r) => r.status === 200, () => false), 15000);
 }, 20000);
 

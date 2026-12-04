@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { socketPath } from "../paths.ts";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -329,8 +329,8 @@ describe("queue, slash commands, files", () => {
     const [user, answer] = s.thread.items as [Item<"message">, Item<"message">];
     expect(user).toMatchObject({ role: "user", text: "links @a.txt @sub/b c.txt" });
     expect(JSON.parse(answer.text.replace(/^links=/, ""))).toEqual([
-      { name: "a.txt", uri: `file://${tmp}/a.txt` },
-      { name: "sub/b c.txt", uri: `file://${tmp}/sub/b%20c.txt` },
+      { name: "a.txt", uri: pathToFileURL(path.join(tmp, "a.txt")).href },
+      { name: "sub/b c.txt", uri: pathToFileURL(path.join(tmp, "sub", "b c.txt")).href },
     ]);
 
     s.prompt("slow");

@@ -36,7 +36,7 @@ jobs:
   tests:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
