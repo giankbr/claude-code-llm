@@ -60,7 +60,7 @@ async function resolve(raw: string): Promise<string | null> {
   if (/^https?:\/\//i.test(v)) return v;
   if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(v)) return "http://" + v;
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(v)) return "https://" + v;
-  return "https://duckduckgo.com/?q=" + encodeURIComponent(v);
+  return "https://www.google.com/search?q=" + encodeURIComponent(v);
 }
 
 const READ_JS = `(() => {
@@ -217,7 +217,7 @@ export function NativeBrowser({ id }: { id: string }) {
   const view = useRef<HTMLDivElement>(null);
   const urlBox = useRef<HTMLInputElement>(null);
   const last = useRef("");
-  const opening = useRef(false);
+  const opening = useRef(0);
   const tab = tabs.find((t) => t.id === active) ?? null;
   const meta = s.sessions.find((m) => m.id === id);
   const visit = agentVisit(s.thread(id)?.items);
@@ -246,15 +246,15 @@ export function NativeBrowser({ id }: { id: string }) {
 
   const open = async (t: Tab) => {
     const b = bounds();
-    if (!b || opening.current || !t.url) return;
-    opening.current = true;
+    if (!b || !t.url || (opening.current && Date.now() - opening.current < 8000)) return;
+    opening.current = Date.now();
     try {
       await call("browser_open", { id: t.id, url: t.url, bounds: b });
       setOpened((o) => new Set(o).add(t.id));
       last.current = `${t.id}:${JSON.stringify(b)}`;
       setErr("");
     } catch (e) { setErr(String(e)); }
-    finally { opening.current = false; }
+    finally { opening.current = 0; }
   };
 
   useEffect(() => {
@@ -288,7 +288,10 @@ export function NativeBrowser({ id }: { id: string }) {
     urlBox.current?.blur();
     if (!tab || fresh) { addTab(url); return; }
     patchTab(tab.id, { url });
-    if (opened.has(tab.id)) void open({ ...tab, url });
+    setErr("");
+    try {
+      if (!(await call("browser_navigate", { id: tab.id, url }))) setOpened((o) => { const n = new Set(o); n.delete(tab.id); return n; });
+    } catch (e) { setErr(String(e)); }
   };
 
   useEffect(() => {
@@ -299,7 +302,7 @@ export function NativeBrowser({ id }: { id: string }) {
     if (mine) {
       patchTab(mine.id, { url: visit.url });
       setActive(mine.id);
-      if (opened.has(mine.id)) void open({ ...mine, url: visit.url });
+      void call("browser_navigate", { id: mine.id, url: visit.url }).catch(() => {});
     } else addTab(visit.url, true);
   }, [visit?.id]);
 

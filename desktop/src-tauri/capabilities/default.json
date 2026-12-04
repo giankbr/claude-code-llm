@@ -15,6 +15,7 @@
     "core:window:allow-start-dragging",
     "allow-browser-open",
     "allow-browser-ensure",
+    "allow-browser-navigate",
     "allow-browser-eval",
     "allow-browser-place",
     "allow-browser-hide-all",

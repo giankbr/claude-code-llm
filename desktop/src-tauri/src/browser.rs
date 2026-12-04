@@ -128,6 +128,19 @@ pub async fn browser_eval<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id
 }
 
 #[tauri::command]
+pub async fn browser_navigate<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, url: String) -> Result<bool, String> {
+    allowed(&webview)?;
+    let url = web_url(&url)?;
+    match app.get_webview(&label(&id)?) {
+        Some(view) => {
+            view.navigate(url).map_err(|e| e.to_string())?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+#[tauri::command]
 pub async fn browser_place<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, bounds: Option<Bounds>) -> Result<(), String> {
     allowed(&webview)?;
     let name = label(&id)?;
