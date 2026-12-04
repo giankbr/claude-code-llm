@@ -25,6 +25,7 @@ import { browserMode } from "../agentbrowser.ts";
 import { latestCodexLimits } from "../usage.ts";
 import { aiTitle } from "./titles.ts";
 import { limitHit } from "./fallback.ts";
+import { PanelBroker } from "./panel.ts";
 import { QueueStore, type QueueState } from "./queue.ts";
 import { createWorktree, repoRoot } from "../git.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
@@ -142,6 +143,7 @@ export class SessionManager {
         snoozed: meta.snoozed,
         mcpOff: meta.mcpOff,
         browserOn: meta.browserOn,
+        panelOn: meta.panelOn,
         prWatch: meta.prWatch,
         archived: meta.archived,
       },
@@ -934,6 +936,20 @@ export class SessionManager {
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) throw new Error(`The name must be 1 to ${NAME_MAX} characters`);
     if (session instanceof AcpSession) session.rename(trimmed);
     else session.name = trimmed;
+  }
+
+  readonly panel = new PanelBroker();
+
+  setPanel(id: string, on: unknown): void {
+    const s = this.acp(id);
+    if (s.task && s.task.kind !== "handoff") throw new Error("Turn this on in the thread itself.");
+    s.setPanel(on === true);
+  }
+
+  panelCall(sessionId: string, op: unknown, args: unknown): Promise<unknown> {
+    const s = this.sessions.get(sessionId);
+    if (!(s instanceof AcpSession) || !s.panelOn) return Promise.reject(new Error("This thread may not use the side panel browser. The user turns it on in the Browser panel."));
+    return this.panel.call(sessionId, String(op), args);
   }
 
   mcpOff(id: string, off: unknown): void {

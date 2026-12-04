@@ -2,6 +2,7 @@ export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; av
 
 export type SessionMeta = {
   id: string;
+  panelOn?: boolean;
   group?: string;
   checks?: "passed" | "failed";
   name?: string;
@@ -201,6 +202,9 @@ export const api = {
   rename: (id: string, name: string) => req<{ ok: true }>("POST", "/api/rename", { id, name }),
   unqueue: (id: string, queueId: string) => req<{ ok: true }>("POST", "/api/unqueue", { id, queueId }),
   watchPr: (id: string, on: boolean) => req<{ ok: true }>("POST", "/api/thread/watch", { id, on }),
+  threadPanel: (id: string, on: boolean) => req<{ ok: true }>("POST", "/api/thread/panel", { id, on }),
+  panelNext: () => req<{ call: { callId: string; sessionId: string; op: string; args: Record<string, unknown> } | null }>("GET", "/api/panel/next"),
+  panelResult: (callId: string, ok: boolean, data: unknown) => req<{ ok: true }>("POST", "/api/panel/result", { callId, ok, data }),
   threadMcp: (id: string, off: string[]) => req<{ ok: true }>("POST", "/api/thread/mcp", { id, off }),
   flag: (id: string, b: { pinned?: boolean; archived?: boolean; snoozed?: number | null }) => req<{ ok: true }>("POST", "/api/flag", { id, ...b }),
   files: (id: string, q: string) => req<{ files: string[] }>("GET", "/api/files" + qs({ id, q })),

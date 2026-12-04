@@ -30,7 +30,7 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 **Browser**
 - A Browser panel finds the dev servers running in the thread's folder and shows them inside the app, at desktop, tablet or phone width.
 - Type a port, a web address or a file path (`~/site/index.html`) to open it there.
-- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones.
+- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones. Allow a thread's agent to use it and the agent opens pages, reads them, clicks and types there, with your sign-ins, while you watch.
 - Agents get a headless browser (Playwright MCP) when a message is about a website, a link, cloning or research. They open pages, click through them, read console errors and take screenshots. The screenshots show in the thread and the pages they open show in the Browser panel. Set it to Off, When needed or Always in Settings, MCP servers.
 
 **Work around the agents**

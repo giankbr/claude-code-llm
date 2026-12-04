@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentState, GitInfo, McpServer, PromptImage, PromptResult, SessionMeta, SessionStatus, TaskLink, ThreadResponse } from "../protocol.ts";
 import { resolveMcpServers } from "../settings.ts";
-import { BROWSER_ID, isPlaywright, wantsBrowser, withBrowser, type BrowserMode } from "../agentbrowser.ts";
+import { panelServer, BROWSER_ID, isPlaywright, wantsBrowser, withBrowser, type BrowserMode } from "../agentbrowser.ts";
 import { STORE_VERSION, type StoredSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { RESULT_MAX, clip, firstUserText, lastAgentText, matchOption } from "./roles.ts";
@@ -48,6 +48,7 @@ export type AcpSessionSpec = {
     snoozed?: number;
     mcpOff?: string[];
     browserOn?: boolean;
+    panelOn?: boolean;
     prWatch?: PrSeen;
     archived?: boolean;
   };
@@ -114,6 +115,7 @@ export class AcpSession extends EventEmitter {
   snoozed?: number;
   mcpOff?: string[];
   browserOn?: boolean;
+  panelOn?: boolean;
   private readonly browserModeOf?: () => BrowserMode;
   prWatch?: PrSeen;
   private canRestore = false;
@@ -170,6 +172,7 @@ export class AcpSession extends EventEmitter {
       this.snoozed = restored.snoozed && restored.snoozed > Date.now() ? restored.snoozed : undefined;
       this.mcpOff = restored.mcpOff?.length ? [...restored.mcpOff] : undefined;
       this.browserOn = restored.browserOn || undefined;
+      this.panelOn = restored.panelOn || undefined;
       this.prWatch = restored.prWatch;
       this.archived = restored.archived || undefined;
       this.run.over = true;
@@ -373,7 +376,9 @@ export class AcpSession extends EventEmitter {
 
   private serverList(): McpServer[] {
     const mode = this.browserModeOf?.() ?? "off";
-    return withBrowser(this.mcpSource?.() ?? [], mode, !!this.browserOn).filter((s) => !this.mcpOff?.includes(s.id));
+    const list = withBrowser(this.mcpSource?.() ?? [], mode, !!this.browserOn);
+    if (this.panelOn) list.push(panelServer(this.env.PODYUM_SOCKET ?? "", this.id));
+    return list.filter((s) => !this.mcpOff?.includes(s.id));
   }
 
   private giveBrowser(text: string): boolean {
@@ -399,6 +404,20 @@ export class AcpSession extends EventEmitter {
       );
     }
     return session;
+  }
+
+  private wakePending = false;
+
+  private wakeOnExit(): void {
+    if (this.wakePending) return;
+    this.wakePending = true;
+    const go = (st: string) => {
+      if (st !== "exited") return;
+      this.off("status", go);
+      this.wakePending = false;
+      if (this.resumable && this.thread.queue.length) this.wake();
+    };
+    this.on("status", go);
   }
 
   wake(): void {
@@ -456,6 +475,7 @@ export class AcpSession extends EventEmitter {
     }
     this.thread.enqueue(text, files, images);
     if (this.status === "exited") this.wake();
+    else if (this.run.killed) this.wakeOnExit();
     else this.drain();
     return { queued: true };
   }
@@ -472,6 +492,16 @@ export class AcpSession extends EventEmitter {
   rename(name: string): void {
     this.name = name;
     this.renamed = true;
+    this.emit("change");
+  }
+
+  setPanel(on: boolean): void {
+    if (!!this.panelOn === on) return;
+    this.panelOn = on || undefined;
+    if (this.status === "running" && !this.thread.activeTurn && this.canRestore && this.acpSessionId !== undefined) {
+      this.kill("SIGTERM");
+      this.thread.notice("info", on ? "The agent can now use the browser in your side panel. It picks it up with your next message, in the same conversation." : "The agent can no longer use the browser in your side panel.");
+    } else this.thread.notice("info", on ? "The agent gets the browser in your side panel the next time it starts." : "The agent loses the side panel browser the next time it starts.");
     this.emit("change");
   }
 
@@ -596,6 +626,7 @@ export class AcpSession extends EventEmitter {
       ...(this.snoozed && this.snoozed > Date.now() ? { snoozed: this.snoozed } : {}),
       ...(this.mcpOff ? { mcpOff: this.mcpOff } : {}),
       ...(this.browserOn ? { browserOn: true } : {}),
+      ...(this.panelOn ? { panelOn: true } : {}),
       ...(this.prWatch ? { prWatch: true } : {}),
       ...(this.archived ? { archived: true } : {}),
       ...(this.task ? { task: this.taskInfo(this.task) } : {}),
@@ -623,6 +654,7 @@ export class AcpSession extends EventEmitter {
     if (this.snoozed && this.snoozed > Date.now()) meta.snoozed = this.snoozed;
     if (this.mcpOff) meta.mcpOff = this.mcpOff;
     if (this.browserOn) meta.browserOn = true;
+    if (this.panelOn) meta.panelOn = true;
     if (this.prWatch) meta.prWatch = this.prWatch;
     if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;
@@ -638,7 +670,7 @@ export class AcpSession extends EventEmitter {
 
   private canSend(): boolean {
     const run = this.run;
-    return this.status === "running" && !run.over && !!run.conn && !!run.sessionId && !this.thread.activeTurn;
+    return this.status === "running" && !run.over && !run.killed && !!run.conn && !!run.sessionId && !this.thread.activeTurn;
   }
 
   private drain(): void {

@@ -1,3 +1,4 @@
+import { usePanelDriver } from "./NativeBrowser";
 import { CompareBar } from "./Compare";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
@@ -247,6 +248,7 @@ function useMedia(q: string) {
 
 function Main() {
   const s = useStore();
+  usePanelDriver();
   const [mini, setMini] = useState(false);
   const [panel, setPanel] = useState<PanelTab | null>(null);
   const [term, setTerm] = useState(false);

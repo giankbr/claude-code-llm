@@ -226,6 +226,20 @@ class Daemon {
       case "queueRun":
         return ok(this.manager.queueRun(req.on));
 
+      case "panelCall":
+        return ok(await this.manager.panelCall(req.sessionId, req.op, req.args));
+
+      case "panelNext":
+        return ok(await this.manager.panel.next(typeof req.wait === "number" ? req.wait : 25_000));
+
+      case "panelResult":
+        this.manager.panel.result(String(req.callId), req.ok === true, req.data);
+        return ok();
+
+      case "threadPanel":
+        this.manager.setPanel(req.sessionId, req.on);
+        return ok();
+
       case "testPush":
         await this.manager.testPush();
         return ok();

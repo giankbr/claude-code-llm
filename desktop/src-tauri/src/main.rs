@@ -247,6 +247,8 @@ fn main() {
         .manage(Server(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             browser::browser_open,
+            browser::browser_ensure,
+            browser::browser_eval,
             browser::browser_place,
             browser::browser_hide_all,
             browser::browser_go,

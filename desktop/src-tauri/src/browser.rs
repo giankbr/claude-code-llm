@@ -58,12 +58,20 @@ pub async fn browser_open<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id
         }
     }
     if let Some(view) = app.get_webview(&name) {
-        view.navigate(url).map_err(|e| e.to_string())?;
+        if view.url().map(|u| u != url).unwrap_or(true) {
+            view.navigate(url).map_err(|e| e.to_string())?;
+        }
         view.set_bounds(rect(&bounds)).map_err(|e| e.to_string())?;
         view.show().map_err(|e| e.to_string())?;
         return Ok(());
     }
+    create(&app, &name, &id, url, rect(&bounds))?;
+    Ok(())
+}
+
+fn create<R: Runtime>(app: &AppHandle<R>, name: &str, id: &str, url: Url, b: Rect) -> Result<Webview<R>, String> {
     let window = app.get_window("main").ok_or("no main window")?;
+    let (id, name) = (id.to_string(), name.to_string());
     let (on_load, on_title, on_new) = (id.clone(), id.clone(), (app.clone(), name.clone()));
     let builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
         .on_page_load(move |view, payload| {
@@ -82,9 +90,41 @@ pub async fn browser_open<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id
             NewWindowResponse::Deny
         })
         .on_navigation(|url| matches!(url.scheme(), "http" | "https" | "about" | "blob" | "data"));
-    let b = rect(&bounds);
-    window.add_child(builder, b.position, b.size).map_err(|e| e.to_string())?;
+    window.add_child(builder, b.position, b.size).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_ensure<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, url: Option<String>) -> Result<(), String> {
+    allowed(&webview)?;
+    let name = label(&id)?;
+    let view = match app.get_webview(&name) {
+        Some(view) => view,
+        None => {
+            let start = web_url(url.as_deref().unwrap_or("about:blank")).unwrap_or_else(|_| Url::parse("about:blank").unwrap());
+            let view = create(&app, &name, &id, start, Rect { position: LogicalPosition::new(0.0, 0.0).into(), size: LogicalSize::new(1280.0, 800.0).into() })?;
+            let _ = view.hide();
+            return Ok(());
+        }
+    };
+    if let Some(raw) = url {
+        let next = web_url(&raw)?;
+        if view.url().map(|u| u != next).unwrap_or(true) {
+            view.navigate(next).map_err(|e| e.to_string())?;
+        }
+    }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_eval<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, js: String) -> Result<String, String> {
+    allowed(&webview)?;
+    let view = app.get_webview(&label(&id)?).ok_or("that tab is closed")?;
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    view.eval_with_callback(js, move |out| { let _ = tx.send(out); }).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(10)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "the page did not answer".to_string())
 }
 
 #[tauri::command]

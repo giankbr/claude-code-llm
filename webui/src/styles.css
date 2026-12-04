@@ -935,3 +935,21 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .nbt-add svg { width: 14px; height: 14px; }
 .nb-back { transform: rotate(90deg); }
 .nb-fwd { transform: rotate(-90deg); }
+
+.nb-load { height: 2px; flex: none; background: transparent; position: relative; overflow: hidden; }
+.nb-load.on::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; background: var(--primary); animation: nbload 1.1s ease-in-out infinite; }
+@keyframes nbload { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.nb-agent { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--mfg); }
+.nb-agent svg { width: 14px; height: 14px; flex: none; }
+.nb-agent span { flex: 1; min-width: 0; }
+.nb-agent.on { color: var(--fg2); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.nb-agent.on svg { color: var(--primary); }
+.nbt-i.driving .nbt-b { box-shadow: inset 0 0 0 1.5px var(--primary); }
+.nb-start { align-self: center; width: min(320px, 90%); display: flex; flex-direction: column; gap: 10px; color: var(--mfg); font-size: 13px; }
+.nb-start h4 { margin: 0; color: var(--fg); font-size: 15px; font-weight: 600; }
+.nb-start p { margin: 0; line-height: 1.5; }
+.nb-links { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.nb-links > span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dfg); margin-bottom: 2px; }
+.nb-links button { display: flex; align-items: baseline; gap: 8px; text-align: left; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg2); font-size: 12.5px; cursor: pointer; min-width: 0; }
+.nb-links button:hover { border-color: var(--mfg); color: var(--fg); }
+.nb-links em { font-style: normal; color: var(--mfg); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

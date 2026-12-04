@@ -67,6 +67,7 @@ export type SessionMeta = {
   snoozed?: number;
   mcpOff?: string[];
   browserOn?: boolean;
+  panelOn?: boolean;
   prWatch?: boolean;
   archived?: boolean;
   task?: TaskInfo;
@@ -248,6 +249,10 @@ export type Request =
   | { id: string; type: "setSettings"; settings: unknown }
   | ({ id: string; type: "presence" } & PresenceReport)
   | { id: string; type: "testPush" }
+  | { id: string; type: "panelCall"; sessionId: string; op: string; args?: unknown }
+  | { id: string; type: "panelNext"; wait?: number }
+  | { id: string; type: "panelResult"; callId: string; ok: boolean; data?: unknown }
+  | { id: string; type: "threadPanel"; sessionId: string; on: boolean }
   | { id: string; type: "queue" }
   | { id: string; type: "queueAdd"; task: unknown }
   | { id: string; type: "queueRemove"; taskId: string }

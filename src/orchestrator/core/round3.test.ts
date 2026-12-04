@@ -129,6 +129,40 @@ describe("browser for agents", () => {
   }, 40000);
 });
 
+describe("side panel browser", () => {
+  test("a thread that is allowed gets the panel tools, and they reach the desktop driver", async () => {
+    const d = daemonOn();
+    await d.start({ FAKE_ACP_RESTORE: "resume" });
+    const { id } = await d.spawn("fake");
+    await expect(d.request({ type: "panelCall", sessionId: id, op: "read" })).rejects.toThrow("may not use the side panel browser");
+    await d.ask(id, "hello");
+    await d.request({ type: "threadPanel", sessionId: id, on: true });
+    expect(await d.meta(id)).toMatchObject({ panelOn: true });
+    const names = (JSON.parse((await d.ask(id, "mcp")).replace("mcp=", "")).servers as { name: string }[]).map((s) => s.name);
+    expect(names).toContain("panel");
+    await expect(d.request({ type: "panelCall", sessionId: id, op: "read" })).rejects.toThrow("desktop app is not open");
+
+    const { spawn } = await import("node:child_process");
+    const mcp = spawn("node", [new URL("../panelmcp.ts", import.meta.url).pathname], { env: { ...process.env, PODYUM_SOCKET: `${d.dir}/daemon.sock`, PODYUM_SESSION: id } });
+    let out = "";
+    mcp.stdout.setEncoding("utf8").on("data", (c: string) => { out += c; });
+    const rpc = async (n: number, method: string, params: unknown) => {
+      mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method, params }) + "\n");
+      const line = await waitFor(`rpc ${n}`, () => out.split("\n").find((l) => l.includes(`"id":${n}`)));
+      return JSON.parse(line).result;
+    };
+    expect((await rpc(1, "initialize", { protocolVersion: "2025-06-18" })).serverInfo.name).toBe("podyum-panel");
+    expect((await rpc(2, "tools/list", {})).tools.map((t: { name: string }) => t.name)).toEqual(["open", "read", "click", "type", "press", "scroll", "back"]);
+    const polled = d.request<{ callId: string; op: string; args: { url: string } } | null>({ type: "panelNext", wait: 5000 });
+    const answer = rpc(3, "tools/call", { name: "open", arguments: { url: "https://example.com" } });
+    const call = await polled;
+    expect(call).toMatchObject({ op: "open", args: { url: "https://example.com" } });
+    await d.request({ type: "panelResult", callId: call!.callId, ok: true, data: "Page: Example Domain" });
+    expect((await answer).content[0].text).toBe("Page: Example Domain");
+    mcp.kill();
+  }, 40000);
+});
+
 describe("queue", () => {
   test("tasks run one after another and end as done or failed", async () => {
     const d = daemonOn();

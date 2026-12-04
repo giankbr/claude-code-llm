@@ -503,6 +503,19 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       await daemon({ type: "watchPr", sessionId: str(body.id, "id"), on: body.on === true });
       return json(res, 200, { ok: true });
     }
+    if (post && pathname === "/api/thread/panel") {
+      const body = await readJson(req);
+      await daemon({ type: "threadPanel", sessionId: str(body.id, "id"), on: body.on === true });
+      return json(res, 200, { ok: true });
+    }
+    if (get && pathname === "/api/panel/next") {
+      return json(res, 200, { call: await daemon({ type: "panelNext", wait: 25_000 }) });
+    }
+    if (post && pathname === "/api/panel/result") {
+      const body = await readJson(req);
+      await daemon({ type: "panelResult", callId: str(body.callId, "callId"), ok: body.ok === true, data: body.data });
+      return json(res, 200, { ok: true });
+    }
     if (post && pathname === "/api/thread/mcp") {
       const body = await readJson(req);
       if (!Array.isArray(body.off) || body.off.some((x: unknown) => typeof x !== "string")) throw new HttpError(400, "off must be a list of server ids");
@@ -729,6 +742,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         const url = new URL(req.url || "/", "http://phone");
         if (url.pathname.startsWith("/api/share")) return json(res, 403, { error: "Change phone access on the computer." });
         if (url.pathname.startsWith("/api/preview")) return json(res, 403, { error: "The browser preview works on the computer only." });
+        if (url.pathname.startsWith("/api/panel") || url.pathname === "/api/thread/panel") return json(res, 403, { error: "The panel browser works on the computer only." });
         await route(req, res, url);
       } catch (err) {
         const status = err instanceof HttpError ? err.status : 500;

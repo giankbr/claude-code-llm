@@ -36,3 +36,10 @@ export function shotFile(name: string, shots = SHOTS_DIR): string | null {
   const full = path.join(shots, name);
   return fs.existsSync(full) ? full : null;
 }
+
+export const PANEL_ID = "podyum-panel";
+export const PANEL_MCP = new URL("./panelmcp.ts", import.meta.url).pathname;
+
+export function panelServer(socket: string, session: string): McpServer {
+  return { id: PANEL_ID, name: "panel", enabled: true, command: process.execPath, args: [PANEL_MCP], env: { PODYUM_SOCKET: socket, PODYUM_SESSION: session } };
+}

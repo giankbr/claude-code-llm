@@ -22,6 +22,7 @@ export type StoredMeta = {
   snoozed?: number;
   mcpOff?: string[];
   browserOn?: boolean;
+  panelOn?: boolean;
   prWatch?: { failed: string[]; since: number };
   archived?: boolean;
   parentId?: string;
@@ -90,6 +91,7 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   }
   if (Array.isArray(m.mcpOff)) { const off = m.mcpOff.filter((x): x is string => typeof x === "string" && !!x); if (off.length) meta.mcpOff = off; }
   if (m.browserOn === true) meta.browserOn = true;
+  if (m.panelOn === true) meta.panelOn = true;
   if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;
   if (typeof m.group === "string" && m.group) meta.group = m.group;
