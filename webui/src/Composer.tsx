@@ -36,6 +36,8 @@ export function Composer(props: {
   onPickFolder?: () => void;
   worktree?: boolean;
   onWorktree?: (v: boolean) => void;
+  also?: string[];
+  onAlso?: (ids: string[]) => void;
   plan?: boolean;
   onPlan?: (v: boolean) => void;
   state?: ThreadState;
@@ -329,11 +331,23 @@ export function Composer(props: {
             )}
             {props.mode === "launch" && (
               <>
-                {props.onWorktree && (
+                {props.onWorktree && !props.also?.length && (
                   <button className={"mbtn" + (props.worktree ? " on" : "")} onClick={() => props.onWorktree!(!props.worktree)} title="Start in a fresh git worktree">
                     <Icon.branch /> Worktree
                   </button>
                 )}
+                {props.onAlso && props.agents && (() => {
+                  const also = props.also ?? [];
+                  const flip = (id: string) => props.onAlso!(also.includes(id) ? also.filter((x) => x !== id) : [...also, id]);
+                  return (
+                    <Dropdown
+                      align="right"
+                      width={260}
+                      trigger={() => <button className={"mbtn" + (also.length ? " on" : "")} title="Send the same message to more agents, each in its own worktree, and compare what they change"><Icon.sliders /> {also.length ? `Compare ${also.length + 1}` : "Compare"}</button>}
+                      items={props.agents!.filter((a) => a.available).map((a) => ({ label: `Also ${a.name}`, icon: <AgentIcon agent={a.id} />, sub: a.detail, on: also.includes(a.id), disabled: !also.includes(a.id) && also.length >= 3, onClick: () => flip(a.id) }))}
+                    />
+                  );
+                })()}
               </>
             )}
             {props.mode === "thread" && plan && (

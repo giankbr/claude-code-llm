@@ -33,7 +33,7 @@ type Store = {
   setActive: (key: string) => void;
 
   thread: (id: string) => ThreadData | undefined;
-  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[]; plan?: boolean }) => Promise<void>;
+  send: (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[]; plan?: boolean; also?: string[] }) => Promise<void>;
   retarget: (key: string, sessionId: string) => void;
   reload: () => void;
   saveSettings: (p: Partial<Settings>) => Promise<void>;
@@ -193,8 +193,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTabs((prev) => prev.map((t) => (t.key === key ? { ...t, sessionId } : t)));
   }, []);
 
-  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[]; plan?: boolean }) => {
+  const send = useCallback(async (tab: Tab, opts: { agent: string; cwd?: string; text: string; worktree?: boolean; files?: string[]; role?: string; images?: PromptImage[]; plan?: boolean; also?: string[] }) => {
     let sessionId = tab.sessionId;
+    if (!sessionId && opts.also?.length) {
+      try {
+        const r = await api.compare({ agents: [opts.agent, ...opts.also], cwd: opts.cwd, prompt: opts.text, plan: opts.plan || undefined });
+        const first = r.sessions[0]!;
+        setSessions((prev) => [...r.sessions, ...prev.filter((s) => !r.sessions.some((x) => x.id === s.id))]);
+        setTabs((prev) => prev.map((t) => t.key === tab.key ? { ...t, sessionId: first.id } : t));
+        toast(`Started ${r.sessions.length} agents, each in its own worktree.`);
+      } catch (err) {
+        toast(err instanceof Error ? err.message : "Could not start the comparison.");
+      }
+      reload();
+      return;
+    }
     if (!sessionId) {
       const withImages = !!opts.images?.length;
       const meta = await api.spawn({ agent: opts.agent, cwd: opts.cwd, prompt: withImages ? undefined : opts.text, worktree: opts.worktree, plan: opts.plan || undefined });

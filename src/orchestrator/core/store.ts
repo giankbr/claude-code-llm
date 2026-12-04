@@ -25,6 +25,7 @@ export type StoredMeta = {
   prWatch?: { failed: string[]; since: number };
   archived?: boolean;
   parentId?: string;
+  group?: string;
   git?: GitInfo;
   createdAt: number;
   lastDataAt?: number;
@@ -91,6 +92,7 @@ export function readStored(raw: unknown, expectedId?: string): LoadedSession {
   if (m.browserOn === true) meta.browserOn = true;
   if (m.archived === true) meta.archived = true;
   if (typeof m.parentId === "string" && m.parentId) meta.parentId = m.parentId;
+  if (typeof m.group === "string" && m.group) meta.group = m.group;
   const git = readGit(m.git);
   if (git) meta.git = git;
   if (finite(m.lastDataAt)) meta.lastDataAt = m.lastDataAt;

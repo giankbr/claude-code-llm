@@ -2,6 +2,8 @@ export type AgentInfo = { id: string; name: string; transport: "acp" | "pty"; av
 
 export type SessionMeta = {
   id: string;
+  group?: string;
+  checks?: "passed" | "failed";
   name?: string;
   title?: string;
   agent?: string;
@@ -109,6 +111,8 @@ export type GitStatus = {
   pr?: { url: string; number: number; state: string } | null;
 };
 
+export type QueueTask = { id: string; text: string; agent: string; cwd: string; worktree?: boolean; status: "waiting" | "running" | "done" | "failed" | "stopped"; threadId?: string; error?: string; addedAt: number; endedAt?: number };
+export type QueueState = { running: boolean; tasks: QueueTask[] };
 export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number; messages: number };
 export type UsageReport = {
   at: number; last5h: Tokens; today: Tokens; week: Tokens;
@@ -168,6 +172,12 @@ export const api = {
   importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),
   usage: () => req<UsageReport>("GET", "/api/usage"),
+  queue: () => req<QueueState>("GET", "/api/queue"),
+  queueAdd: (t: { text: string; agent: string; cwd?: string; worktree?: boolean }) => req<QueueState>("POST", "/api/queue/add", t),
+  queueRemove: (id: string) => req<QueueState>("POST", "/api/queue/remove", { id }),
+  queueMove: (id: string, by: 1 | -1) => req<QueueState>("POST", "/api/queue/move", { id, by }),
+  queueClear: () => req<QueueState>("POST", "/api/queue/clear", {}),
+  queueRun: (on: boolean) => req<QueueState>("POST", "/api/queue/run", { on }),
   testPush: () => req<{ ok: true }>("POST", "/api/notify/test"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
@@ -177,6 +187,7 @@ export const api = {
   builtinSkills: () => req<BuiltinReport>("GET", "/api/skills/builtin"),
   setBuiltinSkills: (on: boolean, name?: string) => req<BuiltinReport & { left: string[]; parked: number; restored: number; kept: number }>("POST", "/api/skills/builtin", { on, name }),
   list: () => req<SessionMeta[]>("GET", "/api/list"),
+  compare: (b: { agents: string[]; cwd?: string; prompt: string; plan?: boolean }) => req<{ group: string; sessions: SessionMeta[] }>("POST", "/api/compare", b),
   spawn: (b: { agent: string; cwd?: string; name?: string; prompt?: string; worktree?: boolean; plan?: boolean }) => req<SessionMeta>("POST", "/api/spawn", b),
   thread: (id: string, since = 0) => req<ThreadResponse>("GET", "/api/thread" + qs({ id, since })),
   prompt: (id: string, text: string, files?: string[], role?: string, images?: PromptImage[], plan?: boolean) => req<{ ok: true; queued: boolean; routed?: { role: string; sessionId: string } }>("POST", "/api/prompt", { id, text, files, role, images, plan: plan || undefined }),

@@ -237,6 +237,16 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (get && pathname === "/api/usage/limits") {
       return json(res, 200, { accounts: await daemon<PlanUsage[]>({ type: "limits", refresh: url.searchParams.get("refresh") === "1" }) });
     }
+    if (get && pathname === "/api/queue") return json(res, 200, await daemon({ type: "queue" }));
+    if (post && pathname.startsWith("/api/queue/")) {
+      const body = await readJson(req);
+      const what = pathname.slice("/api/queue/".length);
+      if (what === "add") return json(res, 200, await daemon({ type: "queueAdd", task: body }));
+      if (what === "remove") return json(res, 200, await daemon({ type: "queueRemove", taskId: str(body.id, "id") }));
+      if (what === "move") return json(res, 200, await daemon({ type: "queueMove", taskId: str(body.id, "id"), by: body.by === -1 ? -1 : 1 }));
+      if (what === "clear") return json(res, 200, await daemon({ type: "queueClear" }));
+      if (what === "run") return json(res, 200, await daemon({ type: "queueRun", on: body.on === true }));
+    }
     if (get && pathname === "/api/automations") {
       return json(res, 200, { automations: await daemon<Automation[]>({ type: "automations" }) });
     }
@@ -379,6 +389,16 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     }
     if (post && pathname === "/api/spawn") {
       return json(res, 200, await spawn(await readJson(req)));
+    }
+    if (post && pathname === "/api/compare") {
+      const body = await readJson(req);
+      const agents = Array.isArray(body.agents) ? body.agents.filter((a): a is string => typeof a === "string" && !!a) : [];
+      if (agents.length < 2 || agents.length > 4) throw new HttpError(400, "Pick 2 to 4 agents to compare");
+      if (typeof body.prompt !== "string" || !body.prompt.trim()) throw new HttpError(400, "The message is empty");
+      const group = "g" + Math.random().toString(36).slice(2, 10);
+      const sessions: SessionMeta[] = [];
+      for (const agent of agents) sessions.push(await spawn({ ...body, agent, worktree: true, group }));
+      return json(res, 200, { group, sessions });
     }
     if (post && pathname === "/api/terminal") {
       const body = await readJson(req);
@@ -674,6 +694,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
 
     const opts: SpawnOptions = { agent: agent.id, transport: agent.transport };
     if (typeof body.name === "string" && body.name.trim()) opts.name = body.name.trim();
+    if (typeof body.group === "string" && /^g[a-z0-9]{1,20}$/.test(body.group)) opts.group = body.group;
     if (typeof body.prompt === "string" && body.prompt.trim()) opts.prompt = body.plan === true ? planAsk(body.prompt) : body.prompt;
     if (typeof body.cwd === "string" && body.cwd.trim()) {
       opts.cwd = path.resolve(body.cwd.trim().replace(/^~(?=\/|$)/, os.homedir()));

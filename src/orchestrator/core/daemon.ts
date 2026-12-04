@@ -208,6 +208,24 @@ class Daemon {
       case "setSettings":
         return ok(await this.manager.setSettings(req.settings));
 
+      case "queue":
+        return ok(this.manager.queue());
+
+      case "queueAdd":
+        return ok(this.manager.queueAdd(req.task));
+
+      case "queueRemove":
+        return ok(this.manager.queueRemove(req.taskId));
+
+      case "queueMove":
+        return ok(this.manager.queueMove(req.taskId, req.by));
+
+      case "queueClear":
+        return ok(this.manager.queueClear());
+
+      case "queueRun":
+        return ok(this.manager.queueRun(req.on));
+
       case "testPush":
         await this.manager.testPush();
         return ok();

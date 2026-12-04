@@ -1,3 +1,4 @@
+import { CompareBar } from "./Compare";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { isRoleTask } from "./api";
@@ -374,12 +375,13 @@ function Main() {
               defaultAgent={s.settings?.defaultAgent}
               plan={plan}
               onPlan={setPlan}
-              onSend={(text, agent, cwd, worktree, images) => s.send(tab, { agent, cwd, text, worktree, images, plan })}
+              onSend={(text, agent, cwd, worktree, images, also) => s.send(tab, { agent, cwd, text, worktree, images, plan, also })}
             />
             {term && <TerminalDrawer key="home" onClose={() => setTerm(false)} />}
           </>
         ) : tab ? (
           <>
+            {meta?.group && <CompareBar meta={meta} />}
             <Thread sessionId={tab.sessionId!} data={data} meta={meta} tasks={tasks} />
             {term && tab.sessionId && <TerminalDrawer key={tab.sessionId} threadId={tab.sessionId} onClose={() => setTerm(false)} />}
             <Composer

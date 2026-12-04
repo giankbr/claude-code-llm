@@ -23,6 +23,7 @@ export type AcpSessionSpec = {
   cwd: string;
   name?: string;
   parentId?: string;
+  group?: string;
   git?: GitInfo;
   env: NodeJS.ProcessEnv;
   prompt?: string;
@@ -97,6 +98,8 @@ export class AcpSession extends EventEmitter {
   readonly cwd: string;
   name?: string;
   readonly parentId?: string;
+  readonly group?: string;
+  checks?: "passed" | "failed";
   readonly git?: GitInfo;
   readonly task?: TaskLink;
   private preface?: string;
@@ -138,6 +141,7 @@ export class AcpSession extends EventEmitter {
     this.cwd = path.resolve(spec.cwd);
     this.name = spec.name;
     this.parentId = spec.parentId;
+    this.group = spec.group;
     this.git = spec.git;
     this.task = spec.task;
     this.preface = spec.preface || undefined;
@@ -574,6 +578,8 @@ export class AcpSession extends EventEmitter {
       cwd: this.cwd,
       name: this.name,
       parentId: this.parentId,
+      ...(this.group ? { group: this.group } : {}),
+      ...(this.checks ? { checks: this.checks } : {}),
       git: this.git,
       status: this.status,
       agentState,
@@ -620,6 +626,7 @@ export class AcpSession extends EventEmitter {
     if (this.prWatch) meta.prWatch = this.prWatch;
     if (this.archived) meta.archived = true;
     if (this.parentId) meta.parentId = this.parentId;
+    if (this.group) meta.group = this.group;
     if (this.git) meta.git = this.git;
     if (this.lastDataAt !== undefined) meta.lastDataAt = this.lastDataAt;
     if (this.exitCode !== undefined) meta.exitCode = this.exitCode;

@@ -275,6 +275,16 @@ describe("web API", () => {
     expect(not.data.error).toContain("is not inside a git repository");
   }, 20000);
 
+  test("compare starts each agent in its own worktree with one group", async () => {
+    const r = await post<{ group: string; sessions: SessionMeta[] }>("/api/compare", { agents: ["fake", "fake"], cwd: repo, prompt: "hello" });
+    expect(r.data).toMatchObject({ group: expect.any(String) });
+    expect(r.data.sessions.map((m) => m.agent)).toEqual(["fake", "fake"]);
+    expect(new Set(r.data.sessions.map((m) => m.git!.worktree)).size).toBe(2);
+    expect(r.data.sessions.map((m) => [m.group, m.transport])).toEqual([[r.data.group, "acp"], [r.data.group, "acp"]]);
+    for (const m of r.data.sessions) await post("/api/kill", { id: m.id });
+    expect((await post("/api/compare", { agents: ["fake"], cwd: repo, prompt: "x" })).status).toBe(400);
+  }, 20000);
+
   test("a PTY agent is spawned as a terminal session and rejects thread requests", async () => {
     const r = await post<SessionMeta>("/api/spawn", { agent: "bash", cwd: dir });
     expect(r.data).toMatchObject({ transport: "pty", status: "running" });

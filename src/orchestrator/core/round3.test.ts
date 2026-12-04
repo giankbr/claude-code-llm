@@ -129,6 +129,31 @@ describe("browser for agents", () => {
   }, 40000);
 });
 
+describe("queue", () => {
+  test("tasks run one after another and end as done or failed", async () => {
+    const d = daemonOn();
+    await d.start({ PODYUM_QUEUE_TICK_MS: "100" });
+    type Q = { running: boolean; tasks: { text: string; status: string; threadId?: string; error?: string }[] };
+    await d.request({ type: "queueAdd", task: { text: "first", agent: "fake", cwd: d.dir } });
+    await d.request({ type: "queueAdd", task: { text: "fail", agent: "fake", cwd: d.dir } });
+    await d.request({ type: "queueAdd", task: { text: "third", agent: "fake", cwd: d.dir } });
+    const before = await d.request<Q>({ type: "queue" });
+    expect(before.tasks.map((t) => t.status)).toEqual(["waiting", "waiting", "waiting"]);
+    await d.request({ type: "queueRun", on: true });
+    const seen = new Set<number>();
+    const end = await waitFor("queue done", async () => {
+      const q = await d.request<Q>({ type: "queue" });
+      seen.add(q.tasks.filter((t) => t.status === "running").length);
+      return !q.running && q.tasks.every((t) => t.status !== "waiting" && t.status !== "running") && q;
+    }, 30000);
+    expect([...seen].every((n) => n <= 1)).toBe(true);
+    expect(end.tasks.map((t) => t.status)).toEqual(["done", "failed", "done"]);
+    expect(end.tasks[1]!.error).toContain("overloaded");
+    expect(new Set(end.tasks.map((t) => t.threadId)).size).toBe(3);
+    expect((await d.request<Q>({ type: "queueClear" })).tasks).toEqual([]);
+  }, 40000);
+});
+
 describe("fallback agent", () => {
   test("a thread that hits a limit moves to the fallback agent and asks again", async () => {
     const d = daemonOn();

@@ -39,11 +39,12 @@ export function FolderPicker({ onClose, onPick }: { onClose: () => void; onPick:
   );
 }
 
-export function Launch({ agents, defaultAgent, plan, onPlan, onSend }: { agents: AgentInfo[]; defaultAgent?: string; plan: boolean; onPlan: (v: boolean) => void; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean, images?: PromptImage[]) => void }) {
+export function Launch({ agents, defaultAgent, plan, onPlan, onSend }: { agents: AgentInfo[]; defaultAgent?: string; plan: boolean; onPlan: (v: boolean) => void; onSend: (text: string, agent: string, cwd?: string, worktree?: boolean, images?: PromptImage[], also?: string[]) => void }) {
   const [agent, setAgent] = useState("");
   const [cwd, setCwd] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [worktree, setWorktree] = useState(false);
+  const [also, setAlso] = useState<string[]>([]);
 
   useEffect(() => {
     if (agent) return;
@@ -68,9 +69,11 @@ export function Launch({ agents, defaultAgent, plan, onPlan, onSend }: { agents:
           onPickFolder={() => setPicking(true)}
           worktree={worktree}
           onWorktree={setWorktree}
+          also={also}
+          onAlso={setAlso}
           plan={plan}
           onPlan={onPlan}
-          onSend={(text, _files, images) => agent && onSend(text, agent, cwd, worktree, images)}
+          onSend={(text, _files, images) => agent && onSend(text, agent, cwd, worktree, images, also.length ? also : undefined)}
         />
       </div>
       {picking && <FolderPicker onClose={() => setPicking(false)} onPick={(p) => { setCwd(p); setPicking(false); }} />}

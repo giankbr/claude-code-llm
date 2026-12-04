@@ -33,6 +33,7 @@ export type SpawnOptions = {
   rows?: number;
   env?: Record<string, string>;
   parentId?: string;
+  group?: string;
   git?: GitInfo;
   transport?: Transport;
   prompt?: string;
@@ -53,6 +54,8 @@ export type SessionMeta = {
   createdAt: number;
   lastDataAt?: number;
   parentId?: string;
+  group?: string;
+  checks?: "passed" | "failed";
   git?: GitInfo;
   transport: Transport;
   title?: string;
@@ -245,6 +248,12 @@ export type Request =
   | { id: string; type: "setSettings"; settings: unknown }
   | ({ id: string; type: "presence" } & PresenceReport)
   | { id: string; type: "testPush" }
+  | { id: string; type: "queue" }
+  | { id: string; type: "queueAdd"; task: unknown }
+  | { id: string; type: "queueRemove"; taskId: string }
+  | { id: string; type: "queueMove"; taskId: string; by: number }
+  | { id: string; type: "queueClear" }
+  | { id: string; type: "queueRun"; on: boolean }
   | { id: string; type: "unqueue"; sessionId: string; queueId: string }
   | { id: string; type: "resume"; sessionId: string }
   | { id: string; type: "remove"; sessionId: string }

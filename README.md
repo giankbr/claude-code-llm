@@ -17,6 +17,9 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 - Switch agent or model mid-thread, fork a thread, edit an earlier message to branch from there, or move it to another folder. The new agent gets the conversation so far.
 - Every turn that edits files ends with a card of the changed files and their diffs.
 - Attach images by button, paste or drop. Search, pin, snooze and archive threads.
+- **Compare.** Send one message to up to four agents, each in its own worktree, and see their changes and check results side by side. Keep the best one.
+- **Fallback.** When an agent hits its plan limit, the thread moves to the agent you pick and your last message is sent again.
+- Threads get a short title from Claude Haiku after the first reply when the agent gives none.
 
 **Better results**
 - **Checks after each turn.** After a turn that changed files, Podyum runs the project's typecheck, lint or tests (found per folder, or your own command). When they fail, the agent gets the errors and fixes them, up to a set number of rounds.
@@ -32,10 +35,11 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 **Work around the agents**
 - **Roles.** Give agents a job (Planner, Coder, Reviewer, Tester). Send a message to one with `@role`, or let Podyum route it.
 - **Git per task.** A thread can work in its own worktree and branch, then commit, push and open a pull request. Podyum can watch the pull request and pass new review comments and failing checks to the agent.
+- **Queue.** Line up tasks and let them run one after another, each in a new thread with its checks and review.
 - **Automations.** Give an agent a prompt on a schedule. Runs are skipped while the plan is nearly used up.
-- **Usage.** Plan limits (session and week) and token usage of the Claude CLI, read from its local logs.
+- **Usage.** Plan limits of Claude and Codex, and token usage of Claude Code, Codex, OpenCode and Gemini CLI, read from their local logs.
 - **MCP servers.** Shows the servers your agent CLIs already have, shares one with every agent, and turns servers off per thread.
-- **Phone.** Open Podyum from your phone over the local network or Tailscale.
+- **Phone.** Open Podyum from your phone over the local network or Tailscale, and get its notifications there through ntfy.
 - **Terminal, TUI and CLI** for when you would rather stay in a shell.
 
 <table>

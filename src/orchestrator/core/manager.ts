@@ -19,12 +19,14 @@ import { buildPrompt, planAt, specOf } from "./plan.ts";
 import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
 import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
-import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+import { AUTOMATIONS_PATH, QUEUE_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
 import { browserMode } from "../agentbrowser.ts";
 import { latestCodexLimits } from "../usage.ts";
 import { aiTitle } from "./titles.ts";
 import { limitHit } from "./fallback.ts";
+import { QueueStore, type QueueState } from "./queue.ts";
+import { createWorktree, repoRoot } from "../git.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
@@ -55,6 +57,8 @@ function minTurnMs(): number | undefined {
   const n = raw ? Number(raw) : NaN;
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
+
+const QUEUE_TICK_MS = Number(process.env.PODYUM_QUEUE_TICK_MS) || 5000;
 
 type Cycle = { rounds: number; paths: string[]; reviewed: boolean; fixing: boolean };
 
@@ -89,6 +93,7 @@ export class SessionManager {
     this.loadStored();
     setInterval(() => void this.runDueAutomations(), 30_000).unref();
     setInterval(() => void this.lookAtPullRequests(), 120_000).unref();
+    setInterval(() => void this.queueTick(), QUEUE_TICK_MS).unref();
   }
 
   private loadStored(): void {
@@ -117,6 +122,7 @@ export class SessionManager {
       cwd: meta.cwd,
       name: meta.name,
       parentId: meta.parentId,
+      group: meta.group,
       git: meta.git,
       task: meta.task,
       preface: meta.preface,
@@ -381,6 +387,7 @@ export class SessionManager {
       cwd: options.cwd || process.cwd(),
       name: options.name,
       parentId: options.parentId,
+      group: options.group,
       git: options.git,
       prompt: options.prompt,
       task: extra.task,
@@ -425,6 +432,87 @@ export class SessionManager {
       }
     } finally {
       this.prLooking = false;
+    }
+  }
+
+  private readonly queueStore = new QueueStore(QUEUE_PATH);
+  private readonly afterBusy = new Set<string>();
+  private queueCalm = 0;
+  private queueTicking = false;
+  private queueEnded = 0;
+
+  queue(): QueueState { return this.queueStore.get(); }
+  queueAdd(input: unknown): QueueState { this.queueStore.add(input); void this.queueTick(); return this.queue(); }
+  queueRemove(id: unknown): QueueState { if (typeof id === "string") this.queueStore.remove(id); return this.queue(); }
+  queueMove(id: unknown, by: unknown): QueueState { if (typeof id === "string" && (by === 1 || by === -1)) this.queueStore.move(id, by); return this.queue(); }
+  queueClear(): QueueState { this.queueStore.clear(); return this.queue(); }
+  queueRun(on: unknown): QueueState {
+    this.queueStore.setRunning(on === true);
+    if (on === true) this.queueEnded = 0;
+    void this.queueTick();
+    return this.queue();
+  }
+
+  private settled(s: AcpSession): boolean {
+    if (s.status === "starting" || s.thread.activeTurn || s.thread.queue.length || this.afterBusy.has(s.id) || this.followUps.get(s.id)?.length) return false;
+    if (s.status === "exited") return true;
+    if (s.meta().agentState === "blocked") return false;
+    return ![...this.sessions.values()].some((x) => x instanceof AcpSession && x.task?.of === s.id && x.task.kind !== "handoff" && x.status !== "exited");
+  }
+
+  private async queueTick(): Promise<void> {
+    if (this.queueTicking) return;
+    this.queueTicking = true;
+    try {
+      let cur = this.queueStore.current();
+      if (cur) {
+        let id = cur.threadId;
+        for (let hop = 0; id && hop < 10; hop++) {
+          const moved = [...this.sessions.values()].find((x) => x instanceof AcpSession && x.task?.kind === "handoff" && x.task.of === id);
+          if (!moved) break;
+          id = moved.id;
+        }
+        if (id !== cur.threadId) this.queueStore.update(cur.id, { threadId: id });
+        const s = id ? this.sessions.get(id) : undefined;
+        if (!(s instanceof AcpSession)) {
+          this.queueStore.update(cur.id, { status: "stopped", error: "The thread was removed.", endedAt: Date.now() });
+          cur = undefined;
+        } else if (this.settled(s)) {
+          if (++this.queueCalm >= 2) {
+            const last = s.thread.items.at(-1);
+            const error = s.thread.error || (last?.kind === "notice" && last.level === "error" ? last.text : undefined);
+            this.queueStore.update(cur.id, { status: error ? "failed" : "done", ...(error ? { error: error.slice(0, 300) } : {}), endedAt: Date.now() });
+            this.queueEnded++;
+            this.queueCalm = 0;
+            cur = undefined;
+          }
+        } else this.queueCalm = 0;
+      }
+      if (cur || !this.queueStore.running) return;
+      const next = this.queueStore.next();
+      if (!next) {
+        this.queueStore.setRunning(false);
+        if (this.queueEnded) this.notifier.event({ kind: "done", sessionId: "queue", name: "Queue", turnMs: Number.MAX_SAFE_INTEGER });
+        this.queueEnded = 0;
+        return;
+      }
+      try {
+        let git;
+        if (next.worktree) {
+          const repo = repoRoot(next.cwd);
+          if (!repo) throw new Error(`${next.cwd} is not inside a git repository, so it cannot get its own worktree.`);
+          git = createWorktree(repo, Math.random().toString(36).slice(2, 8), undefined);
+        }
+        const session = await this.spawn({ agent: next.agent, cwd: git?.worktree ?? next.cwd, git, transport: "acp", prompt: next.text });
+        this.queueStore.update(next.id, { status: "running", threadId: session.id });
+        this.queueCalm = 0;
+      } catch (err) {
+        this.queueStore.update(next.id, { status: "failed", error: err instanceof Error ? err.message : String(err), endedAt: Date.now() });
+        this.queueEnded++;
+        setImmediate(() => void this.queueTick());
+      }
+    } finally {
+      this.queueTicking = false;
     }
   }
 
@@ -639,9 +727,10 @@ export class SessionManager {
     this.cycles.set(session.id, cycle);
     if (!turnPaths.length && !cycle.fixing) return;
     cycle.paths = [...new Set([...cycle.paths, ...turnPaths])];
+    this.afterBusy.add(session.id);
     void this.afterTurn(session, cycle, turnPaths).catch((err) => {
       session.thread.notice("error", `The checks did not run: ${err instanceof Error ? err.message : err}`);
-    });
+    }).finally(() => this.afterBusy.delete(session.id));
   }
 
   private stillCurrent(session: AcpSession, cycle: Cycle, turns: number): boolean {
@@ -672,6 +761,7 @@ export class SessionManager {
         session.thread.notice("info", `Running checks: ${command}`);
         const r = await runCommand(command, session.workDir, CHECK_TIMEOUT_MS);
         if (!this.stillCurrent(session, cycle, turns)) return;
+        session.checks = r.code === 0 && !r.timedOut ? "passed" : "failed";
         if (r.timedOut) {
           session.thread.notice("error", `Checks timed out after ${Math.round(CHECK_TIMEOUT_MS / 1000)} s: ${command}`);
           return;

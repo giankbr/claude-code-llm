@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, uiPrefs } from "./api";
-import type { Automation, BuiltinReport, Checks, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
+import type { QueueState, QueueTask, Automation, BuiltinReport, Checks, ClaudeConversation, ShareView, FontFamily, FoundMcp, McpServer, Role, Settings, SkillInfo, Team, Tokens, UsageReport } from "./api";
 import { AgentIcon } from "./agentIcons";
 import { useStore } from "./store";
 import { BROWSER_MODES, useBrowserMode } from "./Browser";
@@ -244,6 +244,69 @@ function AutomationCard({ auto, onSaved, onGone, onOpen, onCancel }: { auto: Aut
         <button className="btn sm" disabled={!dirty || !!busy || !d.agent || !d.cwd.trim() || !d.prompt.trim()} onClick={() => save()}>{busy === "save" ? "Saving…" : isNew ? "Add" : "Save"}</button>
       </div>
     </div>
+  );
+}
+
+const QSTATE: Record<QueueTask["status"], string> = { waiting: "Waiting", running: "Running", done: "Done", failed: "Failed", stopped: "Stopped" };
+
+function QueueSection({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const [q, setQ] = useState<QueueState | null>(null);
+  const [err, setErr] = useState("");
+  const first = s.settings?.defaultAgent && s.agents.some((a) => a.id === s.settings!.defaultAgent && a.available) ? s.settings.defaultAgent : s.agents.find((a) => a.transport === "acp" && a.available)?.id ?? "";
+  const [d, setD] = useState({ text: "", agent: first, cwd: "", worktree: false });
+  const act = (p: Promise<QueueState>) => p.then((r) => { setQ(r); setErr(""); }, (e) => setErr(e instanceof Error ? e.message : "Could not change the queue."));
+  useEffect(() => {
+    const load = () => api.queue().then((r) => { setQ(r); }, (e) => setErr(e instanceof Error ? e.message : "Could not read the queue."));
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, []);
+  const add = () => act(api.queueAdd({ text: d.text, agent: d.agent || first, cwd: d.cwd || undefined, worktree: d.worktree || undefined })).then(() => setD((x) => ({ ...x, text: "" })));
+  const open = (id: string) => { s.openSession(id); onClose(); };
+  const waiting = q?.tasks.filter((t) => t.status === "waiting").length ?? 0;
+  const ended = q?.tasks.filter((t) => t.status === "done" || t.status === "failed" || t.status === "stopped").length ?? 0;
+  return (
+    <>
+      <p className="rolehint" style={{ marginTop: 0 }}>Each task starts in a new thread once the one before it has finished, including its checks and review. Leave it running and come back to the results. Every task uses your plan limits like a message you send.</p>
+      {err && <div className="notice" style={{ padding: 10 }}>{err.includes("Unknown request") ? "The background service is older than this window. Restart it from Usage, then come back." : err}</div>}
+      <div className="rolecard">
+        <textarea className="field qtext" rows={3} maxLength={20000} value={d.text} placeholder="Add pagination to the orders table, with tests" onChange={(e) => setD({ ...d, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && d.text.trim()) add(); }} />
+        <div className="rolecard-r"><span className="k">Agent</span>
+          <select className="sselect" value={d.agent || first} onChange={(e) => setD({ ...d, agent: e.target.value })}>
+            {s.agents.filter((a) => a.transport === "acp").map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}</option>)}
+          </select>
+        </div>
+        <div className="rolecard-r"><span className="k">Folder</span><input className="field" value={d.cwd} maxLength={1000} placeholder="~/project (empty is your home folder)" onChange={(e) => setD({ ...d, cwd: e.target.value })} /></div>
+        <div className="rolecard-r"><span className="k">Worktree</span><Toggle label="Own worktree" on={d.worktree} onChange={(v) => setD({ ...d, worktree: v })} /><span className="rolehint" style={{ margin: 0 }}>A fresh branch per task, so tasks do not touch each other's files.</span></div>
+        <div style={{ display: "flex", gap: 8 }}><button className="btn sm" disabled={!d.text.trim()} onClick={add}>Add to queue</button></div>
+      </div>
+      <div className="shead" style={{ marginTop: 16 }}>
+        <span>{q ? (q.running ? "Running" : waiting ? `${waiting} waiting` : ended ? "All done" : "Empty") : "Loading…"}</span>
+        <div style={{ display: "flex", gap: 6 }}>
+          {ended > 0 && <button className="btn sm" onClick={() => act(api.queueClear())}>Clear finished</button>}
+          {q && (q.running ? <button className="btn sm" onClick={() => act(api.queueRun(false))} title="The running task finishes, the next ones wait.">Pause</button> : <button className="btn sm on" disabled={!waiting} onClick={() => act(api.queueRun(true))}>Start</button>)}
+        </div>
+      </div>
+      <div className="qlist">
+        {q?.tasks.map((t, i) => (
+          <div key={t.id} className={"qtask " + t.status}>
+            <span className={"qst " + t.status}>{QSTATE[t.status]}</span>
+            <div className="qbody">
+              <p>{t.text}</p>
+              <small><AgentIcon agent={t.agent} /> {s.allAgents.find((a) => a.id === t.agent)?.name ?? t.agent} · {t.cwd.split("/").filter(Boolean).pop() ?? t.cwd}{t.worktree ? " · own worktree" : ""}</small>
+              {t.error && <small className="qerr">{t.error}</small>}
+            </div>
+            <div className="qacts">
+              {t.threadId && <button className="linkbtn" onClick={() => open(t.threadId!)}>Open</button>}
+              {t.status === "waiting" && i > 0 && <button className="iconbtn" aria-label="Move up" title="Move up" onClick={() => act(api.queueMove(t.id, -1))}><Icon.up /></button>}
+              {t.status !== "running" && <button className="iconbtn" aria-label="Remove" title="Remove" onClick={() => act(api.queueRemove(t.id))}><Icon.x /></button>}
+            </div>
+          </div>
+        ))}
+        {q && !q.tasks.length && <p className="rolehint">Nothing queued yet.</p>}
+      </div>
+    </>
   );
 }
 
@@ -969,7 +1032,7 @@ function ChecksSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "phone" | "skills" | "notifications" | "mcp";
+type Section = "appearance" | "chat" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "queue" | "phone" | "skills" | "notifications" | "mcp";
 type SectionInfo = { id: Section; label: string; icon: keyof typeof Icon; about: string; words?: string };
 const GROUPS: { heading: string; items: SectionInfo[] }[] = [
   { heading: "General", items: [
@@ -985,6 +1048,7 @@ const GROUPS: { heading: string; items: SectionInfo[] }[] = [
     { id: "mcp", label: "MCP servers", icon: "server", about: "Extra tools for every agent, including a browser.", words: "mcp server browser playwright tools" },
   ] },
   { heading: "Work", items: [
+    { id: "queue", label: "Queue", icon: "history", about: "Tasks that run one after another, each in its own thread.", words: "queue backlog batch overnight tasks" },
     { id: "automations", label: "Automations", icon: "calendar", about: "Prompts that start an agent on a schedule.", words: "schedule cron daily weekly" },
     { id: "import", label: "Import", icon: "download", about: "Bring Claude CLI conversations into Podyum.", words: "claude history conversation" },
   ] },
@@ -1088,6 +1152,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
             {sec === "usage" && <UsageSection />}
             {sec === "import" && <ImportSection onClose={onClose} />}
             {sec === "automations" && <AutomationsSection onClose={onClose} />}
+            {sec === "queue" && <QueueSection onClose={onClose} />}
             {sec === "phone" && <PhoneSection />}
             {sec === "skills" && <SkillsSection />}
             {sec === "notifications" && (
