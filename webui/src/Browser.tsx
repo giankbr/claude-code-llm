@@ -41,11 +41,11 @@ export function parseAddress(raw: string): Target | null {
   return null;
 }
 
-function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string } | null {
+function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string; ts: number } | null {
   if (!items) return null;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!;
-    if (it.kind === "tool" && /navigate/i.test(it.title) && /^https?:\/\//i.test(it.detail)) return { id: it.id, url: it.detail };
+    if (it.kind === "tool" && /navigate/i.test(it.title) && /^https?:\/\//i.test(it.detail)) return { id: it.id, url: it.detail, ts: it.ts };
   }
   return null;
 }
@@ -55,7 +55,8 @@ export function Browser({ id }: { id: string }) {
   const s = useStore();
   const visit = agentVisit(s.thread(id)?.items);
   const seen = useRef<string | null | undefined>(undefined);
-  const saved = (() => { try { const v = JSON.parse(localStorage.getItem(KEY + id) || "null"); return v && typeof v === "object" && ("port" in v || "url" in v || "path" in v) ? v as Target : null; } catch { return null; } })();
+  const stored = (() => { try { const v = JSON.parse(localStorage.getItem(KEY + id) || "null"); return v && typeof v === "object" && ("port" in v || "url" in v || "path" in v) ? v as Target & { at?: number } : null; } catch { return null; } })();
+  const saved: Target | null = stored && !(visit && visit.ts > (stored.at ?? 0)) ? (({ at: _at, ...t }) => t as Target)(stored) : null;
   const [ports, setPorts] = useState<Port[] | null>(null);
   const [target, setTarget] = useState<Target | null>(saved);
   const [typed, setTyped] = useState(saved ? label(saved, "/") : "");
@@ -86,7 +87,7 @@ export function Browser({ id }: { id: string }) {
     api.preview(target).then((r) => {
       setSrc(r.url.replace(/\/$/, "") + r.path);
       if ("port" in target) setTyped(label(target, "/"));
-      localStorage.setItem(KEY + id, JSON.stringify(target));
+      localStorage.setItem(KEY + id, JSON.stringify({ ...target, at: Date.now() }));
     }).catch((e) => { setSrc(""); setErr(e instanceof Error ? e.message : "Could not open that."); });
   }, [target, id]);
 
