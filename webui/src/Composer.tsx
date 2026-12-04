@@ -19,6 +19,38 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 export const drafts = new Map<string, string>();
 
+const SEND_MAX = 4.5 * 1024 * 1024;
+const EDGE_MAX = 2576;
+
+const readUrl = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(b); });
+
+async function fitImage(f: File): Promise<(PromptImage & { url: string }) | null> {
+  const asIs = async (b: Blob, mime: string) => { const url = await readUrl(b); return { mime, data: url.slice(url.indexOf(",") + 1), url }; };
+  if (f.type === "image/gif") return f.size <= SEND_MAX ? asIs(f, f.type) : null;
+  if (f.size > 40 * 1024 * 1024) return null;
+  const bmp = await createImageBitmap(f);
+  const scale = Math.min(1, EDGE_MAX / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && f.size <= SEND_MAX) { bmp.close(); return asIs(f, f.type); }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  const encode = (mime: string, q: number) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, mime, q));
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  let mime = "image/jpeg";
+  if (f.type === "image/png" || f.type === "image/webp") {
+    const probe = await encode("image/webp", 0.9);
+    if (probe?.type === "image/webp") { if (probe.size <= SEND_MAX) { bmp.close(); return asIs(probe, "image/webp"); } mime = "image/webp"; }
+    else { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height); }
+  }
+  bmp.close();
+  for (const q of [0.9, 0.8, 0.7, 0.55]) {
+    const blob = await encode(mime, q);
+    if (blob && blob.type === mime && blob.size <= SEND_MAX) return asIs(blob, mime);
+  }
+  return null;
+}
+
 export function Composer(props: {
   mode: "launch" | "thread";
   agents?: AgentInfo[];
@@ -99,14 +131,15 @@ export function Composer(props: {
       store.toast(`${agent?.name ?? "This agent"} does not accept images.`); return;
     }
     for (const f of picked) {
-      if (f.size > 5 * 1024 * 1024) { store.toast(`${f.name || "The image"} is larger than 5 MB.`); continue; }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const url = String(reader.result);
-        const data = url.slice(url.indexOf(",") + 1);
-        setImages((prev) => prev.length >= 6 ? (store.toast("At most 6 images per message."), prev) : [...prev, { mime: f.type, data, url }]);
-      };
-      reader.readAsDataURL(f);
+      void fitImage(f).then((img) => {
+        if (!img) { store.toast(`${f.name || "The image"} is too large to send. Images up to 40 MB are made smaller automatically; GIFs must be under 5 MB.`); return; }
+        setImages((prev) => {
+          if (prev.length >= 6) { store.toast("At most 6 images per message."); return prev; }
+          const total = [...prev, img].reduce((n, x) => n + x.data.length * 0.75, 0);
+          if (total > 20 * 1024 * 1024) { store.toast("These images add up to more than 20 MB. Send some in the next message."); return prev; }
+          return [...prev, img];
+        });
+      }, () => store.toast(`${f.name || "The image"} could not be read.`));
     }
   };
   const addRef = useRef(addImages);
