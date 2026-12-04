@@ -82,6 +82,7 @@ a { color: inherit; }
 .titlebar .tt { position: absolute; left: 50%; transform: translateX(-50%); color: var(--mfg); font-size: 13px; font-weight: 500; pointer-events: none; }
 .iconbtn:disabled { opacity: .35; cursor: default; }
 .iconbtn.on { color: var(--fg); }
+.brw-bar .iconbtn.on { background: var(--muted); color: var(--primary); }
 
 .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 12px; min-width: 0; }
 .rail .grow, .termbar .grow { flex: 1; }
@@ -254,7 +255,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .perm-cmd { margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font: 12px/1.55 var(--fmono); color: var(--fg2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; background: var(--bg); }
 .perm-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
 .perm-acts .pill { background: var(--muted); }
-.perm-acts .pill.primary { background: var(--primary-fill); color: #fff; }
+.pill.primary { background: var(--primary-fill); color: #fff; }
 .perm-st { color: var(--mfg); }
 .perm-st.no { color: var(--destructive); }
 .notice.error { color: var(--destructive); }
@@ -342,6 +343,10 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 
 .mentionpop { position: absolute; left: 30px; right: 30px; bottom: calc(100% - 6px); max-height: 260px; min-width: 0; }
 .mentionpop button { gap: 8px; }
+.slashpop button { min-width: 0; }
+.slashpop b { font-family: var(--fmono); font-size: 12.5px; font-weight: 600; flex: none; }
+.slashpop .sh { color: var(--mfg); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.slashpop .tag { flex: none; font-size: 11px; color: var(--mfg); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; }
 .spin { width: 15px; height: 15px; border: 2px solid rgba(var(--ink), .25); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .dim { opacity: .55; }
@@ -809,6 +814,17 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .changes-r .fd { color: var(--mfg); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .changes-r .tchev { width: 12px; height: 12px; color: var(--mfg); flex: none; }
 .changes .ldiff { margin: 2px 8px 6px; }
+.ldiff.notable .dl { position: relative; padding-left: 26px; }
+.dl-note { position: absolute; left: 4px; top: 50%; translate: 0 -50%; width: 17px; height: 17px; display: grid; place-items: center; border: 0; border-radius: 5px; background: var(--primary-fill); color: #fff; opacity: 0; cursor: pointer; padding: 0; transition: opacity .12s; }
+.dl-note svg { width: 11px; height: 11px; }
+.ldiff .dl:hover .dl-note, .dl-note:focus-visible { opacity: 1; }
+.ldiff .dl.noted { box-shadow: inset 2px 0 0 var(--primary); }
+.dl-form, .dl-said { white-space: normal; font-family: var(--fsans); font-size: 13px; margin: 4px 10px 6px 26px; }
+.dl-form textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; border: 1px solid var(--border); border-radius: 7px; background: var(--box); color: var(--fg); padding: 7px 9px; font: inherit; }
+.dl-acts { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.dl-said { display: block; text-align: left; width: calc(100% - 36px); border: 1px solid var(--border); border-left: 2px solid var(--primary); border-radius: 6px; background: var(--card); color: var(--fg); padding: 6px 9px; cursor: pointer; }
+.changes-notes { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.changes-notes span { margin-right: auto; color: var(--mfg); }
 .changes.card { border: 1px solid var(--border); border-radius: 9px; background: var(--card); }
 
 .app.narrow .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); z-index: 61; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
@@ -982,11 +998,11 @@ body.resizing iframe { pointer-events: none; }
 :root { --ease-spring: cubic-bezier(.22, 1, .36, 1); }
 .btn, .send, .perm-acts .pill { transition: transform 240ms var(--ease-spring), box-shadow 220ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
 .btn { box-shadow: 0 1px 0 var(--border); }
-.send:not(:disabled):not(.stop), .perm-acts .pill.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000); }
+.send:not(:disabled):not(.stop), .pill.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000); }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled), .send:hover:not(:disabled), .perm-acts .pill:hover:not(:disabled) { transform: translateY(-1px); }
   .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); }
-  .send:hover:not(:disabled):not(.stop), .perm-acts .pill.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000), 0 4px 12px color-mix(in srgb, var(--primary-fill) 25%, transparent); }
+  .send:hover:not(:disabled):not(.stop), .pill.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000), 0 4px 12px color-mix(in srgb, var(--primary-fill) 25%, transparent); }
 }
 .btn:active:not(:disabled), .send:active:not(:disabled), .perm-acts .pill:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .btn, .send, .perm-acts .pill { transition: none; transform: none !important; } }
@@ -997,12 +1013,12 @@ body.resizing iframe { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .iconbtn, .pill, .railbtn, .rowbtn, .ptab, .seg button, .mbtn, .brw-sizes button, .nbt-b, .nbt-add, .linkbtn { transition: none; transform: none !important; } }
 
 .btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 2px 0 var(--border), 0 3px 8px -4px rgba(0, 0, 0, .45); }
-.send:not(:disabled):not(.stop), .perm-acts .pill.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 0 color-mix(in srgb, var(--primary-fill) 55%, #000), 0 4px 10px -4px color-mix(in srgb, var(--primary-fill) 50%, transparent); }
+.send:not(:disabled):not(.stop), .pill.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 0 color-mix(in srgb, var(--primary-fill) 55%, #000), 0 4px 10px -4px color-mix(in srgb, var(--primary-fill) 50%, transparent); }
 .seg button.on, .ptab.sel, .railbtn.on, .mbtn.on, .brw-sizes button.on, .btn.on { background: color-mix(in srgb, var(--fg) 9%, var(--muted)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px var(--border), 0 2px 0 var(--border), 0 3px 6px -3px rgba(0, 0, 0, .5); }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled), .send:hover:not(:disabled), .perm-acts .pill:hover:not(:disabled) { transform: translateY(-2px); }
   .btn:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 0 var(--border), 0 10px 20px -10px rgba(0, 0, 0, .6); }
-  .send:hover:not(:disabled):not(.stop), .perm-acts .pill.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 0 color-mix(in srgb, var(--primary-fill) 55%, #000), 0 12px 26px -10px color-mix(in srgb, var(--primary-fill) 70%, transparent); }
+  .send:hover:not(:disabled):not(.stop), .pill.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 2px 0 color-mix(in srgb, var(--primary-fill) 55%, #000), 0 12px 26px -10px color-mix(in srgb, var(--primary-fill) 70%, transparent); }
   .iconbtn:hover:not(:disabled), .pill:hover:not(:disabled), .railbtn:hover:not(:disabled), .ptab:hover, .seg button:hover, .mbtn:hover, .brw-sizes button:hover, .nbt-add:hover { transform: translateY(-1px); }
 }
 .btn:active:not(:disabled), .send:active:not(:disabled), .perm-acts .pill:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }

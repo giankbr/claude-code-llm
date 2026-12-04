@@ -25,6 +25,7 @@ import { listenPorts, previewProxy, previewTarget } from "./preview.ts";
 import { shotFile } from "./agentbrowser.ts";
 import { readChat } from "./transcript.ts";
 import { planAsk } from "./core/plan.ts";
+import { exportName, saveExport, threadMarkdown } from "./export.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
 
@@ -504,6 +505,16 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       await daemon({ type: "watchPr", sessionId: str(body.id, "id"), on: body.on === true });
       return json(res, 200, { ok: true });
     }
+    if (post && (pathname === "/api/thread/export" || pathname === "/api/thread/export/save")) {
+      const body = await readJson(req);
+      const id = str(body.id, "id");
+      const meta = (await daemon<SessionMeta[]>({ type: "list" })).find((m) => m.id === id);
+      if (!meta) throw new HttpError(404, "No thread with that id.");
+      const t = await daemon<ThreadResponse>({ type: "thread", sessionId: id, since: 0 });
+      const markdown = threadMarkdown(meta, t.items);
+      if (pathname === "/api/thread/export") return json(res, 200, { markdown });
+      return json(res, 200, { markdown, path: saveExport(exportName(meta), markdown) });
+    }
     if (post && pathname === "/api/thread/panel") {
       const body = await readJson(req);
       await daemon({ type: "threadPanel", sessionId: str(body.id, "id"), on: body.on === true });
@@ -743,6 +754,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
         const url = new URL(req.url || "/", "http://phone");
         if (url.pathname.startsWith("/api/share")) return json(res, 403, { error: "Change phone access on the computer." });
         if (url.pathname.startsWith("/api/preview")) return json(res, 403, { error: "The browser preview works on the computer only." });
+        if (url.pathname === "/api/thread/export/save") return json(res, 403, { error: "Saving to Downloads works on the computer only. Copy it instead." });
         if (url.pathname.startsWith("/api/panel") || url.pathname === "/api/thread/panel") return json(res, 403, { error: "The panel browser works on the computer only." });
         await route(req, res, url);
       } catch (err) {

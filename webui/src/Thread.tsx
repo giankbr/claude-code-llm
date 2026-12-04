@@ -12,9 +12,51 @@ import { isPlanAsk, planOfBuild, stripPlanAsk } from "./plan";
 
 const TOOL_ICON: Record<string, keyof typeof Icon> = { read: "file", edit: "edit", delete: "trash", move: "file", search: "search", execute: "terminal", think: "spark", fetch: "ext" };
 
-function DiffBlock({ oldText, newText }: { oldText: string; newText: string }) {
+type LineNote = { key: string; path: string; t: string; line: string; text: string };
+
+function DiffBlock({ oldText, newText, path, notes, onNote }: { oldText: string; newText: string; path?: string; notes?: LineNote[]; onNote?: (n: LineNote | { key: string; remove: true }) => void }) {
   const d = useMemo(() => lineDiff(oldText, newText), [oldText, newText]);
-  return <pre className="ldiff">{d.lines.map((l, i) => <div key={i} className={"dl " + (l.t === "+" ? "add" : l.t === "-" ? "del" : l.t === "@" ? "gap" : "")}>{l.t === "@" ? l.s : `${l.t} ${l.s}` || " "}</div>)}</pre>;
+  const [editing, setEditing] = useState<number | null>(null);
+  const [val, setVal] = useState("");
+  const keyOf = (i: number) => `${path}#${oldText.length}:${newText.length}:${i}`;
+  return (
+    <pre className={"ldiff" + (onNote ? " notable" : "")}>
+      {d.lines.map((l, i) => {
+        const k = keyOf(i);
+        const note = notes?.find((n) => n.key === k);
+        const can = !!onNote && l.t !== "@";
+        return (
+          <div key={i}>
+            <div className={"dl " + (l.t === "+" ? "add" : l.t === "-" ? "del" : l.t === "@" ? "gap" : "") + (note ? " noted" : "")}>
+              {can && <button className="dl-note" aria-label="Comment on this line" title="Comment on this line" onClick={() => { setEditing(i); setVal(note?.text ?? ""); }}><Icon.plus /></button>}
+              {l.t === "@" ? l.s : `${l.t} ${l.s}` || " "}
+            </div>
+            {editing === i ? (
+              <div className="dl-form">
+                <textarea autoFocus value={val} placeholder="What should change here?" onChange={(e) => setVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") { e.preventDefault(); setEditing(null); }
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && val.trim()) { e.preventDefault(); onNote!({ key: k, path: path!, t: l.t, line: l.s, text: val.trim() }); setEditing(null); }
+                  }} />
+                <div className="dl-acts">
+                  {note && <button className="pill" onClick={() => { onNote!({ key: k, remove: true }); setEditing(null); }}>Remove</button>}
+                  <button className="pill" onClick={() => setEditing(null)}>Cancel</button>
+                  <button className="pill primary" disabled={!val.trim()} onClick={() => { onNote!({ key: k, path: path!, t: l.t, line: l.s, text: val.trim() }); setEditing(null); }}>Add comment</button>
+                </div>
+              </div>
+            ) : note && <button className="dl-said" onClick={() => { setEditing(i); setVal(note.text); }}>{note.text}</button>}
+          </div>
+        );
+      })}
+    </pre>
+  );
+}
+
+export function notesMessage(notes: LineNote[], rel: (p: string) => string): string {
+  const by = new Map<string, LineNote[]>();
+  for (const n of notes) by.set(n.path, [...(by.get(n.path) ?? []), n]);
+  const parts = [...by].map(([p, ns]) => `${rel(p)}\n` + ns.map((n) => `> ${n.t === " " ? "" : n.t + " "}${n.line.trim()}\n${n.text}`).join("\n\n"));
+  return `Comments on your changes:\n\n${parts.join("\n\n")}`;
 }
 
 function ToolBody({ content }: { content: ToolContent[] }) {
@@ -43,8 +85,19 @@ function turnChanges(items: ThreadItem[]): FileChange[] {
   return [...by.values()];
 }
 
-function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string }) {
+function ChangesCard({ files, cwd, sessionId }: { files: FileChange[]; cwd?: string; sessionId?: string }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [notes, setNotes] = useState<LineNote[]>([]);
+  const [sending, setSending] = useState(false);
+  const store = useStore();
+  const onNote = (n: LineNote | { key: string; remove: true }) => setNotes((prev) => "remove" in n ? prev.filter((x) => x.key !== n.key) : [...prev.filter((x) => x.key !== n.key), n]);
+  const sendNotes = async () => {
+    if (!sessionId || !notes.length) return;
+    setSending(true);
+    try { await api.prompt(sessionId, notesMessage(notes, rel)); setNotes([]); }
+    catch (e) { store.toast(e instanceof Error ? e.message : "Could not send the comments."); }
+    finally { setSending(false); }
+  };
   const add = files.reduce((n, f) => n + f.added, 0), del = files.reduce((n, f) => n + f.removed, 0);
   const rel = (p: string) => cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : p;
   return (
@@ -59,10 +112,17 @@ function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string }) {
               <span className="cstat"><b className="a">+{f.added}</b> <b className="r">-{f.removed}</b></span>
               <Icon.chevron className={"tchev" + (open === f.path ? " flip" : "")} />
             </button>
-            {open === f.path && f.edits.map((e, i) => <DiffBlock key={i} oldText={e.oldText} newText={e.newText} />)}
+            {open === f.path && f.edits.map((e, i) => <DiffBlock key={i} oldText={e.oldText} newText={e.newText} path={f.path} notes={notes} onNote={sessionId ? onNote : undefined} />)}
           </div>
         );
       })}
+      {notes.length > 0 && (
+        <div className="changes-notes">
+          <span>{notes.length === 1 ? "1 comment" : `${notes.length} comments`}</span>
+          <button className="pill" onClick={() => setNotes([])}>Discard</button>
+          <button className="pill primary" disabled={sending} onClick={() => void sendNotes()}>Send to agent</button>
+        </div>
+      )}
     </div></div>
   );
 }
@@ -458,7 +518,7 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
       )}
       <div className="thread">
         {origin && <div className="notice">Working for thread <button className="linkbtn" onClick={() => store.openSession(origin)}>{origin}</button>.</div>}
-        {rows.map((r) => "files" in r ? <ChangesCard key={r.key} files={r.files} cwd={meta?.cwd} /> : "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} acts={meta?.task && meta.task.kind !== "handoff" ? undefined : acts} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
+        {rows.map((r) => "files" in r ? <ChangesCard key={r.key} files={r.files} cwd={meta?.cwd} sessionId={sessionId} /> : "it" in r ? <div key={r.it.id} data-iid={r.it.id} className={"frow" + (r.it.id === hitId ? " hit" : "")}><Item it={r.it} sessionId={sessionId} live={busy} acts={meta?.task && meta.task.kind !== "handoff" ? undefined : acts} /></div> : <TaskCard key={r.task.id} m={r.task} threadId={sessionId} />)}
         {!data && <Skeleton />}
         {busy && <Working agent={meta?.agent} since={turnStart} blocked={blocked} />}
         {data?.state.error && !items.some((it) => it.kind === "notice" && it.text === data.state.error) && <ErrorNote text={data.state.error} />}

@@ -47,6 +47,53 @@ function McpEditor({ draft, onChange, onSave, onCancel, err }: { draft: Draft; o
   );
 }
 
+function PromptsSection() {
+  const s = useStore();
+  const list = s.settings?.prompts ?? [];
+  const [draft, setDraft] = useState<{ was?: string; name: string; body: string } | null>(null);
+  const [err, setErr] = useState<string>();
+  const field = { width: "100%", height: 32, border: "1px solid var(--border)", borderRadius: 7, background: "var(--box)", padding: "0 10px", fontSize: 13, fontFamily: "var(--fmono)" } as React.CSSProperties;
+  const save = async (next: { name: string; body: string }[]) => {
+    try { s.adoptSettings(await api.saveSettings({ prompts: next })); setErr(undefined); return true; }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not save the prompts."); return false; }
+  };
+  const submit = async () => {
+    if (!draft) return;
+    const item = { name: draft.name.trim().toLowerCase().replace(/\s+/g, "-"), body: draft.body };
+    const next = draft.was === undefined ? [...list, item] : list.map((p) => p.name === draft.was ? item : p);
+    if (await save(next)) setDraft(null);
+  };
+  return (
+    <>
+      <p className="rolehint">Type <code>/</code> in the message box to pick one. Put a word in braces, like <code>{"{file}"}</code>, and it is selected when the prompt is inserted so you can type over it.</p>
+      {list.map((p) => draft?.was === p.name ? null : (
+        <Row key={p.name} title={"/" + p.name} hint={p.body.length > 140 ? p.body.slice(0, 140) + "…" : p.body}>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button className="pill" onClick={() => { setErr(undefined); setDraft({ was: p.name, name: p.name, body: p.body }); }}>Edit</button>
+            <button className="iconbtn" aria-label={`Remove /${p.name}`} title="Remove" onClick={() => void save(list.filter((x) => x.name !== p.name))}><Icon.trash /></button>
+          </div>
+        </Row>
+      ))}
+      {draft ? (
+        <div style={{ border: "1px solid var(--border)", borderRadius: 9, padding: 12, display: "flex", flexDirection: "column", gap: 9, background: "var(--card)", marginTop: 10 }}>
+          <input style={field} placeholder="Name, like review-pr" value={draft.name} autoFocus onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <textarea style={{ ...field, height: 140, padding: "8px 10px", resize: "vertical", fontFamily: "inherit" } as React.CSSProperties} placeholder="What the agent should do" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          {err && <div className="notice error">{err}</div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button className="pill" onClick={() => { setDraft(null); setErr(undefined); }}>Cancel</button>
+            <button className="send" style={{ width: "auto", padding: "0 14px", fontSize: 13 }} onClick={() => void submit()} disabled={!draft.name.trim() || !draft.body.trim()}>Save prompt</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {err && <div className="notice error">{err}</div>}
+          {list.length < 50 && <button className="pill" style={{ marginTop: 10 }} onClick={() => { setErr(undefined); setDraft({ name: "", body: "" }); }}><Icon.plus /> Add prompt</button>}
+        </>
+      )}
+    </>
+  );
+}
+
 function FoundServers({ added }: { added: McpServer[] }) {
   const s = useStore();
   const [found, setFound] = useState<FoundMcp[] | null>(null);
@@ -1040,12 +1087,13 @@ function ChecksSection() {
   );
 }
 
-type Section = "appearance" | "chat" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "queue" | "phone" | "skills" | "notifications" | "mcp";
+type Section = "appearance" | "chat" | "prompts" | "terminal" | "agents" | "checks" | "usage" | "import" | "automations" | "queue" | "phone" | "skills" | "notifications" | "mcp";
 type SectionInfo = { id: Section; label: string; icon: keyof typeof Icon; about: string; words?: string };
 const GROUPS: { heading: string; items: SectionInfo[] }[] = [
   { heading: "General", items: [
     { id: "appearance", label: "Appearance", icon: "palette", about: "Theme, colours and fonts.", words: "theme dark light accent colour font text size bubble" },
     { id: "chat", label: "Chat", icon: "message", about: "How the conversation looks and how you send.", words: "width enter send" },
+    { id: "prompts", label: "Prompts", icon: "book", about: "Messages you send often, ready under / in the message box.", words: "saved prompt snippet template slash" },
     { id: "terminal", label: "Terminal", icon: "terminal", about: "The built-in terminal.", words: "font size" },
     { id: "notifications", label: "Notifications", icon: "bell", about: "When Podyum tells you an agent needs you or is done.", words: "needs you finished alert" },
   ] },
@@ -1155,6 +1203,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
                 </div>
               </Row>
             )}
+            {sec === "prompts" && <PromptsSection />}
             {sec === "agents" && <AgentsSection />}
             {sec === "checks" && <ChecksSection />}
             {sec === "usage" && <UsageSection />}

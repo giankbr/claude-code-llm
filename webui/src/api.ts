@@ -85,10 +85,12 @@ export type Settings = {
   checks?: Checks;
   browser?: "off" | "auto" | "always";
   chrome?: boolean;
+  prompts?: SavedPrompt[];
   titles?: "ai" | "first";
   fallback?: string;
   ui?: UiPrefs;
 };
+export type SavedPrompt = { name: string; body: string };
 export type UiPrefs = {
   statusBar?: "slate" | "neutral";
   bubble?: "accent" | "neutral";
@@ -162,6 +164,8 @@ export const api = {
   limits: (refresh?: boolean) => req<{ accounts: PlanUsage[] }>("GET", "/api/usage/limits" + (refresh ? "?refresh=1" : "")),
   mcpFound: () => req<{ servers: FoundMcp[] }>("GET", "/api/mcp/found"),
   mcpImport: (key: string) => req<Settings>("POST", "/api/mcp/import", { key }),
+  exportThread: (id: string) => req<{ markdown: string }>("POST", "/api/thread/export", { id }),
+  saveThread: (id: string) => req<{ markdown: string; path: string }>("POST", "/api/thread/export/save", { id }),
   fork: (id: string, model?: string, upTo?: string) => req<SessionMeta>("POST", "/api/fork", { id, model, upTo }),
   buildPlan: (id: string, itemId: string, model?: string) => req<SessionMeta>("POST", "/api/build-plan", { id, itemId, model }),
   automations: () => req<{ automations: Automation[] }>("GET", "/api/automations"),

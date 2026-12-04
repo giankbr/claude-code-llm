@@ -17,6 +17,7 @@
     "allow-browser-ensure",
     "allow-browser-navigate",
     "allow-browser-shot",
+    "allow-browser-desktop",
     "allow-browser-eval",
     "allow-browser-place",
     "allow-browser-hide-all",

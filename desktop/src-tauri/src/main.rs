@@ -270,6 +270,7 @@ fn main() {
             browser::browser_ensure,
             browser::browser_navigate,
             browser::browser_shot,
+            browser::browser_desktop,
             browser::browser_eval,
             browser::browser_place,
             browser::browser_hide_all,
@@ -279,6 +280,7 @@ fn main() {
         .setup(|app| {
             let port = free_port()?;
             app.manage(browser::OwnPort(port));
+            app.manage(browser::DesktopTabs::default());
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("start.html".into()))
                 .title("Podyum")
                 .inner_size(1360.0, 860.0)

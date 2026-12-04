@@ -180,10 +180,13 @@ export type Settings = {
   checks?: Checks;
   browser?: "off" | "auto" | "always";
   chrome?: boolean;
+  prompts?: SavedPrompt[];
   titles?: "ai" | "first";
   fallback?: string;
   ui?: UiPrefs;
 };
+
+export type SavedPrompt = { name: string; body: string };
 
 export type UiPrefs = {
   statusBar?: "slate" | "neutral";

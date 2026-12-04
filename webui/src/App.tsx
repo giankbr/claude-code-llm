@@ -331,6 +331,21 @@ function Main() {
       s.toast(err instanceof Error ? err.message : "Could not fork the thread.");
     }
   };
+  const copyThread = async () => {
+    if (!tab?.sessionId) return;
+    const text = api.exportThread(tab.sessionId).then((r) => r.markdown);
+    try {
+      if (typeof ClipboardItem !== "undefined") await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
+      else await navigator.clipboard.writeText(await text);
+      s.toast("Copied the thread as Markdown.");
+    }
+    catch (err) { s.toast(err instanceof Error ? err.message : "Could not copy the thread."); }
+  };
+  const saveThread = async () => {
+    if (!tab?.sessionId) return;
+    try { const r = await api.saveThread(tab.sessionId); s.toast(`Saved to ${r.path.replace(/^\/(?:Users|home)\/[^/]+/, "~")}`); }
+    catch (err) { s.toast(err instanceof Error ? err.message : "Could not save the thread."); }
+  };
   const mod = navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl+";
   const inThread = !!tab?.sessionId && !!meta && !isTask;
   const commands: Command[] = [
@@ -339,6 +354,8 @@ function Main() {
     ...(inThread ? [
       { label: "Fork this thread", hint: "Try another direction", run: () => void fork() },
       { label: "Move this thread to another folder", run: () => setMoving(true) },
+      { label: "Copy this thread as Markdown", hint: "Messages, tools and diffs", run: () => void copyThread() },
+      { label: "Save this thread to Downloads", hint: "As a Markdown file", run: () => void saveThread() },
     ] : []),
     ...(tab?.sessionId ? [{ label: "Find in this thread", hint: mod + "F", run: () => window.dispatchEvent(new Event("podyum:find")) }] : []),
     { label: "Import a Claude CLI conversation", run: () => { setSettingsAt("import"); setSettingsOpen(true); } },

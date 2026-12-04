@@ -184,6 +184,26 @@ export function Composer(props: {
     return () => clearTimeout(t);
   }, [mention?.query, props.sessionId]);
 
+  const slashQ = /^\/([\w-]*)$/.exec(text)?.[1]?.toLowerCase() ?? null;
+  const [slashOff, setSlashOff] = useState(false);
+  const [ssel, setSsel] = useState(0);
+  const slash = slashQ === null || slashOff ? [] : [
+    ...(store.settings?.prompts ?? []).filter((p) => p.name.includes(slashQ)).map((p) => ({ key: "p:" + p.name, name: p.name, hint: p.body.split("\n")[0]!, saved: true, body: p.body })),
+    ...(props.mode === "thread" ? props.state?.commands ?? [] : []).filter((c) => c.name.toLowerCase().includes(slashQ)).map((c) => ({ key: "c:" + c.name, name: c.name, hint: c.description ?? "", saved: false, body: "" })),
+  ].slice(0, 12);
+  useEffect(() => { setSsel(0); if (slashQ === null) setSlashOff(false); }, [slashQ]);
+  const pickSlash = (it: (typeof slash)[number]) => {
+    const el = ta.current;
+    const next = it.saved ? it.body : `/${it.name} `;
+    setText(next);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const m = it.saved ? /\{[^{}\n]{1,40}\}/.exec(next) : null;
+      if (m) el.setSelectionRange(m.index, m.index + m[0].length); else el.setSelectionRange(next.length, next.length);
+    });
+  };
+
   const syncMention = () => {
     const el = ta.current; if (!el || props.mode !== "thread") { setMention(null); return; }
     setMention(mentionAt(el.value, el.selectionStart ?? el.value.length));
@@ -219,6 +239,12 @@ export function Composer(props: {
       if (e.key === "ArrowUp") { e.preventDefault(); setFsel((i) => Math.max(i - 1, 0)); return; }
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickFile(files[fsel]); return; }
       if (e.key === "Escape") { e.preventDefault(); setMention(null); return; }
+    }
+    if (slash.length && !(e.key === "Enter" && slash.some((it) => !it.saved && it.name.toLowerCase() === slashQ))) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setSsel((i) => Math.min(i + 1, slash.length - 1)); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setSsel((i) => Math.max(i - 1, 0)); return; }
+      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing)) { e.preventDefault(); pickSlash(slash[Math.min(ssel, slash.length - 1)]!); return; }
+      if (e.key === "Escape") { e.preventDefault(); setSlashOff(true); return; }
     }
     const past = props.recall ?? [];
     const el = ta.current;
@@ -266,6 +292,18 @@ export function Composer(props: {
             {files.map((f, i) => (
               <button key={f} className={i === fsel ? "on" : ""} onMouseEnter={() => setFsel(i)} onClick={() => pickFile(f)}>
                 <Icon.file /> <span style={{ fontFamily: "var(--fmono)", fontSize: 12.5 }}>{f}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {slash.length > 0 && !(mention && files.length) && (
+          <div className="menu mentionpop slashpop" role="listbox" aria-label="Prompts and commands">
+            {slash.map((it, i) => (
+              <button key={it.key} role="option" aria-selected={i === ssel} className={i === ssel ? "on" : ""} onMouseEnter={() => setSsel(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSlash(it)}>
+                {it.saved ? <Icon.book /> : <Icon.terminal />}
+                <b>/{it.name}</b>
+                <span className="sh">{it.hint}</span>
+                {it.saved && <span className="tag">saved</span>}
               </button>
             ))}
           </div>

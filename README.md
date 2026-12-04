@@ -15,8 +15,10 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 **Threads**
 - Each task is a thread with its own agent, folder and history. Agents keep running when you close the window.
 - Switch agent or model mid-thread, fork a thread, edit an earlier message to branch from there, or move it to another folder. The new agent gets the conversation so far.
-- Every turn that edits files ends with a card of the changed files and their diffs.
+- Every turn that edits files ends with a card of the changed files and their diffs. Comment on any line of a diff and send the comments to the agent at once, like a pull request review.
 - Attach images by button, paste or drop. Images up to 40 MB are made smaller before sending (under 5 MB, longest edge 2576px). Search, pin, snooze and archive threads.
+- **Saved prompts.** Keep messages you send often in Settings, Prompts and pick them with `/` in the message box. A word in braces, like `{file}`, is selected for you to type over.
+- Copy a thread as Markdown or save it to Downloads, from `⌘K`.
 - Permission prompts show the command in a card with Allow and Deny; once answered they fold into one line.
 - **Compare.** Send one message to up to four agents, each in its own worktree, and see their changes and check results side by side. Keep the best one.
 - **Fallback.** When an agent hits its plan limit, the thread moves to the agent you pick and your last message is sent again.
@@ -31,7 +33,7 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 **Browser**
 - A Browser panel finds the dev servers running in the thread's folder and shows them inside the app, at desktop, tablet or phone width.
 - Type a port, a web address or a file path (`~/site/index.html`) to open it there.
-- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones. Type an address to go there, or words to search Google.
+- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones. Type an address to go there, or words to search Google. Pages open as the phone site by default; the monitor button switches a tab to the desktop site.
 - **Agent access.** Turn it on per thread and the agent opens pages, reads them, clicks, types and takes screenshots there, with your sign-ins, while you watch. When an agent runs `open https://...` or opens a local `.html` file, the page opens in the panel instead of your default browser.
 - **Your Chrome.** Turn it on in Settings and agents can also drive your own Chrome (Chrome 144 or newer, through `chrome-devtools-mcp --autoConnect`). Enable it once at `chrome://inspect/#remote-debugging`; Chrome asks you each time an agent connects.
 - Agents get a headless browser (Playwright MCP) when a message is about a website, a link, cloning or research. They open pages, click through them, read console errors and take screenshots. The screenshots show in the thread and the pages they open show in the Browser panel. Set it to Off, When needed or Always in Settings, MCP servers.

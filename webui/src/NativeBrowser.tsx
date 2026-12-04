@@ -223,6 +223,7 @@ export function NativeBrowser({ id }: { id: string }) {
   const [err, setErr] = useState("");
   const [size, setSize] = useState<(typeof SIZES)[number]["id"]>("fit");
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
+  const [desk, setDesk] = useState<Set<string>>(() => new Set());
   const view = useRef<HTMLDivElement>(null);
   const urlBox = useRef<HTMLInputElement>(null);
   const last = useRef("");
@@ -351,6 +352,13 @@ export function NativeBrowser({ id }: { id: string }) {
           onChange={(e) => setTyped(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setTyped(tab?.url ?? "")}
           onKeyDown={(e) => { if (e.key === "Enter") void navigate(typed, e.metaKey); if (e.key === "Escape") { setTyped(tab?.url ?? ""); e.currentTarget.blur(); } }} />
         <div className="brw-sizes">{SIZES.map((x) => <button key={x.id} className={size === x.id ? "on" : ""} onClick={() => setSize(x.id)}>{x.label}</button>)}</div>
+        {tab && (
+          <button className={"iconbtn" + (desk.has(tab.id) ? " on" : "")} aria-pressed={desk.has(tab.id)} title={desk.has(tab.id) ? "Showing the desktop site. Click for the phone site." : "Showing the phone site. Click for the desktop site."} aria-label="Desktop site"
+            onClick={() => {
+              const on = !desk.has(tab.id);
+              call("browser_desktop", { id: tab.id, on }).then(() => setDesk((prev) => { const n = new Set(prev); if (on) n.add(tab.id); else n.delete(tab.id); return n; }), (e) => s.toast(String(e)));
+            }}><Icon.monitor /></button>
+        )}
         {tab?.url && <button className="iconbtn" title="Open in your browser" aria-label="Open in your browser" onClick={() => window.open(tab.url, "_blank")}><Icon.ext /></button>}
       </div>
       <div className={"nb-load" + (tab?.loading || driving ? " on" : "")} />

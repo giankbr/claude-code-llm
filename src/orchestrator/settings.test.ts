@@ -217,3 +217,18 @@ describe("resolveMcpServers", () => {
     ]);
   });
 });
+
+describe("saved prompts", () => {
+  test("a patch replaces the list, names are lowercased, an empty list removes it", () => {
+    const a = mergeSettings(defaultSettings(), { prompts: [{ name: "Review-PR", body: " look at {file} " }] });
+    expect(a.prompts).toEqual([{ name: "review-pr", body: "look at {file}" }]);
+    expect(mergeSettings(a, { theme: "light" }).prompts).toEqual(a.prompts);
+    expect(mergeSettings(a, { prompts: [] }).prompts).toBeUndefined();
+  });
+  test("bad names, duplicates and empty bodies are refused", () => {
+    expect(() => mergeSettings(defaultSettings(), { prompts: [{ name: "a b", body: "x" }] })).toThrow(SettingsError);
+    expect(() => mergeSettings(defaultSettings(), { prompts: [{ name: "a", body: "x" }, { name: "A", body: "y" }] })).toThrow(/Two prompts/);
+    expect(() => mergeSettings(defaultSettings(), { prompts: [{ name: "a", body: "  " }] })).toThrow(/empty/);
+    expect(() => mergeSettings(defaultSettings(), { prompts: "x" })).toThrow(SettingsError);
+  });
+});

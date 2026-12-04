@@ -4,7 +4,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { which } from "./core/catalog.ts";
-import type { Checks, McpServer, Role, Settings, Team, UiPrefs } from "./protocol.ts";
+import type { Checks, McpServer, Role, SavedPrompt, Settings, Team, UiPrefs } from "./protocol.ts";
 
 export const MCP_SERVERS_MAX = 30;
 export const MCP_NAME_MAX = 60;
@@ -140,6 +140,26 @@ const ROLE_ID = /^[a-z0-9][a-z0-9_-]{0,29}$/;
 
 export function roleSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+}
+
+export const PROMPTS_MAX = 50;
+const PROMPT_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+function readPrompts(raw: unknown): SavedPrompt[] {
+  if (!Array.isArray(raw)) throw new SettingsError("prompts must be a list.");
+  if (raw.length > PROMPTS_MAX) throw new SettingsError(`At most ${PROMPTS_MAX} prompts can be saved.`);
+  const seen = new Set<string>();
+  return raw.map((item, i) => {
+    const field = `prompts[${i}]`;
+    if (!isObj(item)) throw new SettingsError(`${field} must be an object.`);
+    const name = text(item.name, `${field}.name`, 40).trim().toLowerCase();
+    if (!PROMPT_NAME.test(name)) throw new SettingsError(`"${name}" cannot be a prompt name: use letters, digits and dashes.`);
+    if (seen.has(name)) throw new SettingsError(`Two prompts are named "${name}".`);
+    seen.add(name);
+    const body = text(item.body, `${field}.body`, 8000).trim();
+    if (!body) throw new SettingsError(`The prompt "${name}" is empty.`);
+    return { name, body };
+  });
 }
 
 function readRoles(raw: unknown): Role[] {
@@ -290,6 +310,8 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
     }
   }
   if (patch.mcpServers !== undefined) next.mcpServers = readServers(patch.mcpServers);
+  const prompts = patch.prompts !== undefined ? readPrompts(patch.prompts) : current.prompts ?? [];
+  if (prompts.length) next.prompts = prompts;
   const roles = patch.roles !== undefined ? readRoles(patch.roles) : current.roles ?? [];
   if (roles.length) next.roles = roles;
   const team = patch.team !== undefined ? mergeTeam(current.team, patch.team) : { ...(current.team ?? {}) };

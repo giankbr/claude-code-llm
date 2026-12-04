@@ -4,7 +4,11 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url
 
 pub struct OwnPort(pub u16);
 
+#[derive(Default)]
+pub struct DesktopTabs(pub std::sync::Mutex<std::collections::HashSet<String>>);
+
 const PANEL_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const DESKTOP_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 #[derive(Deserialize)]
 pub struct Bounds {
@@ -75,8 +79,9 @@ fn create<R: Runtime>(app: &AppHandle<R>, name: &str, id: &str, url: Url, b: Rec
     let window = app.get_window("main").ok_or("no main window")?;
     let (id, name) = (id.to_string(), name.to_string());
     let (on_load, on_title, on_new) = (id.clone(), id.clone(), (app.clone(), name.clone()));
+    let desktop = app.try_state::<DesktopTabs>().is_some_and(|d| d.0.lock().is_ok_and(|set| set.contains(&id)));
     let builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
-        .user_agent(PANEL_UA)
+        .user_agent(if desktop { DESKTOP_UA } else { PANEL_UA })
         .on_page_load(move |view, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             tell(view.app_handle(), serde_json::json!({ "id": on_load, "url": payload.url().as_str(), "loading": loading }));
@@ -141,6 +146,39 @@ pub async fn browser_navigate<R: Runtime>(app: AppHandle<R>, webview: Webview<R>
         }
         None => Ok(false),
     }
+}
+
+#[tauri::command]
+pub async fn browser_desktop<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, on: bool) -> Result<(), String> {
+    allowed(&webview)?;
+    let name = label(&id)?;
+    if let Ok(mut set) = app.state::<DesktopTabs>().0.lock() {
+        if on { set.insert(id.clone()); } else { set.remove(&id); }
+    }
+    let Some(view) = app.get_webview(&name) else { return Ok(()) };
+    set_agent(&view, if on { DESKTOP_UA } else { PANEL_UA })?;
+    if let Ok(url) = view.url() {
+        if matches!(url.scheme(), "http" | "https") {
+            view.navigate(url).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn set_agent<R: Runtime>(view: &Webview<R>, ua: &'static str) -> Result<(), String> {
+    use objc2_foundation::NSString;
+    use objc2_web_kit::WKWebView;
+    view.with_webview(move |pw| unsafe {
+        let wk: &WKWebView = &*(pw.inner() as *const WKWebView);
+        wk.setCustomUserAgent(Some(&NSString::from_str(ua)));
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_agent<R: Runtime>(_view: &Webview<R>, _ua: &'static str) -> Result<(), String> {
+    Err("Desktop site works on macOS only for now.".into())
 }
 
 #[tauri::command]
