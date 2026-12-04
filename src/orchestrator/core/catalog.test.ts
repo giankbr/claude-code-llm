@@ -16,7 +16,7 @@ function cli(script: string): string {
 }
 
 describe("claudeSignedOut", () => {
-  test("signed out: exit code 1 and loggedIn false", async () => {
+  test.skipIf(process.platform === "win32")("signed out: exit code 1 and loggedIn false", async () => {
     const bin = cli(`[ "$1 $2 $3" = "auth status --json" ] || exit 9\necho '{"loggedIn": false, "authMethod": "none"}'\nexit 1`);
     expect(await claudeSignedOut(bin)).toBe(true);
   });

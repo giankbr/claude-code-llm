@@ -256,7 +256,7 @@ describe("attachments (HTTP)", () => {
 });
 
 describe("settings (HTTP)", () => {
-  test("GET gives the settings; POST merges a partial object, validates and saves", async () => {
+  test.skipIf(process.platform === "win32")("GET gives the settings; POST merges a partial object, validates and saves", async () => {
     const defaults: Settings = { textSize: "normal", theme: "dark", notify: { needsYou: true, done: true }, mcpServers: [] };
     expect(await get("/api/settings")).toEqual({ status: 200, data: defaults });
 

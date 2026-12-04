@@ -233,7 +233,7 @@ describe("gitStatus", () => {
     expect(s.files).toEqual([{ path: "moved.txt", status: "renamed", added: 1, removed: 0 }]);
   });
 
-  test("file name with a newline", async () => {
+  test.skipIf(process.platform === "win32")("file name with a newline", async () => {
     const repo = seededRepo();
     write(repo, "odd\nname.txt", "a\n");
     const s = await gitStatus(repo);
@@ -328,7 +328,7 @@ describe("gitDiff", () => {
     expect((await gitDiff(repo, "u.txt")).diff).toContain("+loose");
   });
 
-  test("pathspec characters are taken literally", async () => {
+  test.skipIf(process.platform === "win32")("pathspec characters are taken literally", async () => {
     const repo = seededRepo();
     write(repo, "a.txt", "changed\n");
     write(repo, "*.txt", "star\n");

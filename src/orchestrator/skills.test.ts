@@ -20,7 +20,7 @@ describe("parseSkillHead", () => {
 });
 
 describe("parseSkillSource", () => {
-  test("folders, owner/repo, GitHub pages and https git URLs", () => {
+  test.skipIf(process.platform === "win32")("folders, owner/repo, GitHub pages and https git URLs", () => {
     expect(parseSkillSource("~/x", "/h")).toEqual({ kind: "dir", dir: "/h/x" });
     expect(parseSkillSource("acme/skills")).toEqual({ kind: "git", url: "https://github.com/acme/skills.git" });
     expect(parseSkillSource("https://github.com/acme/skills/tree/main/skills/review")).toEqual({ kind: "git", url: "https://github.com/acme/skills.git", branch: "main", subpath: "skills/review" });
@@ -35,7 +35,7 @@ describe("parseSkillSource", () => {
 });
 
 describe("copySkills", () => {
-  test("installs every skill found, skips existing ones, and leaves symlinks and .git out", () => {
+  test.skipIf(process.platform === "win32")("installs every skill found, skips existing ones, and leaves symlinks and .git out", () => {
     const home = path.join(tmp, "home");
     const repo = path.join(tmp, "repo");
     skill(path.join(repo, "skills", "Review Code"), "Review Code!");

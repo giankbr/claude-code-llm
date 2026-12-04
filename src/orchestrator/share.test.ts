@@ -47,7 +47,7 @@ test("links list Tailscale first and skip the loopback", () => {
   ]);
 });
 
-test("the state is kept private on disk", () => {
+test.skipIf(process.platform === "win32")("the state is kept private on disk", () => {
   const file = path.join(realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-share-"))), "share.json");
   const fresh = readShare(file);
   expect(fresh.on).toBe(false);

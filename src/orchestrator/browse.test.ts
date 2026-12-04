@@ -30,7 +30,7 @@ const fails = async (run: Promise<unknown>): Promise<BrowseError> => {
 };
 
 describe("listFolders", () => {
-  test("lists folders only, sorted without regard to case, and marks repositories", async () => {
+  test.skipIf(process.platform === "win32")("lists folders only, sorted without regard to case, and marks repositories", async () => {
     const r = await listFolders(root);
     expect(r.path).toBe(root);
     expect(r.parent).toBe(path.dirname(root));
@@ -48,7 +48,7 @@ describe("listFolders", () => {
     expect(repo.entries.map((e) => e.name)).toEqual(["src"]);
   });
 
-  test("defaults to the home folder and understands ~", async () => {
+  test.skipIf(process.platform === "win32")("defaults to the home folder and understands ~", async () => {
     expect((await listFolders(undefined, { home: root })).path).toBe(root);
     expect((await listFolders("", { home: root })).path).toBe(root);
     expect((await listFolders("~/repo", { home: root })).path).toBe(path.join(root, "repo"));

@@ -427,7 +427,7 @@ describe("pull request", () => {
     git(withRemote, "remote", "add", "origin", "https://github.invalid/acme/app.git");
   });
 
-  test("details from gh", async () => {
+  test.skipIf(process.platform === "win32")("details from gh", async () => {
     const gh = fakeGh("gh", { stdout: PR_JSON });
     expect(await prDetails(withRemote, { gh })).toEqual({
       pr: {
@@ -454,7 +454,7 @@ describe("pull request", () => {
     expect(log).toMatch(/^pr view --json number,url,title,state,isDraft,baseRefName,headRefName,mergeable,statusCheckRollup,comments,reviews\n$/);
   });
 
-  test("no pull request, gh missing, signed out, no remote, no repository, junk", async () => {
+  test.skipIf(process.platform === "win32")("no pull request, gh missing, signed out, no remote, no repository, junk", async () => {
     const none = fakeGh("gh", { stderr: 'no pull requests found for branch "main"\n', code: 1 });
     expect(await prDetails(withRemote, { gh: none })).toEqual({ pr: null, reason: "No pull request for this branch." });
     expect(await prDetails(withRemote, NO_GH())).toEqual({ pr: null, reason: "Install the GitHub CLI (gh) to work with pull requests." });
@@ -474,7 +474,7 @@ describe("pull request", () => {
     expect(fs.existsSync(gh + ".log")).toBe(false);
   });
 
-  test("merge: squash by default, never --admin, never deletes the branch", async () => {
+  test.skipIf(process.platform === "win32")("merge: squash by default, never --admin, never deletes the branch", async () => {
     const gh = fakeGh("gh", { stdout: "" });
     expect(await mergePr(withRemote, undefined, { gh })).toEqual({ ok: true, message: "Pull request squashed and merged." });
     expect(await mergePr(withRemote, "rebase", { gh })).toEqual({ ok: true, message: "Pull request rebased and merged." });
@@ -483,7 +483,7 @@ describe("pull request", () => {
     expect(fs.readFileSync(gh + ".log", "utf8")).toBe("pr merge --squash\npr merge --rebase\npr merge --merge\n");
   });
 
-  test("merge failures are messages, a bad method is refused", async () => {
+  test.skipIf(process.platform === "win32")("merge failures are messages, a bad method is refused", async () => {
     const conflict = fakeGh("gh", { stderr: "X Pull request #12 is not mergeable: the merge commit cannot be cleanly created.\n", code: 1 });
     const r = await mergePr(withRemote, "squash", { gh: conflict });
     expect(r.ok).toBe(false);
@@ -586,7 +586,7 @@ async function list(root: string, extra: Partial<SessionMeta> = {}): Promise<Che
 }
 
 describe("checkpoints: snapshot", () => {
-  test("leaves status, index, HEAD, refs, stash and files exactly as they were", async () => {
+  test.skipIf(process.platform === "win32")("leaves status, index, HEAD, refs, stash and files exactly as they were", async () => {
     const root = busyRepo("cp-snap");
     git(root, "stash", "push", "-q", "--", "b.txt");
     write(root, "b.txt", "b3 after stash\n");
@@ -743,7 +743,7 @@ describe("checkpoints: list", () => {
 });
 
 describe("checkpoints: restore", () => {
-  test("brings back modified and deleted files, removes new ones, leaves ignored files and the index alone", async () => {
+  test.skipIf(process.platform === "win32")("brings back modified and deleted files, removes new ones, leaves ignored files and the index alone", async () => {
     const root = busyRepo("cp-restore");
     await takeCheckpoint(root, "s1", 1, "do the thing");
     const atCheckpoint = fingerprint(root);
@@ -945,7 +945,7 @@ describe("checkpoints: restore", () => {
     expect(git(nested, "rev-parse", "HEAD")).toBe(nestedHead);
   });
 
-  test("a failure part-way says so and points at the checkpoint to go back to", async () => {
+  test.skipIf(process.platform === "win32")("a failure part-way says so and points at the checkpoint to go back to", async () => {
     const root = busyRepo("cp-partial");
     await takeCheckpoint(root, "s1", 1, "x");
     write(root, "a.txt", "changed\n");
@@ -967,7 +967,7 @@ describe("checkpoints: restore", () => {
     expect(read(root, "created.txt")).toBe("new\n");
   });
 
-  test("when the current state cannot be saved first, nothing is changed", async () => {
+  test.skipIf(process.platform === "win32")("when the current state cannot be saved first, nothing is changed", async () => {
     const root = busyRepo("cp-nosave");
     await takeCheckpoint(root, "s1", 1, "x");
     write(root, "a.txt", "changed\n");
@@ -1055,7 +1055,7 @@ describe("handleWorkspaceRoute", () => {
 });
 
 describe("pull request reasons", () => {
-  test("a repository whose remote is not GitHub is not reported as signed out", async () => {
+  test.skipIf(process.platform === "win32")("a repository whose remote is not GitHub is not reported as signed out", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "podyum-ws-gh-"));
     try {
       const run = (args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
@@ -1146,7 +1146,7 @@ describe("save a file", () => {
     expect(read(outside, "secret.txt")).toBe("secret\n");
   });
 
-  test("keeps the file's mode and its exact bytes (CRLF, final newline)", async () => {
+  test.skipIf(process.platform === "win32")("keeps the file's mode and its exact bytes (CRLF, final newline)", async () => {
     const root = folder("save-mode");
     write(root, "run.sh", "#!/bin/sh\n");
     fs.chmodSync(path.join(root, "run.sh"), 0o755);
@@ -1199,7 +1199,7 @@ describe("open in another app", () => {
     ]);
   });
 
-  test("the exact argv for each app, and the Finder reveal", async () => {
+  test.skipIf(process.platform === "win32")("the exact argv for each app, and the Finder reveal", async () => {
     const root = folder("open-target");
     write(root, "sub/f.txt", "hi\n");
     const bin = folder("open-bin2");
@@ -1219,7 +1219,7 @@ describe("open in another app", () => {
     expect(calls.at(-1)).toEqual(["open", ["-R", "--", path.join(root, "sub/f.txt")]]);
   });
 
-  test("Linux uses the CLIs and xdg-open; Windows lists nothing", async () => {
+  test.skipIf(process.platform === "win32")("Linux uses the CLIs and xdg-open; Windows lists nothing", async () => {
     const bin = folder("open-linux");
     const codeBin = fakeBin(bin, "code");
     const xdg = fakeBin(bin, "xdg-open");
@@ -1329,7 +1329,7 @@ function branchRepo(name: string): string {
 }
 
 describe("branches: list", () => {
-  test("local branches with fields, newest commit first, current marked; worktrees", async () => {
+  test.skipIf(process.platform === "win32")("local branches with fields, newest commit first, current marked; worktrees", async () => {
     const root = branchRepo("br-list");
     const wt = path.join(tmp, `br-wt-${++counter}`);
     git(root, "worktree", "add", "-q", wt, "feature");

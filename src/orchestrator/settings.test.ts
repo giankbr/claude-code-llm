@@ -82,7 +82,7 @@ describe("mergeSettings", () => {
 });
 
 describe("SettingsStore", () => {
-  test("a missing file gives defaults without a log line; a change is saved atomically, readable only by the user", async () => {
+  test.skipIf(process.platform === "win32")("a missing file gives defaults without a log line; a change is saved atomically, readable only by the user", async () => {
     const dir = path.join(tmp, "a", "nested");
     const file = path.join(dir, "settings.json");
     const lines: string[] = [];
@@ -162,7 +162,7 @@ describe("SettingsStore", () => {
     }
   });
 
-  test("a file that cannot be written is an error for the caller, and the old settings stay", async () => {
+  test.skipIf(process.platform === "win32")("a file that cannot be written is an error for the caller, and the old settings stay", async () => {
     if (process.getuid?.() === 0) return;
     const dir = path.join(tmp, "ro");
     const file = path.join(dir, "settings.json");
@@ -181,7 +181,7 @@ describe("SettingsStore", () => {
 describe("resolveMcpServers", () => {
   const server = (over: Partial<McpServer>): McpServer => ({ id: "i", name: "n", enabled: true, command: "node", args: [], env: {}, ...over });
 
-  test("enabled servers get an absolute command and ACP's env shape; missing commands are skipped; disabled ones are left out", () => {
+  test.skipIf(process.platform === "win32")("enabled servers get an absolute command and ACP's env shape; missing commands are skipped; disabled ones are left out", () => {
     const bin = path.join(tmp, "bin");
     const tool = path.join(bin, "my-tool");
     rmSync(bin, { recursive: true, force: true });

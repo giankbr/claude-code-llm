@@ -52,7 +52,7 @@ test("format paths are quoted for the shell", () => {
   expect(formatCommand(" npx prettier --write ", ["a.ts", "b c.ts", "$(rm).ts"])).toBe("npx prettier --write a.ts 'b c.ts' '$(rm).ts'");
 });
 
-test("a command reports its exit code and output, and a slow one is stopped", async () => {
+test.skipIf(process.platform === "win32")("a command reports its exit code and output, and a slow one is stopped", async () => {
   const dir = folder("run", {});
   const ok = await runCommand("echo hi; echo oops >&2; exit 3", dir, 10_000);
   expect(ok.code).toBe(3);

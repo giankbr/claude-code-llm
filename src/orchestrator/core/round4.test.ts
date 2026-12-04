@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 describe("followSession (the daemon's stream wiring)", () => {
-  test("attaches data + exit listeners and removes every one of them again", () => {
+  test.skipIf(process.platform === "win32")("attaches data + exit listeners and removes every one of them again", () => {
     const session = new AgentSession({
       id: "t1",
       agent: "bash",

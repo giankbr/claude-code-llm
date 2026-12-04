@@ -225,6 +225,12 @@ export function NativeBrowser({ id }: { id: string }) {
   const setActive = (a: string | null) => update((st) => ({ ...st, active: a }));
 
   useEffect(() => { if (document.activeElement !== urlBox.current) setTyped(tab?.url ?? ""); }, [tab?.id, tab?.url]);
+  const known = s.sessions.length ? s.sessions.map((m) => m.id).join(",") : "";
+  useEffect(() => {
+    if (!known) return;
+    const live = new Set(known.split(","));
+    for (const t of state.tabs) if (t.thread && !live.has(t.thread)) close(t);
+  }, [known]);
   useEffect(() => () => { void call("browser_hide_all").catch(() => {}); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.metaKey && e.key.toLowerCase() === "l") { e.preventDefault(); urlBox.current?.focus(); urlBox.current?.select(); } };
@@ -335,10 +341,11 @@ export function NativeBrowser({ id }: { id: string }) {
       </div>
       <div className={"nb-load" + (tab?.loading || driving ? " on" : "")} />
       {!isTask && meta && (
-        <div className={"nb-agent" + (meta.panelOn ? " on" : "")}>
+        <div className={"nb-agent" + (meta.panelOn ? " on" : "") + (driving ? " busy" : "")}>
           <Icon.bot />
-          <span>{meta.panelOn ? (driving ? "The agent is using this browser now." : "This thread's agent can use this browser, with your sign-ins.") : "Let the agent open pages, click and type in this browser, signed in as you."}</span>
-          <button className="btn sm" onClick={() => void setPanel(!meta.panelOn)}>{meta.panelOn ? "Take it back" : "Allow"}</button>
+          <b>Agent access</b>
+          <span title="When on, this thread's agent can open pages, click and type in this browser. It is signed in wherever you are.">{driving ? "Browsing now" : meta.panelOn ? "Can browse here as you" : "Off"}</span>
+          <button role="switch" aria-checked={!!meta.panelOn} aria-label="Agent access to this browser" className={"toggle sm" + (meta.panelOn ? " on" : "")} onClick={() => void setPanel(!meta.panelOn)}><i /></button>
         </div>
       )}
       {err && <div className="notice" style={{ padding: "8px 12px" }}>{err}</div>}

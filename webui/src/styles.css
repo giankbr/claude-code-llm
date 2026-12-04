@@ -952,7 +952,12 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 @keyframes nbload { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .nb-agent { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--mfg); }
 .nb-agent svg { width: 14px; height: 14px; flex: none; }
-.nb-agent span { flex: 1; min-width: 0; }
+.nb-agent b { font-weight: 500; color: var(--fg2); }
+.nb-agent span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb-agent.busy span { color: var(--primary); }
+.toggle.sm { width: 30px; min-width: 30px; height: 17px; padding: 2px; }
+.toggle.sm i { width: 13px; height: 13px; }
+.toggle.sm.on i { transform: translateX(13px); }
 .nb-agent.on { color: var(--fg2); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .nb-agent.on svg { color: var(--primary); }
 .nbt-i.driving .nbt-b { box-shadow: inset 0 0 0 1.5px var(--primary); }

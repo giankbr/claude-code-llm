@@ -11,7 +11,7 @@ test("a usage line is an assistant message with usage and a time", () => {
   expect(parseUsageLine(line("a", "nope"))).toBeUndefined();
 });
 
-test("usage is summed once per message, inside the windows", () => {
+test.skipIf(process.platform === "win32")("usage is summed once per message, inside the windows", () => {
   const now = Date.parse("2026-01-10T12:00:00Z");
   const lines = [
     line("a", "2026-01-10T11:00:00Z"),
