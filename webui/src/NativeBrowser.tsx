@@ -6,7 +6,6 @@ import { useStore } from "./store";
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 type Tab = { id: string; url: string; title?: string; loading?: boolean; agent?: boolean; thread?: string; driving?: boolean };
-type Port = { port: number; command: string; cwd?: string; here?: boolean };
 type Bounds = { x: number; y: number; w: number; h: number };
 type State = { tabs: Tab[]; active: string | null };
 
@@ -99,8 +98,16 @@ async function evalIn(id: string, js: string): Promise<string> {
   try { const v = JSON.parse(raw); return typeof v === "string" ? v : JSON.stringify(v); } catch { return raw; }
 }
 
-async function settle(id: string) {
-  await sleep(500);
+async function settle(id: string, from?: string) {
+  await sleep(300);
+  if (from) {
+    const until = Date.now() + 2500;
+    while (Date.now() < until) {
+      try { if ((await evalIn(id, "location.href")) !== from) break; } catch { break; }
+      await sleep(150);
+    }
+  }
+  await sleep(200);
   const until = Date.now() + 15_000;
   while (Date.now() < until) {
     try { if ((await evalIn(id, "document.readyState")) === "complete") return; } catch {  }
@@ -129,9 +136,10 @@ async function runCall(c: { sessionId: string; op: string; args: Record<string, 
       await call("browser_ensure", { id });
       return evalIn(id, READ_JS);
     case "click": {
+      const before = await evalIn(id, "location.href").catch(() => "");
       const r = await evalIn(id, CLICK_JS(Number(a.ref)));
       if (r !== "ok") return r;
-      await settle(id);
+      await settle(id, before);
       return `Clicked [${Number(a.ref)}]. ${await where(id)}`;
     }
     case "type": {
@@ -147,10 +155,12 @@ async function runCall(c: { sessionId: string; op: string; args: Record<string, 
     case "scroll":
       await evalIn(id, `window.scrollBy(0, ${a.direction === "up" ? -1 : 1} * innerHeight * 0.85); "ok"`);
       return "Scrolled. Call read to see the page.";
-    case "back":
+    case "back": {
+      const before = await evalIn(id, "location.href").catch(() => "");
       await evalIn(id, "history.back(); 'ok'");
-      await settle(id);
+      await settle(id, before);
       return `Went back. ${await where(id)}`;
+    }
   }
   return `Unknown action ${c.op}.`;
 }
@@ -203,7 +213,6 @@ export function NativeBrowser({ id }: { id: string }) {
   const [typed, setTyped] = useState("");
   const [err, setErr] = useState("");
   const [size, setSize] = useState<(typeof SIZES)[number]["id"]>("fit");
-  const [ports, setPorts] = useState<Port[] | null>(null);
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const view = useRef<HTMLDivElement>(null);
   const urlBox = useRef<HTMLInputElement>(null);
@@ -225,7 +234,7 @@ export function NativeBrowser({ id }: { id: string }) {
 
   const bounds = (): Bounds | null => {
     const node = view.current;
-    if (!node) return null;
+    if (!node || document.body.classList.contains("resizing")) return null;
     const r = node.getBoundingClientRect();
     if (r.width < 20 || r.height < 20) return null;
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -265,8 +274,6 @@ export function NativeBrowser({ id }: { id: string }) {
     return () => { stop = true; clearInterval(t); window.removeEventListener("resize", tick); };
   }, [tab?.id, !!tab?.url, opened, size]);
 
-  const scan = () => api.previewPorts(id).then((r) => setPorts(r.ports)).catch(() => setPorts([]));
-  useEffect(() => { void scan(); }, [id]);
 
   const addTab = (url: string, agent = false) => {
     const t: Tab = { id: newId(), url, ...(agent ? { agent: true } : {}) };
@@ -316,7 +323,7 @@ export function NativeBrowser({ id }: { id: string }) {
       <div className="brw-bar">
         <button className="iconbtn" title="Back" aria-label="Back" disabled={!tab?.url} onClick={() => go("back")}><Icon.chevron className="nb-back" /></button>
         <button className="iconbtn" title="Forward" aria-label="Forward" disabled={!tab?.url} onClick={() => go("forward")}><Icon.chevron className="nb-fwd" /></button>
-        <button className="iconbtn" title="Reload" aria-label="Reload" onClick={() => { go("reload"); void scan(); }}><Icon.retry /></button>
+        <button className="iconbtn" title="Reload" aria-label="Reload" onClick={() => go("reload")}><Icon.retry /></button>
         <input ref={urlBox} className="brw-url" value={typed} placeholder="Search or type an address  ⌘L" spellCheck={false} autoCapitalize="off" autoCorrect="off"
           onChange={(e) => setTyped(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setTyped(tab?.url ?? "")}
           onKeyDown={(e) => { if (e.key === "Enter") void navigate(typed, e.metaKey); if (e.key === "Escape") { setTyped(tab?.url ?? ""); e.currentTarget.blur(); } }} />
@@ -351,12 +358,6 @@ export function NativeBrowser({ id }: { id: string }) {
             <div className="nb-start">
               <h4>{tab ? "New tab" : "Browser"}</h4>
               <p>A real browser in this panel: your sign-ins stay, every site opens. Type an address or a search above.</p>
-              {ports && ports.some((p) => p.here) && (
-                <div className="nb-links">
-                  <span>Running in this folder</span>
-                  {ports.filter((p) => p.here).slice(0, 6).map((p) => <button key={p.port} onClick={() => void navigate(`:${p.port}`)}>localhost:{p.port} <em>{p.command}</em></button>)}
-                </div>
-              )}
               {tabs.filter((t) => t.url).length > 0 && (
                 <div className="nb-links">
                   <span>Open tabs</span>

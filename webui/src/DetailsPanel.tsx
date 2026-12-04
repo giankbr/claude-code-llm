@@ -289,9 +289,25 @@ function History({ id }: { id: string }) {
 
 export type PanelTab = "changes" | "files" | "checkpoints" | "history" | "browser";
 
-export function DetailsPanel({ id, busy, onClose, tab, onTab: setTab }: { id: string; busy: boolean; onClose: () => void; tab: PanelTab; onTab: (t: PanelTab) => void }) {
+function Grip({ onResize }: { onResize: (w: number) => void }) {
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    document.body.classList.add("resizing");
+    const move = (ev: PointerEvent) => onResize(window.innerWidth - ev.clientX);
+    const up = () => { document.body.classList.remove("resizing"); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
+  return <div className="dgrip" role="separator" aria-orientation="vertical" aria-label="Resize the panel" title="Drag to resize. Double-click to reset." onPointerDown={down} onDoubleClick={() => onResize(400)} />;
+}
+
+export function DetailsPanel({ id, busy, onClose, tab, onTab: setTab, width, onResize }: { id: string; busy: boolean; onClose: () => void; tab: PanelTab; onTab: (t: PanelTab) => void; width?: number; onResize?: (w: number) => void }) {
   return (
-    <aside className="dpanel" style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)" }}>
+    <aside className="dpanel" style={{ borderLeft: "1px solid var(--border)", display: "flex", flexDirection: "column", minHeight: 0, background: "var(--bg)", position: "relative", ...(width ? { "--dpw": `${width}px` } as React.CSSProperties : {}) }}>
+      {onResize && <Grip onResize={onResize} />}
       <div className="ptabs">
         <button className={"ptab" + (tab === "changes" ? " sel" : "")} title="Changes" aria-label="Changes" onClick={() => setTab("changes")}><Icon.branch /><span className="nm">Changes</span></button>
         <button className={"ptab" + (tab === "files" ? " sel" : "")} title="Files" aria-label="Files" onClick={() => setTab("files")}><Icon.folder /><span className="nm">Files</span></button>

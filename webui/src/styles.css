@@ -388,7 +388,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .sinput { height: 32px; width: 260px; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--box); padding: 0 10px; font-size: 12.5px; font-family: var(--fmono); color: var(--fg); }
 .sinput::placeholder { color: var(--mfg); }
 
-.app.tight .dpanel { position: fixed; z-index: 40; top: 38px; right: 0; bottom: 0; width: min(400px, 100vw); box-shadow: var(--shadow-pop); }
+.app.tight .dpanel { position: fixed !important; z-index: 40; top: 38px; right: 0; bottom: 0; width: min(var(--dpw, 400px), 100vw); box-shadow: var(--shadow-pop); }
 @media (max-width: 820px) {
   .cwrap { padding: 0 12px 10px; }
   .launch { padding: 8vh 12px 24px; }
@@ -953,3 +953,10 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .nb-links button { display: flex; align-items: baseline; gap: 8px; text-align: left; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg2); font-size: 12.5px; cursor: pointer; min-width: 0; }
 .nb-links button:hover { border-color: var(--mfg); color: var(--fg); }
 .nb-links em { font-style: normal; color: var(--mfg); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dgrip { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; cursor: col-resize; z-index: 5; touch-action: none; }
+.dgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+.dgrip:hover::after, body.resizing .dgrip::after { background: var(--primary); }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing .app { transition: none; }
+body.resizing iframe { pointer-events: none; }

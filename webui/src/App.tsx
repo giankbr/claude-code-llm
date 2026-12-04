@@ -359,7 +359,9 @@ function Main() {
   const tight = useMedia("(max-width: 1120px)");
   useEffect(() => { setMini(narrow); }, [narrow]);
   useEffect(() => { if (narrow) setMini(true); }, [narrow, tab?.key, tab?.sessionId]);
-  const cols = `${mini || narrow ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? " 400px" : "");
+  const [panelW, setPanelW] = useState(() => Math.max(320, Number(localStorage.getItem("podyum.panelW")) || 400));
+  const resizePanel = (w: number) => { const max = Math.max(360, window.innerWidth - (mini ? 0 : 264) - 420); const v = Math.round(Math.min(max, Math.max(320, w))); setPanelW(v); localStorage.setItem("podyum.panelW", String(v)); };
+  const cols = `${mini || narrow ? "0px" : "264px"} minmax(0,1fr)` + (showPanel && !tight ? ` ${panelW}px` : "");
   const openPanel = (t: PanelTab) => setPanel((cur) => (cur === t ? null : t));
   const toggleTerm = () => setTerm((v) => !v);
 
@@ -412,7 +414,7 @@ function Main() {
           </>
         ) : null}
       </main>
-      {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(null)} tab={panel!} onTab={setPanel} />}
+      {showPanel && tab?.sessionId && <DetailsPanel id={tab.sessionId} busy={data?.state.activeTurn ?? false} onClose={() => setPanel(null)} tab={panel!} onTab={setPanel} width={narrow ? undefined : panelW} onResize={narrow ? undefined : resizePanel} />}
       {settingsOpen && <SettingsModal initial={settingsAt} onClose={() => setSettingsOpen(false)} />}
       {moving && <FolderPicker onClose={() => setMoving(false)} onPick={moveFolder} />}
       {search && <SearchOverlay commands={commands} onClose={() => setSearch(false)} />}

@@ -113,15 +113,6 @@ function FrameBrowser({ id }: { id: string }) {
         <div className="brw-sizes">{SIZES.map((x) => <button key={x.id} className={size === x.id ? "on" : ""} onClick={() => setSize(x.id)}>{x.label}</button>)}</div>
         {outside && <button className="iconbtn" title="Open in your browser" aria-label="Open in your browser" onClick={() => window.open(outside, "_blank")}><Icon.ext /></button>}
       </div>
-      {ports && ports.length > 0 && (
-        <div className="brw-ports">
-          {ports.slice(0, 8).map((p) => (
-            <button key={p.port} className={(target && "port" in target && p.port === target.port ? "on " : "") + (p.here ? "here" : "")} title={`${p.command}${p.cwd ? " in " + p.cwd : ""}`} onClick={() => { setTarget({ port: p.port }); setTyped(`localhost:${p.port}`); setNonce((n) => n + 1); }}>
-              :{p.port} <span>{p.command}</span>
-            </button>
-          ))}
-        </div>
-      )}
       {err && <div className="notice" style={{ padding: "8px 12px" }}>{err}</div>}
       <div className="brw-view">
         {src ? (
