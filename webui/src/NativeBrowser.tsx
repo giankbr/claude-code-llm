@@ -337,7 +337,7 @@ export function NativeBrowser({ id }: { id: string }) {
       {!isTask && meta && (
         <div className={"nb-agent" + (meta.panelOn ? " on" : "")}>
           <Icon.bot />
-          <span>{meta.panelOn ? (driving ? "The agent is using this browser now." : "This thread's agent can use this browser, with your sign-ins.") : "Let this thread's agent use this browser, with your sign-ins."}</span>
+          <span>{meta.panelOn ? (driving ? "The agent is using this browser now." : "This thread's agent can use this browser, with your sign-ins.") : "Let the agent open pages, click and type in this browser, signed in as you."}</span>
           <button className="btn sm" onClick={() => void setPanel(!meta.panelOn)}>{meta.panelOn ? "Take it back" : "Allow"}</button>
         </div>
       )}

@@ -233,7 +233,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .tool-h .st { margin-left: auto; font-size: 11px; color: var(--mfg); flex: 0 0 auto; }
 .tool-h .tchev { width: 13px; height: 13px; color: var(--mfg); flex: 0 0 auto; transition: transform .15s var(--ease-out); }
 .tool-h .st + .tchev { margin-left: 2px; }
-.tool-b { margin: 2px 0 4px 16px; border-left: 1px solid var(--border); padding: 4px 0 4px 12px; font: 12.5px/1.6 var(--fmono); white-space: pre-wrap; overflow: auto; max-height: 320px; color: var(--fg2); }
+.tool-b { margin: 2px 0 4px 16px; border-left: 1px solid var(--border); padding: 4px 0 4px 12px; font: 12.5px/1.6 var(--fmono); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 320px; color: var(--fg2); }
 .tool.card { border: 1px solid var(--border); border-radius: 9px; background: var(--card); overflow: hidden; }
 .tool.card .tool-h { border-radius: 0; }
 .tool.card .tool-h:hover { background: transparent; }
@@ -245,6 +245,17 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .thought-b { margin: 2px 0 2px 16px; border-left: 1px solid var(--border); padding: 2px 0 2px 12px; }
 .thought-b .md { color: var(--fg2); font-style: italic; font-size: 13px; }
 .notice { font-size: 13px; color: var(--mfg); padding: 2px 2px; }
+.notice.info { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 7px; }
+.notice.info svg { width: 14px; height: 14px; flex: 0 0 auto; opacity: .7; }
+.perm { border: 1px solid var(--border); border-radius: 10px; background: var(--card); overflow: hidden; }
+.perm-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 12.5px; font-weight: 500; color: var(--fg2); }
+.perm-h svg { width: 14px; height: 14px; color: var(--mfg); }
+.perm-cmd { margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font: 12px/1.55 var(--fmono); color: var(--fg2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; background: var(--bg); }
+.perm-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
+.perm-acts .pill { background: var(--muted); }
+.perm-acts .pill.primary { background: var(--fg); color: var(--bg); }
+.perm-st { color: var(--mfg); }
+.perm-st.no { color: var(--destructive); }
 .notice.error { color: var(--destructive); }
 
 .foot { position: relative; }

@@ -91,7 +91,7 @@ const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind
   const running = it.status === "in_progress" || it.status === "pending";
   const failed = it.status === "failed";
   const Glyph = Icon[TOOL_ICON[it.toolKind] ?? "terminal"];
-  const squash = (t: string) => t.replace(/\s+/g, " ").replace(/…$/, "").trim();
+  const squash = (t: string) => t.replace(/\s+/g, " ").replace(/…$/, "").trim().replace(/^[~/.]+/, "");
   const dup = !!it.detail && (squash(it.title).startsWith(squash(it.detail).slice(0, 24)) || squash(it.detail).startsWith(squash(it.title).slice(0, 24)));
   const detail = dup ? "" : it.detail;
   const code = it.toolKind === "execute";
@@ -111,6 +111,41 @@ const ToolItem = memo(function ToolItem({ it }: { it: Extract<ThreadItem, { kind
     </div>
   );
 });
+
+function PermissionItem({ it, sessionId }: { it: Extract<ThreadItem, { kind: "permission" }>; sessionId: string }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  if (it.resolved) {
+    const chosen = it.options.find((o) => o.optionId === it.resolved);
+    const word = it.resolved === "cancelled" ? "Cancelled" : chosen?.name ?? "Answered";
+    const no = it.resolved === "cancelled" || /reject|deny/i.test(chosen?.kind ?? "");
+    return (
+      <div className={"tool" + (open ? " open" : "")}>
+        <div className="tool-h" onClick={() => setOpen((v) => !v)} title={it.title}>
+          <span className="ti"><Icon.shield /></span>
+          <span className="tt code wide">{it.title}</span>
+          <span className={"st perm-st" + (no ? " no" : "")}>{word}</span>
+          <Icon.chevron className={"tchev" + (open ? " flip" : "")} />
+        </div>
+        {open && <div className="tool-b">{it.title}</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="perm">
+      <div className="perm-h"><Icon.shield /> The agent asks to run this</div>
+      <pre className="perm-cmd">{it.title}</pre>
+      <div className="perm-acts">
+        {it.options.map((o) => (
+          <button key={o.optionId} className={"pill" + (/allow/i.test(o.kind) ? " primary" : "")} disabled={!!busy}
+            onClick={() => { setBusy(o.optionId); void api.permission(sessionId, it.id, o.optionId).catch(() => setBusy("")); }}>
+            {busy === o.optionId ? "…" : o.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ThoughtItem({ text, streaming }: { text: string; streaming: boolean }) {
   const [open, setOpen] = useState(false);
@@ -218,15 +253,8 @@ function Item({ it, sessionId, live, acts }: { it: ThreadItem; sessionId: string
       {it.entries.map((e, i) => <div key={i} style={{ opacity: e.status === "completed" ? .55 : 1 }}>{e.status === "completed" ? "✓" : e.status === "in_progress" ? "▸" : "○"} {e.content}</div>)}
     </div></div></div>
   );
-  if (it.kind === "permission") return (
-    <div className="msg"><div className="tool card"><div className="tool-h" style={{ cursor: "default" }}>{it.title}</div>
-      {!it.resolved && <div className="tool-b" style={{ display: "flex", gap: 8, fontFamily: "var(--fsans)" }}>
-        {it.options.map((o) => <button key={o.optionId} className="pill" style={{ background: "var(--muted)" }} onClick={() => api.permission(sessionId, it.id, o.optionId)}>{o.name}</button>)}
-      </div>}
-      {it.resolved && <div className="tool-b" style={{ fontFamily: "var(--fsans)", color: "var(--mfg)" }}>{it.resolved === "cancelled" ? "Cancelled" : "Answered"}</div>}
-    </div></div>
-  );
-  if (it.kind === "notice") return it.level === "error" ? <ErrorNote text={it.text} /> : <div className="notice">{it.text}</div>;
+  if (it.kind === "permission") return <div className="msg"><PermissionItem it={it} sessionId={sessionId} /></div>;
+  if (it.kind === "notice") return it.level === "error" ? <ErrorNote text={it.text} /> : <div className="notice info"><Icon.dots />{it.text}</div>;
   return null;
 }
 
@@ -318,7 +346,9 @@ export function Thread({ sessionId, data, meta, tasks = [] }: { sessionId: strin
   const rows: ({ ts: number; it: ThreadItem } | { ts: number; task: SessionMeta } | { ts: number; key: string; files: FileChange[] })[] = [];
   {
     let c = 0;
-    for (const it of items) {
+    const panelNote = (x?: ThreadItem) => x?.kind === "notice" && /side panel/.test(x.text);
+    for (const [i, it] of items.entries()) {
+      if (panelNote(it) && panelNote(items[i + 1])) continue;
       while (c < changeRows.length && changeRows[c]!.ts < it.ts) rows.push(changeRows[c++]!);
       if (c < changeRows.length && it.kind === "message" && it.role === "user" && changeRows[c]!.ts <= it.ts) rows.push(changeRows[c++]!);
       rows.push({ ts: it.ts, it });
