@@ -582,7 +582,7 @@ export class AcpSession extends EventEmitter {
       createdAt: this.createdAt,
       lastDataAt: this.lastDataAt,
       transport: "acp",
-      title: this.renamed ? undefined : this.thread.title,
+      title: this.renamed ? undefined : this.thread.title ?? (this.name ? undefined : this.thread.firstAsk()),
       activeTurn: this.thread.activeTurn,
       error: this.thread.error,
       resumable: this.resumable,

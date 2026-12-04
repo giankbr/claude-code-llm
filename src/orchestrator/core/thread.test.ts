@@ -619,3 +619,17 @@ describe("replayed history (session/load)", () => {
     expect(t.items).toHaveLength(before);
   });
 });
+
+describe("firstAsk", () => {
+  test("uses the first user message, on one line and cut short", () => {
+    const t = new Thread();
+    expect(t.firstAsk()).toBeUndefined();
+    t.startTurn("  ");
+    t.startTurn("fix   the\nlogin page");
+    t.startTurn("later");
+    expect(t.firstAsk()).toBe("fix the login page");
+    const long = new Thread();
+    long.startTurn("a".repeat(80));
+    expect(long.firstAsk()).toBe("a".repeat(59) + "…");
+  });
+});

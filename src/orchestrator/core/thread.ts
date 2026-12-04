@@ -288,6 +288,16 @@ export class Thread {
     this.now = now;
   }
 
+  firstAsk(): string | undefined {
+    for (const i of this.items) {
+      if (i.kind !== "message" || i.role !== "user") continue;
+      const line = i.text.replace(/\s+/g, " ").trim();
+      if (!line) continue;
+      return line.length > 60 ? line.slice(0, 59).trimEnd() + "…" : line;
+    }
+    return undefined;
+  }
+
   snapshot(since = 0): ThreadResponse {
     const items = since > 0 ? this.items.filter((i) => i.rev > since) : [...this.items];
     return { rev: this.rev, items, state: this.state() };
