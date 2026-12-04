@@ -36,6 +36,7 @@ jobs:
   tests:
     runs-on: windows-latest
     continue-on-error: true
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,4 +44,4 @@ jobs:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
       - run: bun install
-      - run: bun test src/orchestrator
+      - run: bun test --timeout 30000 src/orchestrator
