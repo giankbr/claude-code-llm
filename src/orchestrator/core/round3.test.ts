@@ -281,7 +281,7 @@ describe("notifications", () => {
 });
 
 describe("terminal for a thread", () => {
-  test("created once, reused, silent when it ends, replaced, and ended with its thread", async () => {
+  test.skipIf(process.platform === "win32")("created once, reused, silent when it ends, replaced, and ended with its thread", async () => {
     const d = daemonOn();
     await d.start();
     const work = path.join(d.dir, "work");
@@ -338,7 +338,7 @@ describe("terminal for a thread", () => {
     await waitFor("shell gone", () => !alive(next.pid!));
   }, 40000);
 
-  test("a terminal of a plain PTY session works the same, and a child's exit still reaches its parent", async () => {
+  test.skipIf(process.platform === "win32")("a terminal of a plain PTY session works the same, and a child's exit still reaches its parent", async () => {
     const d = daemonOn();
     await d.start();
     const parent = await d.spawn("fake");

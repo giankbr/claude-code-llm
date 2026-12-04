@@ -641,7 +641,7 @@ describe("daemon with a fake agent", () => {
     await waitFor("cancelled", async () => !(await thread()).state.activeTurn);
     expect((await thread()).items.at(-1)).toMatchObject({ kind: "notice", text: "Stopped." });
 
-    const shell = await request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: dir } });
+    const shell = await request<SessionMeta>({ type: "spawn", options: { command: process.execPath, args: ["-e", "setInterval(() => {}, 1 << 30)"], cwd: dir } });
     expect(shell).toMatchObject({ transport: "pty", status: "running" });
     await expect(request({ type: "thread", sessionId: shell.id })).rejects.toThrow("Not a structured session");
     await expect(request({ type: "prompt", sessionId: shell.id, text: "x" })).rejects.toThrow("Not a structured session");

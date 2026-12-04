@@ -32,7 +32,7 @@ async function edited(checks: unknown): Promise<{ d: TestDaemon; dir: string; id
 const notices = (items: ThreadItem[]) => items.flatMap((i) => (i.kind === "notice" ? [i.text] : []));
 const asked = (items: ThreadItem[]) => items.flatMap((i) => (i.kind === "message" && i.role === "user" ? [i.text] : []));
 
-test("a failing check is sent to the agent, then passes after the fix turn; format runs on the changed file", async () => {
+test.skipIf(process.platform === "win32")("a failing check is sent to the agent, then passes after the fix turn; format runs on the changed file", async () => {
   const command = 'test -f passed || { touch passed; echo "src/a.ts(1,1): error TS2322"; exit 2; }';
   const { d, dir, id } = await edited({ on: true, command, format: "printf '%s\\n' >> fmt.log" });
   const items = await waitFor("checks passed", async () => {
@@ -47,7 +47,7 @@ test("a failing check is sent to the agent, then passes after the fix turn; form
   expect(readFileSync(path.join(dir, "fmt.log"), "utf8")).toBe("out.txt\n");
 }, 30_000);
 
-test("checks stop after the set number of rounds", async () => {
+test.skipIf(process.platform === "win32")("checks stop after the set number of rounds", async () => {
   const command = "echo nope; exit 1";
   const { d, id } = await edited({ on: true, command, rounds: 1 });
   const items = await waitFor("gave up", async () => {
@@ -59,7 +59,7 @@ test("checks stop after the set number of rounds", async () => {
   expect(asked((await d.thread(id)).items)).toHaveLength(2);
 }, 30_000);
 
-test("the review starts only once the checks pass, with every changed file", async () => {
+test.skipIf(process.platform === "win32")("the review starts only once the checks pass, with every changed file", async () => {
   const command = 'test -f passed || { touch passed; echo "broken"; exit 2; }';
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-checks-")));
   dirs.push(dir);

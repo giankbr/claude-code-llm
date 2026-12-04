@@ -151,7 +151,7 @@ describe("threads survive a daemon restart", () => {
       const id = spawned.id;
       const acpId = (await first.ask(id, "whoami")).replace("acp=", "");
       await first.request({ type: "rename", sessionId: id, name: "Kept thread" });
-      const shell = await first.request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: first.dir } });
+      const shell = await first.request<SessionMeta>({ type: "spawn", options: { command: process.execPath, args: ["-e", "setInterval(() => {}, 1 << 30)"], cwd: first.dir } });
       const before = await first.thread(id);
       await first.shutdown();
 
@@ -285,7 +285,7 @@ describe("threads survive a daemon restart", () => {
     await expect(second.thread(b.id)).rejects.toThrow(`No session ${b.id}`);
     const fresh = await second.request<SessionMeta>({ type: "spawn", options: { agent: "fake", transport: "acp", cwd: first.dir } });
     expect(fresh.id).toBe("t42");
-    const pty = await second.request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: first.dir } });
+    const pty = await second.request<SessionMeta>({ type: "spawn", options: { command: process.execPath, args: ["-e", "setInterval(() => {}, 1 << 30)"], cwd: first.dir } });
     expect(pty.id).toBe("t43");
     await second.ask(fresh.id, "hi");
     await second.shutdown();
@@ -350,7 +350,7 @@ describe("threads survive a daemon restart", () => {
     writeFileSync(path.join(d.dir, "note.txt"), "hi\n");
     const one = await d.request<SessionMeta>({ type: "spawn", options: { agent: "fake", transport: "acp", cwd: d.dir } });
     const two = await d.request<SessionMeta>({ type: "spawn", options: { agent: "fake", transport: "acp", cwd: d.dir, name: "two" } });
-    const shell = await d.request<SessionMeta>({ type: "spawn", options: { command: "cat", cwd: d.dir } });
+    const shell = await d.request<SessionMeta>({ type: "spawn", options: { command: process.execPath, args: ["-e", "setInterval(() => {}, 1 << 30)"], cwd: d.dir } });
     await waitFor("running", async () => (await d.meta(one.id))!.status === "running");
 
     await d.request({ type: "rename", sessionId: one.id, name: "  Renamed  " });
