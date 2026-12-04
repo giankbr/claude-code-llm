@@ -16,7 +16,8 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 - Each task is a thread with its own agent, folder and history. Agents keep running when you close the window.
 - Switch agent or model mid-thread, fork a thread, edit an earlier message to branch from there, or move it to another folder. The new agent gets the conversation so far.
 - Every turn that edits files ends with a card of the changed files and their diffs.
-- Attach images by button, paste or drop. Search, pin, snooze and archive threads.
+- Attach images by button, paste or drop. Images up to 40 MB are made smaller before sending (under 5 MB, longest edge 2576px). Search, pin, snooze and archive threads.
+- Permission prompts show the command in a card with Allow and Deny; once answered they fold into one line.
 - **Compare.** Send one message to up to four agents, each in its own worktree, and see their changes and check results side by side. Keep the best one.
 - **Fallback.** When an agent hits its plan limit, the thread moves to the agent you pick and your last message is sent again.
 - Threads get a short title from Claude Haiku after the first reply when the agent gives none.
@@ -30,7 +31,9 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 **Browser**
 - A Browser panel finds the dev servers running in the thread's folder and shows them inside the app, at desktop, tablet or phone width.
 - Type a port, a web address or a file path (`~/site/index.html`) to open it there.
-- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones. Allow a thread's agent to use it and the agent opens pages, reads them, clicks and types there, with your sign-ins, while you watch.
+- In the desktop app the panel is a real browser (WebKit) with tabs down its side, back and forward, and sign-ins that stay. Every site opens there, not only local ones. Type an address to go there, or words to search Google.
+- **Agent access.** Turn it on per thread and the agent opens pages, reads them, clicks, types and takes screenshots there, with your sign-ins, while you watch. When an agent runs `open https://...` or opens a local `.html` file, the page opens in the panel instead of your default browser.
+- **Your Chrome.** Turn it on in Settings and agents can also drive your own Chrome (Chrome 144 or newer, through `chrome-devtools-mcp --autoConnect`). Enable it once at `chrome://inspect/#remote-debugging`; Chrome asks you each time an agent connects.
 - Agents get a headless browser (Playwright MCP) when a message is about a website, a link, cloning or research. They open pages, click through them, read console errors and take screenshots. The screenshots show in the thread and the pages they open show in the Browser panel. Set it to Off, When needed or Always in Settings, MCP servers.
 
 **Work around the agents**
@@ -41,7 +44,10 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 - **Usage.** Plan limits of Claude and Codex, and token usage of Claude Code, Codex, OpenCode and Gemini CLI, read from their local logs.
 - **MCP servers.** Shows the servers your agent CLIs already have, shares one with every agent, and turns servers off per thread.
 - **Phone.** Open Podyum from your phone over the local network or Tailscale, and get its notifications there through ntfy.
-- **Terminal, TUI and CLI** for when you would rather stay in a shell.
+- **Terminal, TUI and CLI** for when you would rather stay in a shell. `podyum tui` lists threads by folder, shows the conversation, lets you write to an agent and answer its permission prompts with 1 to 4.
+
+**Look**
+- Light and dark themes, Satoshi or the system font, buttons with depth, an ASCII field on the start screen and tilting cards in Compare. Motion turns off when the system asks for reduced motion.
 
 <table>
   <tr>
@@ -101,6 +107,7 @@ They are off until you turn them on, because they run commands in your projects 
 
 1. **Settings → Checks**: check after each turn.
 2. **Settings → Skills**: Podyum skills.
+3. **Settings → MCP servers → Your Chrome**: agents drive your own Chrome.
 
 ## Layout
 
