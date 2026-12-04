@@ -989,3 +989,8 @@ body.resizing iframe { pointer-events: none; }
 }
 .btn:active:not(:disabled), .send:active:not(:disabled), .perm-acts .pill:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .btn, .send, .perm-acts .pill { transition: none; transform: none !important; } }
+
+.iconbtn, .pill, .railbtn, .rowbtn, .ptab, .seg button, .mbtn, .brw-sizes button, .nbt-b, .nbt-add, .linkbtn { transition: transform 240ms var(--ease-spring), box-shadow 220ms ease, background-color 180ms ease, color 180ms ease; }
+.seg button.on, .ptab.sel, .railbtn.on, .mbtn.on, .brw-sizes button.on, .btn.on { box-shadow: inset 0 0 0 1px var(--border), 0 1px 0 var(--border); }
+.iconbtn:active:not(:disabled), .pill:active:not(:disabled), .railbtn:active:not(:disabled), .rowbtn:active, .ptab:active, .seg button:active, .mbtn:active, .brw-sizes button:active, .nbt-b:active, .nbt-add:active { transform: translateY(1px) scale(.96); }
+@media (prefers-reduced-motion: reduce) { .iconbtn, .pill, .railbtn, .rowbtn, .ptab, .seg button, .mbtn, .brw-sizes button, .nbt-b, .nbt-add, .linkbtn { transition: none; transform: none !important; } }
