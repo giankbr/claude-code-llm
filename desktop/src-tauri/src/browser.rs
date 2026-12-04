@@ -4,6 +4,8 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url
 
 pub struct OwnPort(pub u16);
 
+const PANEL_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
 #[derive(Deserialize)]
 pub struct Bounds {
     x: f64,
@@ -74,6 +76,7 @@ fn create<R: Runtime>(app: &AppHandle<R>, name: &str, id: &str, url: Url, b: Rec
     let (id, name) = (id.to_string(), name.to_string());
     let (on_load, on_title, on_new) = (id.clone(), id.clone(), (app.clone(), name.clone()));
     let builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
+        .user_agent(PANEL_UA)
         .on_page_load(move |view, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             tell(view.app_handle(), serde_json::json!({ "id": on_load, "url": payload.url().as_str(), "loading": loading }));
