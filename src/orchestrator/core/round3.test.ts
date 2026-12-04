@@ -129,6 +129,23 @@ describe("browser for agents", () => {
   }, 40000);
 });
 
+describe("fallback agent", () => {
+  test("a thread that hits a limit moves to the fallback agent and asks again", async () => {
+    const d = daemonOn();
+    await d.start();
+    const { id } = await d.spawn("fake", { name: "Busy" });
+    await d.prompt(id, "fail");
+    await waitFor("failed", async () => !(await d.thread(id)).state.activeTurn);
+    expect((await d.list()).filter((m) => m.parentId === id || m.task?.of === id)).toEqual([]);
+    await d.setSettings({ fallback: "plain" });
+    await d.prompt(id, "limit");
+    const next = await waitFor("handoff", async () => (await d.list()).find((m) => m.task?.of === id && m.task.kind === "handoff"));
+    expect(next.agent).toBe("plain");
+    await waitFor("asked again", async () => (await d.thread(next.id)).items.some((i) => i.kind === "message" && i.role === "user" && i.text.includes("limit")));
+    expect(notices(await d.thread(next.id)).some((n) => n.includes("hit a limit"))).toBe(true);
+  }, 40000);
+});
+
 describe("notifications", () => {
   const by = (dir: string, title: string) => notifications(dir).filter((n) => n.title === title).map((n) => n.text);
 

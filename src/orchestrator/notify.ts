@@ -80,6 +80,21 @@ export const systemSender: Sender = (n) => {
   }
 };
 
+export function pushRequest(url: string, n: Notification): { url: string; body: string } | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  const topic = u.pathname.split("/").filter(Boolean)[0];
+  if (!topic || !/^https?:$/.test(u.protocol)) return null;
+  return { url: `${u.origin}/`, body: JSON.stringify({ topic, title: cleanText(n.title), message: cleanText(n.text), tags: ["robot"] }) };
+}
+
+export async function sendPush(url: string, n: Notification): Promise<void> {
+  const r = pushRequest(url, n);
+  if (!r) throw new Error("That is not a topic address.");
+  const res = await fetch(r.url, { method: "POST", body: r.body, headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+}
+
 export function senderFromEnv(env: NodeJS.ProcessEnv = process.env): Sender {
   const file = env.PODYUM_NOTIFY_LOG;
   if (file) {

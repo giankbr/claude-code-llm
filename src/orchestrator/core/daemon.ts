@@ -208,6 +208,10 @@ class Daemon {
       case "setSettings":
         return ok(await this.manager.setSettings(req.settings));
 
+      case "testPush":
+        await this.manager.testPush();
+        return ok();
+
       case "presence":
         this.manager.presence({ visible: req.visible === true, sessionId: req.sessionId, page: req.page });
         return ok();

@@ -18,6 +18,7 @@ import {
   type Notification,
   type NotifyContext,
   type NotifyEvent,
+  pushRequest,
 } from "./notify.ts";
 
 const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-not-")));
@@ -211,4 +212,12 @@ describe("Notifier", () => {
     const notifier = new Notifier({ send: () => { throw new Error("no display"); }, notify: () => ({ needsYou: true, done: true }) });
     expect(() => notifier.event(needs)).not.toThrow();
   });
+});
+
+test("push goes to the server root with the topic in the body", () => {
+  expect(pushRequest("https://ntfy.sh/podyum-x", { title: "Fix ✓", text: "Finished" })).toEqual({
+    url: "https://ntfy.sh/",
+    body: JSON.stringify({ topic: "podyum-x", title: "Fix ✓", message: "Finished", tags: ["robot"] }),
+  });
+  expect(pushRequest("ftp://x/y", { title: "a", text: "b" })).toBeNull();
 });

@@ -445,6 +445,15 @@ function AgentsSection() {
           {usable.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>{a.name}{a.available ? "" : " (needs setup)"}</option>)}
         </select>
       </Row>
+      <Row title="When an agent hits its limit" hint="The thread moves to this agent with the conversation so far and your last message is sent again.">
+        <select className="sselect" value={st.fallback ?? ""} onChange={(e) => s.saveSettings({ fallback: e.target.value })}>
+          <option value="">Stop and tell me</option>
+          {usable.map((a) => <option key={a.id} value={a.id} disabled={!a.available}>Continue with {a.name}{a.available ? "" : " (needs setup)"}</option>)}
+        </select>
+      </Row>
+      <Row title="Thread titles" hint="A short title written by Claude Haiku after the first reply, when the agent gives none. Uses a little of your Claude plan.">
+        <Seg val={st.titles ?? "ai"} opts={[["ai", "Written by AI"], ["first", "First message"]]} onPick={(v) => s.saveSettings({ titles: v as "ai" | "first" })} />
+      </Row>
       {claudes.length > 1 && (
         <Row title="Claude account" hint="Use one account for every thread, role and limit check. The others stay signed in but are not used.">
           <select className="sselect" value={st.claudeAccount ?? ""} onChange={(e) => pin(e.target.value)}>
@@ -822,6 +831,27 @@ function PlanLimits() {
   );
 }
 
+function PushRow() {
+  const s = useStore();
+  const st = s.settings!;
+  const [url, setUrl] = useState(st.notify.push ?? "");
+  const [busy, setBusy] = useState(false);
+  const saved = (st.notify.push ?? "") === url.trim();
+  const save = () => s.saveSettings({ notify: { ...st.notify, push: url.trim() } });
+  const test = () => { setBusy(true); api.testPush().then(() => s.toast("Sent. Check your phone."), (e) => s.toast(e instanceof Error ? e.message : "Could not send it.")).finally(() => setBusy(false)); };
+  return (
+    <>
+      <Row title="On your phone" hint="The same notifications, sent to an ntfy topic. Install the ntfy app, subscribe to a topic with a long random name, and paste its address here. Anyone who knows the name can read it.">
+        <span />
+      </Row>
+      <div className="pushrow">
+        <input className="field" value={url} maxLength={300} placeholder="https://ntfy.sh/podyum-a8f3k2q9" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !saved && save()} />
+        {!saved ? <button className="btn sm" onClick={save}>Save</button> : st.notify.push && <button className="btn sm" onClick={test} disabled={busy}>{busy ? "Sending…" : "Send a test"}</button>}
+      </div>
+    </>
+  );
+}
+
 function UsageSection() {
   const [r, setR] = useState<UsageReport | null>(null);
   const [err, setErr] = useState("");
@@ -1064,6 +1094,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
               <>
                 <Row title="Needs you" hint="An agent is waiting for an answer or a permission."><Toggle label="Needs you" on={st.notify.needsYou} onChange={(v) => s.saveSettings({ notify: { ...st.notify, needsYou: v } })} /></Row>
                 <Row title="Finished" hint="An agent finished its turn while you were away."><Toggle label="Finished" on={st.notify.done} onChange={(v) => s.saveSettings({ notify: { ...st.notify, done: v } })} /></Row>
+                <PushRow />
               </>
             )}
             {sec === "mcp" && <McpSection />}

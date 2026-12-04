@@ -404,6 +404,10 @@ export async function runWeb(port = 4123): Promise<http.Server> {
     if (post && pathname === "/api/settings") {
       return json(res, 200, await daemon<Settings>({ type: "setSettings", settings: await readJson(req) }));
     }
+    if (post && pathname === "/api/notify/test") {
+      await daemon({ type: "testPush" });
+      return json(res, 200, { ok: true });
+    }
     if (post && pathname === "/api/presence") {
       const body = await readJson(req);
       if (typeof body.visible !== "boolean") throw new HttpError(400, "visible must be true or false");

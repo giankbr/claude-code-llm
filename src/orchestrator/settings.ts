@@ -219,6 +219,21 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (current.accent) next.accent = current.accent;
   if (current.claudeAccount) next.claudeAccount = current.claudeAccount;
   if (current.browser) next.browser = current.browser;
+  if (current.titles) next.titles = current.titles;
+  if (current.fallback) next.fallback = current.fallback;
+  if (patch.titles !== undefined) {
+    const t = oneOf(patch.titles, ["ai", "first"] as const, "titles");
+    if (t === "ai") delete next.titles; else next.titles = t;
+  }
+  if ("fallback" in patch) {
+    const v = patch.fallback;
+    if (v === null || v === undefined || v === "") delete next.fallback;
+    else {
+      const id = text(v, "fallback").trim();
+      if (id.length < 1 || id.length > AGENT_ID_MAX) throw new SettingsError(`fallback must be 1 to ${AGENT_ID_MAX} characters.`);
+      next.fallback = id;
+    }
+  }
   if (patch.browser !== undefined) {
     const b = oneOf(patch.browser, ["off", "auto", "always"] as const, "browser");
     if (b === "auto") delete next.browser; else next.browser = b;
@@ -257,6 +272,17 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
     if (!isObj(patch.notify)) throw new SettingsError("notify must be an object.");
     if (patch.notify.needsYou !== undefined) next.notify.needsYou = bool(patch.notify.needsYou, "notify.needsYou");
     if (patch.notify.done !== undefined) next.notify.done = bool(patch.notify.done, "notify.done");
+    if ("push" in patch.notify) {
+      const v = patch.notify.push;
+      if (v === null || v === undefined || v === "") delete next.notify.push;
+      else {
+        const url = text(v, "notify.push").trim();
+        let u: URL;
+        try { u = new URL(url); } catch { throw new SettingsError("notify.push must be a web address, like https://ntfy.sh/your-topic."); }
+        if (!/^https?:$/.test(u.protocol) || u.pathname.split("/").filter(Boolean).length !== 1 || url.length > 300) throw new SettingsError("notify.push must be a topic address, like https://ntfy.sh/your-topic.");
+        next.notify.push = url;
+      }
+    }
   }
   if (patch.mcpServers !== undefined) next.mcpServers = readServers(patch.mcpServers);
   const roles = patch.roles !== undefined ? readRoles(patch.roles) : current.roles ?? [];

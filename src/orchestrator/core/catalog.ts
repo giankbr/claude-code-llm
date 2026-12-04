@@ -22,6 +22,7 @@ type Entry = {
   signedOut?: () => Promise<string | undefined>;
   detail?: () => string | undefined;
   login?: string;
+  dir?: string;
 };
 
 function isExecutable(file: string): boolean {
@@ -176,6 +177,7 @@ function profileEntries(taken: ReadonlySet<string>): Entry[] {
       signedOut: async () => ((await claudeSignedOutCached(p.dir)) ? `Not signed in. Run \`${p.id} auth login\` in a terminal.` : undefined),
       detail: () => claudeAccount(path.join(p.dir, ".claude.json")),
       login: `CLAUDE_CONFIG_DIR="${p.dir}" claude auth login`,
+      dir: p.dir,
     };
   });
 }
@@ -251,6 +253,10 @@ export function pinClaudeAccount(id?: string): void {
 const isClaude = (e: Entry): boolean => e.id === "claude" || e.login !== undefined;
 function pinnedClaude(list: Entry[]): Entry | undefined {
   return onlyClaude ? list.find((e) => e.id === onlyClaude && isClaude(e)) : undefined;
+}
+
+export function claudeConfigDir(): string | undefined {
+  return pinnedClaude(entries())?.dir;
 }
 
 export async function listAgents(): Promise<AgentInfo[]> {

@@ -878,3 +878,6 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
   .srow { flex-wrap: wrap; gap: 10px 16px; padding: 12px 14px; }
   .srow-c { max-width: 100%; }
 }
+
+.pushrow { display: flex; gap: 8px; align-items: center; padding: 0 0 14px; }
+.pushrow .field { flex: 1; min-width: 0; }

@@ -9,7 +9,7 @@ import { searchThreads } from "./search.ts";
 import { ThreadStore, type LoadedSession } from "./store.ts";
 import { Thread } from "./thread.ts";
 import { resolvePromptFiles } from "../files.ts";
-import { Notifier, senderFromEnv, type Sender } from "../notify.ts";
+import { Notifier, sendPush, senderFromEnv, type Sender } from "../notify.ts";
 import type { AgentInfo, PlanUsage, PresenceReport, PromptResult, Role, SearchMatch, SessionMeta, Settings, SpawnOptions, TaskLink } from "../protocol.ts";
 import os from "node:os";
 import { parseLimits } from "./limits.ts";
@@ -23,6 +23,8 @@ import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, ST
 import { SettingsStore } from "../settings.ts";
 import { browserMode } from "../agentbrowser.ts";
 import { latestCodexLimits } from "../usage.ts";
+import { aiTitle } from "./titles.ts";
+import { limitHit } from "./fallback.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
@@ -68,8 +70,13 @@ export class SessionManager {
   constructor(options: ManagerOptions = {}) {
     if (!existsSync(STATE_DIR)) mkdirSync(STATE_DIR, { recursive: true });
     this.settingsStore = new SettingsStore(SETTINGS_PATH);
+    const local = options.notify ?? senderFromEnv();
     this.notifier = new Notifier({
-      send: options.notify ?? senderFromEnv(),
+      send: (n) => {
+        local(n);
+        const push = this.settingsStore.get().notify.push;
+        if (push) void sendPush(push, n).catch(() => {});
+      },
       notify: () => this.settingsStore.get().notify,
       minTurnMs: minTurnMs(),
     });
@@ -153,6 +160,10 @@ export class SessionManager {
         this.notifier.event({ kind: "done", sessionId: id, name: this.displayName(session), turnMs: end.ms });
       });
       session.on("turn", (end?: TurnEnd) => {
+        if (end?.outcome === "ended" && this.sessions.get(id) === session) this.giveTitle(session);
+        if (end && end.outcome !== "cancelled" && end.idle && this.sessions.get(id) === session) setImmediate(() => void this.fallBack(session));
+      });
+      session.on("turn", (end?: TurnEnd) => {
         if (!end || !end.idle || this.sessions.get(id) !== session) return;
         setImmediate(() => {
           if (this.sessions.get(id) !== session) return;
@@ -168,6 +179,43 @@ export class SessionManager {
         this.deliver(session.parentId!, `\n<podyum from="${label}" event="exit" code="${code}"/>\n`, true);
       });
     }
+  }
+
+  private readonly titled = new Set<string>();
+
+  private async fallBack(session: AcpSession): Promise<void> {
+    const to = this.settingsStore.get().fallback;
+    if (!to || to === session.agent || this.sessions.get(session.id) !== session) return;
+    if (session.task && session.task.kind !== "handoff") return;
+    if (session.thread.activeTurn || session.thread.queue.length) return;
+    const hit = limitHit(session.thread.items);
+    const ask = hit && lastUserText(session.thread.items);
+    if (!hit || !ask) return;
+    const agent = (await listAgents()).find((a) => a.id === to);
+    if (!agent?.available) {
+      session.thread.notice("info", `${session.agent} hit a limit. ${agent?.name ?? to} is set to take over but is not available.`);
+      return;
+    }
+    try {
+      const next = await this.handoff(session.id, to);
+      next.thread.notice("info", `${session.agent} hit a limit, so ${next.agent} took over and got your last message again.`);
+      next.prompt(ask);
+      this.notifier.event({ kind: "needsYou", sessionId: next.id, name: this.displayName(next), toolTitle: `${session.agent} hit a limit, ${next.agent} took over` });
+    } catch (err) {
+      session.thread.notice("info", `Could not move to ${to}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  private giveTitle(session: AcpSession): void {
+    if (process.env.NODE_ENV === "test" || this.settingsStore.get().titles === "first") return;
+    if (session.task && session.task.kind !== "handoff") return;
+    if (session.thread.title || session.name || this.titled.has(session.id) || session.thread.userTurns() > 3) return;
+    const first = session.thread.items.find((i) => i.kind === "message" && i.role === "user" && i.text.trim());
+    if (!first || first.kind !== "message") return;
+    this.titled.add(session.id);
+    void aiTitle(first.text, lastAgentText(session.thread.items)).then((t) => {
+      if (t && this.sessions.get(session.id) === session && !session.name) session.thread.nameIfUntitled(t);
+    });
   }
 
   private displayName(session: AcpSession): string {
@@ -778,6 +826,12 @@ export class SessionManager {
     pinClaudeAccount(next.claudeAccount);
     this.limitsCache = undefined;
     return next;
+  }
+
+  async testPush(): Promise<void> {
+    const push = this.settingsStore.get().notify.push;
+    if (!push) throw new Error("Add a topic address first.");
+    await sendPush(push, { title: "Podyum", text: "Notifications reach this phone." });
   }
 
   presence(report: PresenceReport): void {

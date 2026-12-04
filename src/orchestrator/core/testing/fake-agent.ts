@@ -180,6 +180,7 @@ const app = acp
       return { stopReason: "end_turn" };
     }
     if (text === "refuse") return { stopReason: "refusal" };
+    if (text === "limit") throw acp.RequestError.internalError(undefined, "You've hit your usage limit");
     if (text === "fail") throw acp.RequestError.internalError(undefined, "model overloaded");
     if (text === "slow") {
       const how = await Promise.race([cancelled, new Promise<"done">((resolve) => setTimeout(() => resolve("done"), 300))]);

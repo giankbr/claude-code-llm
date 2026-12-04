@@ -75,12 +75,14 @@ export type Settings = {
   textSize: "small" | "normal" | "large";
   theme: "dark" | "light";
   accent?: string;
-  notify: { needsYou: boolean; done: boolean };
+  notify: { needsYou: boolean; done: boolean; push?: string };
   mcpServers: McpServer[];
   roles?: Role[];
   team?: Team;
   checks?: Checks;
   browser?: "off" | "auto" | "always";
+  titles?: "ai" | "first";
+  fallback?: string;
   ui?: UiPrefs;
 };
 export type UiPrefs = {
@@ -166,6 +168,7 @@ export const api = {
   importClaude: (sessionId: string) => req<SessionMeta>("POST", "/api/history/claude/import", { sessionId }),
   restartDaemon: () => req<{ ok: true }>("POST", "/api/daemon/restart"),
   usage: () => req<UsageReport>("GET", "/api/usage"),
+  testPush: () => req<{ ok: true }>("POST", "/api/notify/test"),
   fonts: () => req<{ fonts: FontFamily[] }>("GET", "/api/fonts"),
   installSkills: (source: string, target: "claude" | "shared") => req<{ installed: { name: string; path: string }[]; skipped: { name: string; reason: string }[] }>("POST", "/api/skills/install", { source, target }),
   skills: () => req<{ skills: SkillInfo[] }>("GET", "/api/skills"),

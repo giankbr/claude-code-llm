@@ -168,13 +168,15 @@ export type Settings = {
   textSize: "small" | "normal" | "large";
   theme: "dark" | "light";
   accent?: string;
-  notify: { needsYou: boolean; done: boolean };
+  notify: { needsYou: boolean; done: boolean; push?: string };
   mcpServers: McpServer[];
   claudeAccount?: string;
   roles?: Role[];
   team?: Team;
   checks?: Checks;
   browser?: "off" | "auto" | "always";
+  titles?: "ai" | "first";
+  fallback?: string;
   ui?: UiPrefs;
 };
 
@@ -242,6 +244,7 @@ export type Request =
   | { id: string; type: "getSettings" }
   | { id: string; type: "setSettings"; settings: unknown }
   | ({ id: string; type: "presence" } & PresenceReport)
+  | { id: string; type: "testPush" }
   | { id: string; type: "unqueue"; sessionId: string; queueId: string }
   | { id: string; type: "resume"; sessionId: string }
   | { id: string; type: "remove"; sessionId: string }

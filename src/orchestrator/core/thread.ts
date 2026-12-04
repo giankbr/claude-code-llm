@@ -288,6 +288,12 @@ export class Thread {
     this.now = now;
   }
 
+  nameIfUntitled(title: string): void {
+    if (this.title) return;
+    this.title = title;
+    this.changed();
+  }
+
   firstAsk(): string | undefined {
     for (const i of this.items) {
       if (i.kind !== "message" || i.role !== "user") continue;
