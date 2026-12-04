@@ -168,7 +168,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0 8px 0 14px; border: 0; border-right: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--mfg); cursor: pointer; font-size: 12.5px; font-weight: 500; min-width: 120px; max-width: 220px; flex: 0 0 auto; }
 .tab:hover { background: var(--hover); }
 .tab.sel { background: var(--bg); color: var(--fg); box-shadow: inset 0 -2px 0 var(--primary); }
-.tab .dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: var(--success); }
+.tab .dot { display: block; box-sizing: border-box; width: 7px; height: 7px; min-width: 7px; max-width: 7px; min-height: 7px; max-height: 7px; aspect-ratio: 1; padding: 0; border-radius: 50%; flex: none; background: var(--success); }
 .tab .dot.working { background: var(--primary); animation: breathe 1.4s ease-in-out infinite; }
 .tab .dot.blocked { background: var(--warning); }
 .tab svg { width: 14px; height: 14px; flex: 0 0 auto; }
