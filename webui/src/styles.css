@@ -913,3 +913,5 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .qbody small { color: var(--mfg); display: flex; align-items: center; gap: 5px; }
 .qbody .qerr { color: #e06c6c; }
 .qacts { display: flex; align-items: center; gap: 4px; flex: none; }
+
+.tabbar .tabside { align-self: center; margin: 0 2px 0 4px; flex: none; }

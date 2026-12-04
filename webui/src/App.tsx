@@ -94,7 +94,7 @@ function ThreadRow({ m, grouped }: { m: SessionMeta; grouped?: boolean }) {
   );
 }
 
-type SideProps = { sessionId?: string; folder?: string; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void };
+type SideProps = { sessionId?: string; folder?: string; panel: PanelTab | null; onPanel: (t: PanelTab) => void; onSearch: () => void; termOn: boolean; onTerm: () => void; onSettings: () => void; onHide?: () => void };
 
 function Sidebar(p: SideProps) {
   const s = useStore();
@@ -132,6 +132,7 @@ function Sidebar(p: SideProps) {
         <span className="grow" />
         <button className="iconbtn" title="Search and commands  ⌘K" onClick={p.onSearch}><Icon.search /></button>
         <button className="iconbtn" title="New thread" onClick={s.newTab}><Icon.edit /></button>
+        {p.onHide && <button className="iconbtn" title="Hide sidebar" aria-label="Hide sidebar" onClick={p.onHide}><Icon.side /></button>}
       </div>
       <div className="seg">
         <button className={tab === "threads" ? "on" : ""} onClick={() => setTab("threads")}><Icon.chat /> Threads</button>
@@ -195,7 +196,7 @@ function TitleBar({ onToggleSide, onTogglePanel, panelOn, canPanel, narrow }: { 
   const name = narrow ? (m ? title(m) : "New thread") : "Podyum";
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <button className="iconbtn" onClick={onToggleSide} title="Threads" aria-label="Threads"><Icon.side /></button>
+      {narrow ? <button className="iconbtn" onClick={onToggleSide} title="Threads" aria-label="Threads"><Icon.side /></button> : <span />}
       <span className="tt" data-tauri-drag-region>{narrow && m && <AgentMark agent={m.agent} />}<span>{name}</span></span>
       <span className="tbtools">
         {narrow && <button className="iconbtn" onClick={s.newTab} title="New thread" aria-label="New thread"><Icon.plus /></button>}
@@ -205,10 +206,11 @@ function TitleBar({ onToggleSide, onTogglePanel, panelOn, canPanel, narrow }: { 
   );
 }
 
-function TabBar({ onToggleTerm, termOn }: { onToggleTerm: () => void; termOn: boolean }) {
+function TabBar({ onToggleTerm, termOn, onShowSide }: { onToggleTerm: () => void; termOn: boolean; onShowSide?: () => void }) {
   const s = useStore();
   return (
     <div className="tabbar">
+      {onShowSide && <button className="iconbtn tabside" title="Show sidebar" aria-label="Show sidebar" onClick={onShowSide}><Icon.side /></button>}
       <div className="tabs">
         {s.tabs.map((t) => {
           const m = t.sessionId ? s.sessions.find((x) => x.id === t.sessionId) : undefined;
@@ -365,9 +367,9 @@ function Main() {
       {narrow && !mini && <div className="drawer-scrim" onClick={() => setMini(true)} />}
       {(mini || narrow) && <span />}
       {mini ? null : <Sidebar sessionId={tab?.sessionId ?? undefined} folder={meta?.cwd} panel={showPanel ? panel : null} onPanel={openPanel}
-        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); if (narrow) setMini(true); }} />}
+        onSearch={() => setSearch(true)} termOn={term} onTerm={toggleTerm} onSettings={() => { setSettingsAt(undefined); setSettingsOpen(true); if (narrow) setMini(true); }} onHide={narrow ? undefined : () => setMini(true)} />}
       <main>
-        {!narrow && <TabBar onToggleTerm={toggleTerm} termOn={term} />}
+        {!narrow && <TabBar onToggleTerm={toggleTerm} termOn={term} onShowSide={mini ? () => setMini(false) : undefined} />}
         {tab && !tab.sessionId ? (
           <>
             <Launch
