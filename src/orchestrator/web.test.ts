@@ -197,7 +197,7 @@ describe("web API", () => {
 
     const linked = await post("/api/prompt", { id, text: "links @notes.md", files: ["notes.md"] });
     expect(linked).toEqual({ status: 200, data: { ok: true, queued: false } });
-    await waitFor("links answer", async () => (await texts()).at(-1) === `agent:links=[{"name":"notes.md","uri":"file://${repo}/notes.md"}]`);
+    await waitFor("links answer", async () => (await texts()).at(-1) === `agent:links=[{"name":"notes.md","uri":"${pathToFileURL(path.join(repo, "notes.md")).href}"}]`);
     expect(await post("/api/prompt", { id, text: "x", files: ["../a.txt"] })).toEqual({
       status: 400,
       data: { error: "The path is outside the working folder: ../a.txt" },
@@ -265,7 +265,7 @@ describe("web API", () => {
     const r = await post<SessionMeta>("/api/spawn", { agent: "fake", cwd: repo, name: "My Task", worktree: true });
     expect(r.status).toBe(200);
     const git = r.data.git!;
-    expect(git.repo).toBe(repo);
+    expect(git.repo).toBe(realpathSync.native(repo));
     expect(git.branch).toMatch(/^podyum\/my-task-[a-z0-9]+$/);
     expect(git.worktree.startsWith(path.join(dir, "worktrees"))).toBe(true);
     expect(r.data.cwd).toBe(git.worktree);

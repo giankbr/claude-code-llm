@@ -336,7 +336,7 @@ describe("queue, slash commands, files", () => {
     s.prompt("slow");
     s.prompt("links again", ["a.txt"]);
     await waitFor("queued links", () => !s.thread.activeTurn && s.thread.queue.length === 0 && texts(s).at(-1)!.startsWith("agent:links="));
-    expect(texts(s).at(-1)).toBe(`agent:links=[{"name":"a.txt","uri":"file://${tmp}/a.txt"}]`);
+    expect(texts(s).at(-1)).toBe(`agent:links=[{"name":"a.txt","uri":"${pathToFileURL(path.join(tmp, "a.txt")).href}"}]`);
   });
 });
 

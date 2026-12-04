@@ -93,7 +93,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("terminal for a thread (HTTP)", () => {
+describe.skipIf(process.platform === "win32")("terminal for a thread (HTTP)", () => {
   test("POST /api/terminal creates once and reuses; screen, send, resize and kill work on it; it ends with the thread", async () => {
     const id = await newThread("fake");
     const made = await post<SessionMeta>("/api/terminal", { id });

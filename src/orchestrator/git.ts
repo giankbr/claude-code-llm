@@ -19,7 +19,7 @@ export function git(cwd: string, args: string[]): GitResult {
 
 export function repoRoot(cwd: string): string | null {
   const r = git(cwd, ["rev-parse", "--show-toplevel"]);
-  return r.ok ? r.out : null;
+  return r.ok ? path.normalize(r.out) : null;
 }
 
 export function currentRef(repo: string): string {

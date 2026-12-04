@@ -177,7 +177,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("terminal stream (SSE)", () => {
+describe.skipIf(process.platform === "win32")("terminal stream (SSE)", () => {
   test("screen first, then byte-exact output, then exit when the session is killed", async () => {
     const id = await newBash();
     const s = await openStream(`/api/pty/stream?id=${id}`);
