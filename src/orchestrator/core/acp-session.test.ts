@@ -552,7 +552,8 @@ describe("daemon with a fake agent", () => {
   function request<T>(body: RequestBody): Promise<T> {
     const id = `q${++n}`;
     return new Promise<T>((resolve, reject) => {
-      waiters.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      const t = setTimeout(() => { waiters.delete(id); reject(new Error(`The daemon gave no answer to ${body.type} within 8 seconds`)); }, 8000);
+      waiters.set(id, { resolve: (v: unknown) => { clearTimeout(t); resolve(v as T); }, reject: (e: Error) => { clearTimeout(t); reject(e); } });
       sock!.write(encodeLine({ ...body, id }));
     });
   }
