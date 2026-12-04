@@ -513,7 +513,7 @@ export async function runWeb(port = 4123): Promise<http.Server> {
       return json(res, 200, { call: await daemon({ type: "panelNext", wait: 25_000 }) });
     }
     if (post && pathname === "/api/panel/result") {
-      const body = await readJson(req);
+      const body = await readJson(req, 16 * 1024 * 1024);
       await daemon({ type: "panelResult", callId: str(body.callId, "callId"), ok: body.ok === true, data: body.data });
       return json(res, 200, { ok: true });
     }

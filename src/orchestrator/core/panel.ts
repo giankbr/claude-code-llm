@@ -1,7 +1,7 @@
 export type PanelCall = { callId: string; sessionId: string; op: string; args: Record<string, unknown> };
 type Pending = PanelCall & { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
 
-export const PANEL_OPS = ["open", "read", "click", "type", "press", "scroll", "back"] as const;
+export const PANEL_OPS = ["open", "read", "click", "type", "press", "scroll", "back", "screenshot"] as const;
 const DRIVER_GONE_MS = 40_000;
 
 export class PanelBroker {

@@ -13,6 +13,7 @@ const TOOLS = [
   { name: "press", description: "Press a key on the focused element, like Enter, Escape, Tab or ArrowDown.", inputSchema: { type: "object", properties: { key: str("Key name") }, required: ["key"] } },
   { name: "scroll", description: "Scroll the page up or down by about one screen.", inputSchema: { type: "object", properties: { direction: { type: "string", enum: ["up", "down"] } }, required: ["direction"] } },
   { name: "back", description: "Go back to the previous page.", inputSchema: { type: "object", properties: {} } },
+  { name: "screenshot", description: "Take a picture of the open page as the user sees it, to check how it looks.", inputSchema: { type: "object", properties: {} } },
 ];
 
 function ask(op: string, args: unknown): Promise<unknown> {
@@ -49,6 +50,10 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
     const name = String(m.params?.name ?? "");
     try {
       const out = await ask(name, m.params?.arguments ?? {});
+      if (out && typeof out === "object" && "image" in out) {
+        const o = out as { image: string; note?: string };
+        return reply({ content: [{ type: "image", data: o.image, mimeType: "image/jpeg" }, { type: "text", text: o.note ?? "Picture of the page." }] });
+      }
       return reply({ content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }] });
     } catch (e) {
       return reply({ content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });

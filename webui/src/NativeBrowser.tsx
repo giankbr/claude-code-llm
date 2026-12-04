@@ -117,7 +117,7 @@ async function settle(id: string, from?: string) {
 
 const where = (id: string) => evalIn(id, `"Now at " + location.href + " (" + document.title + ")"`).catch(() => "");
 
-async function runCall(c: { sessionId: string; op: string; args: Record<string, unknown> }): Promise<string> {
+async function runCall(c: { sessionId: string; op: string; args: Record<string, unknown> }): Promise<unknown> {
   const id = agentTabId(c.sessionId);
   const tab = state.tabs.find((t) => t.id === id);
   const a = c.args;
@@ -160,6 +160,10 @@ async function runCall(c: { sessionId: string; op: string; args: Record<string, 
       await evalIn(id, "history.back(); 'ok'");
       await settle(id, before);
       return `Went back. ${await where(id)}`;
+    }
+    case "screenshot": {
+      const image = String(await call("browser_shot", { id }));
+      return { image, note: `Picture of the page. ${await where(id)}` };
     }
   }
   return `Unknown action ${c.op}.`;

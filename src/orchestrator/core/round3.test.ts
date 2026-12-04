@@ -154,7 +154,7 @@ describe("side panel browser", () => {
       return JSON.parse(line).result;
     };
     expect((await rpc(1, "initialize", { protocolVersion: "2025-06-18" })).serverInfo.name).toBe("podyum-panel");
-    expect((await rpc(2, "tools/list", {})).tools.map((t: { name: string }) => t.name)).toEqual(["open", "read", "click", "type", "press", "scroll", "back"]);
+    expect((await rpc(2, "tools/list", {})).tools.map((t: { name: string }) => t.name)).toEqual(["open", "read", "click", "type", "press", "scroll", "back", "screenshot"]);
     const polled = d.request<{ callId: string; op: string; args: { url: string } } | null>({ type: "panelNext", wait: 5000 });
     const answer = rpc(3, "tools/call", { name: "open", arguments: { url: "https://example.com" } });
     const call = await polled;

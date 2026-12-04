@@ -144,6 +144,50 @@ pub async fn browser_navigate<R: Runtime>(app: AppHandle<R>, webview: Webview<R>
 }
 
 #[tauri::command]
+pub async fn browser_shot<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String) -> Result<String, String> {
+    use base64::Engine;
+    allowed(&webview)?;
+    let view = app.get_webview(&label(&id)?).ok_or("that tab is closed")?;
+    let rx = snapshot(&view)?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(10)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "the page did not answer".to_string())??;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+type Shot = std::sync::mpsc::Receiver<Result<Vec<u8>, String>>;
+
+#[cfg(target_os = "macos")]
+fn snapshot<R: Runtime>(view: &Webview<R>) -> Result<Shot, String> {
+    use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+    use objc2_foundation::{NSDictionary, NSError};
+    use objc2_web_kit::WKWebView;
+    let (tx, rx) = std::sync::mpsc::channel();
+    view.with_webview(move |pw| unsafe {
+        let wk: &WKWebView = &*(pw.inner() as *const WKWebView);
+        let tx = tx.clone();
+        let done = block2::RcBlock::new(move |img: *mut NSImage, _err: *mut NSError| {
+            let out = img.as_ref().and_then(|img| {
+                let tiff = img.TIFFRepresentation()?;
+                let rep = NSBitmapImageRep::imageRepWithData(&tiff)?;
+                let data = rep.representationUsingType_properties(NSBitmapImageFileType::JPEG, &NSDictionary::new())?;
+                Some(data.to_vec())
+            });
+            let _ = tx.send(out.ok_or_else(|| "Could not take a picture of the page.".to_string()));
+        });
+        wk.takeSnapshotWithConfiguration_completionHandler(None, &done);
+    })
+    .map_err(|e| e.to_string())?;
+    Ok(rx)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn snapshot<R: Runtime>(_view: &Webview<R>) -> Result<Shot, String> {
+    Err("Pictures of the page work on macOS only for now.".into())
+}
+
+#[tauri::command]
 pub async fn browser_place<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, id: String, bounds: Option<Bounds>) -> Result<(), String> {
     allowed(&webview)?;
     let name = label(&id)?;
