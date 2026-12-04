@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { socketPath } from "../paths.ts";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
@@ -8,8 +10,8 @@ import { drainLines, encodeLine, type AgentInfo, type Incoming, type PromptResul
 import { AcpSession } from "./acp-session.ts";
 import { Thread } from "./thread.ts";
 
-const FAKE = new URL("./testing/fake-agent.ts", import.meta.url).pathname;
-const DAEMON = new URL("./daemon.ts", import.meta.url).pathname;
+const FAKE = fileURLToPath(new URL("./testing/fake-agent.ts", import.meta.url));
+const DAEMON = fileURLToPath(new URL("./daemon.ts", import.meta.url));
 const tmp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-acp-")));
 
 type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
@@ -540,7 +542,7 @@ describe("waking up", () => {
 
 describe("daemon with a fake agent", () => {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-d-")));
-  const sockPath = path.join(dir, "daemon.sock");
+  const sockPath = socketPath(dir);
   let daemon: ChildProcess | undefined;
   let sock: net.Socket | undefined;
   let buf = "";

@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { socketPath } from "../../paths.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -15,8 +17,8 @@ import {
   type ThreadResponse,
 } from "../../protocol.ts";
 
-export const FAKE = new URL("./fake-agent.ts", import.meta.url).pathname;
-export const DAEMON = new URL("../daemon.ts", import.meta.url).pathname;
+export const FAKE = fileURLToPath(new URL("./fake-agent.ts", import.meta.url));
+export const DAEMON = fileURLToPath(new URL("../daemon.ts", import.meta.url));
 
 export type Item<K extends ThreadItem["kind"]> = Extract<ThreadItem, { kind: K }>;
 
@@ -80,7 +82,7 @@ export class TestDaemon {
   async start(env: Record<string, string> = {}): Promise<void> {
     const proc = spawn("node", [DAEMON], { stdio: "ignore", env: testEnv(this.dir, env) });
     this.proc = proc;
-    const sockPath = path.join(this.dir, "daemon.sock");
+    const sockPath = socketPath(this.dir);
     const sock = await waitFor("daemon socket", () =>
       new Promise<net.Socket | undefined>((resolve) => {
         if (proc.exitCode !== null) throw new Error(`daemon exited with ${proc.exitCode}`);

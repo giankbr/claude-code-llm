@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { socketPath } from "../paths.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -143,7 +145,7 @@ describe("side panel browser", () => {
     await expect(d.request({ type: "panelCall", sessionId: id, op: "read" })).rejects.toThrow("desktop app is not open");
 
     const { spawn } = await import("node:child_process");
-    const mcp = spawn("node", [new URL("../panelmcp.ts", import.meta.url).pathname], { env: { ...process.env, PODYUM_SOCKET: `${d.dir}/daemon.sock`, PODYUM_SESSION: id } });
+    const mcp = spawn("node", [fileURLToPath(new URL("../panelmcp.ts", import.meta.url))], { env: { ...process.env, PODYUM_SOCKET: socketPath(d.dir), PODYUM_SESSION: id } });
     let out = "";
     mcp.stdout.setEncoding("utf8").on("data", (c: string) => { out += c; });
     const rpc = async (n: number, method: string, params: unknown) => {

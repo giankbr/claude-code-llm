@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { socketPath } from "./paths.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -8,7 +10,7 @@ import path from "node:path";
 import { encodeLine, type SessionMeta } from "./protocol.ts";
 import { sleep, testEnv, waitFor } from "./core/testing/harness.ts";
 
-const WEB = new URL("./web.ts", import.meta.url).pathname;
+const WEB = fileURLToPath(new URL("./web.ts", import.meta.url));
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "podyum-w4-")));
 const repo = path.join(dir, "repo");
 let web: ChildProcess;
@@ -161,7 +163,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => {
-    const s = net.connect(path.join(dir, "daemon.sock"));
+    const s = net.connect(socketPath(dir));
     s.once("connect", () => s.write(encodeLine({ id: "x", type: "shutdown" })));
     s.once("close", () => resolve());
     s.once("error", () => resolve());

@@ -28,7 +28,7 @@ import { planAsk } from "./core/plan.ts";
 import { handleWorkspaceRoute } from "./workspace.ts";
 import { qrPng, readShare, shareGate, shareLinks, writeShare, newKey } from "./share.ts";
 
-const UI_DIR = new URL("./web/ui/", import.meta.url).pathname;
+const UI_DIR = fileURLToPath(new URL("./web/ui/", import.meta.url));
 const PAGE = UI_DIR + "app.html";
 
 const ASSET_TYPES: Record<string, string> = {
