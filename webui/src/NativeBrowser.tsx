@@ -190,11 +190,16 @@ export function usePanelDriver() {
   }, []);
 }
 
-function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string } | null {
+const OPEN_CMD = /^(?:open|xdg-open)\s+["']?([^"'\s]+)["']?\s*$/i;
+
+export function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string; ts: number } | null {
   if (!items) return null;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!;
-    if (it.kind === "tool" && /navigate/i.test(it.title) && /^https?:\/\//i.test(it.detail) && !/^panel/i.test(it.title)) return { id: it.id, url: it.detail };
+    if (it.kind !== "tool") continue;
+    if (/navigate/i.test(it.title) && /^https?:\/\//i.test(it.detail) && !/^panel/i.test(it.title)) return { id: it.id, url: it.detail, ts: it.ts };
+    const m = it.toolKind === "execute" ? OPEN_CMD.exec(it.title.trim()) : null;
+    if (m && (/^https?:\/\//i.test(m[1]!) || /^\/.*\.html?$/i.test(m[1]!))) return { id: it.id, url: m[1]!, ts: it.ts };
   }
   return null;
 }
@@ -301,15 +306,20 @@ export function NativeBrowser({ id }: { id: string }) {
   };
 
   useEffect(() => {
-    if (seenVisit.current === undefined) { seenVisit.current = visit?.id ?? null; if (!visit || tabs.some((t) => t.url === visit.url)) return; }
-    else if (!visit || visit.id === seenVisit.current) return;
-    seenVisit.current = visit.id;
-    const mine = tabs.find((t) => t.agent && !t.thread);
-    if (mine) {
-      patchTab(mine.id, { url: visit.url });
-      setActive(mine.id);
-      void call("browser_navigate", { id: mine.id, url: visit.url }).catch(() => {});
-    } else addTab(visit.url, true);
+    const first = seenVisit.current === undefined;
+    if (!first && (!visit || visit.id === seenVisit.current)) return;
+    seenVisit.current = visit?.id ?? null;
+    if (!visit) return;
+    void (async () => {
+      const url = await resolve(visit.url).catch(() => null);
+      if (!url || (first && state.tabs.some((t) => t.url === url))) return;
+      const mine = state.tabs.find((t) => t.agent && !t.thread);
+      if (mine) {
+        patchTab(mine.id, { url });
+        setActive(mine.id);
+        void call("browser_navigate", { id: mine.id, url }).catch(() => {});
+      } else addTab(url, true);
+    })();
   }, [visit?.id]);
 
   const close = (t: Tab) => {

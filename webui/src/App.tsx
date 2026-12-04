@@ -1,4 +1,4 @@
-import { usePanelDriver } from "./NativeBrowser";
+import { agentVisit, hasNativeBrowser, usePanelDriver } from "./NativeBrowser";
 import { CompareBar } from "./Compare";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
@@ -279,6 +279,10 @@ function Main() {
   }, []);
   const meta = tab?.sessionId ? s.sessions.find((x) => x.id === tab.sessionId) : undefined;
   const data = tab?.sessionId ? s.thread(tab.sessionId) : undefined;
+  const visit = hasNativeBrowser() ? agentVisit(data?.items) : null;
+  useEffect(() => {
+    if (visit && Date.now() - visit.ts < 30_000) setPanel("browser");
+  }, [visit?.id]);
   const hasSession = !!tab?.sessionId;
   const [roleBy, setRoleBy] = useState<Record<string, string>>({});
   const roles = s.settings?.roles ?? [];

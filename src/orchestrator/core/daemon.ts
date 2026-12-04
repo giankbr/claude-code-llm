@@ -1,6 +1,7 @@
 import { updateBuiltin } from "../builtinskills.ts";
 import net from "node:net";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { SessionManager, type Session } from "./manager.ts";
 import { AcpSession } from "./acp-session.ts";
 import {
@@ -230,6 +231,7 @@ class Daemon {
         return ok(await this.manager.panelCall(req.sessionId, req.op, req.args));
 
       case "panelNext":
+        try { writeFileSync(path.join(STATE_DIR, "panel.live"), ""); } catch {  }
         return ok(await this.manager.panel.next(typeof req.wait === "number" ? req.wait : 25_000));
 
       case "panelResult":

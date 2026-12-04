@@ -1,0 +1,10 @@
+#!/bin/sh
+live="${PODYUM_STATE:-$HOME/.podyum}/panel.live"
+if [ $# -eq 1 ] && [ -n "$PODYUM_SESSION" ] && [ -n "$(find "$live" -mmin -1 2>/dev/null)" ]; then
+  case "$1" in
+    http://*|https://*|/*.html|/*.htm) echo "Opened $1 in the browser in the user's Podyum side panel."; exit 0 ;;
+  esac
+fi
+[ -x /usr/bin/open ] && exec /usr/bin/open "$@"
+echo "open: command not found" >&2
+exit 127

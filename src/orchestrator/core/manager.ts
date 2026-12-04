@@ -285,6 +285,7 @@ export class SessionManager {
       ...(extra || {}),
       PODYUM_SESSION: id,
       PODYUM_SOCKET: SOCKET_PATH,
+      PODYUM_STATE: STATE_DIR,
       PATH: `${BIN_DIR}${path.delimiter}${process.env.PATH || ""}`,
     };
   }
