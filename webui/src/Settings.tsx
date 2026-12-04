@@ -1117,7 +1117,7 @@ export function SettingsModal({ onClose, initial }: { onClose: () => void; initi
                   </div>
                 </Row>
                 <Row title="Text size"><Seg val={st.textSize} opts={[["small", "Small"], ["normal", "Normal"], ["large", "Large"]]} onPick={(v) => s.saveSettings({ textSize: v as Settings["textSize"] })} /></Row>
-                <Row title="Interface font" hint="Menus, chat text and everything that is not code."><Seg val={ui.font} opts={[["inter", "Inter"], ["system", "System"], ["mono", "Mono"], ["custom", "Local…"]]} onPick={(v) => s.saveUi({ font: v as "inter" | "system" | "mono" | "custom" })} /></Row>
+                <Row title="Interface font" hint="Menus, chat text and everything that is not code."><Seg val={ui.font} opts={[["inter", "Inter"], ["satoshi", "Satoshi"], ["system", "System"], ["mono", "Mono"], ["custom", "Local…"]]} onPick={(v) => s.saveUi({ font: v as "inter" | "satoshi" | "system" | "mono" | "custom" })} /></Row>
                 {ui.font === "custom" && (
                   <Row title="Local interface font" hint={ui.fontName ? "From the fonts installed on this Mac." : "Pick one of the fonts installed on this Mac."}>
                     <FontPicker value={ui.fontName} mono={false} onPick={(name) => s.saveUi({ font: "custom", fontName: name })} />

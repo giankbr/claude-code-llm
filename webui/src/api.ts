@@ -94,7 +94,7 @@ export type UiPrefs = {
   chatWidth?: "narrow" | "normal" | "wide";
   termFontSize?: number;
   sendKey?: "enter" | "mod-enter";
-  font?: "inter" | "system" | "mono" | "custom";
+  font?: "inter" | "satoshi" | "system" | "mono" | "custom";
   fontName?: string;
   monoFont?: "paper" | "system" | "jetbrains" | "custom";
   monoFontName?: string;

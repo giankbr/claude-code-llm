@@ -361,7 +361,7 @@ type Settings = {
     chatWidth?: "narrow" | "normal" | "wide";        // default "normal"
     termFontSize?: number;                           // 10..18 in half steps, default 12.5
     sendKey?: "enter" | "mod-enter";                 // default "enter"
-    font?: "inter" | "system" | "mono" | "custom";   // interface typeface, default "inter"
+    font?: "inter" | "satoshi" | "system" | "mono" | "custom";   // interface typeface, default "inter"
     fontName?: string;                               // installed family used when font is "custom"
     monoFont?: "paper" | "system" | "jetbrains" | "custom"; // code + terminal typeface, default "paper"
     monoFontName?: string;                           // installed family used when monoFont is "custom"

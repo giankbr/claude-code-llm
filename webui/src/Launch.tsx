@@ -1,3 +1,4 @@
+import { AsciiField } from "./AsciiField";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { AgentInfo, PromptImage } from "./api";
@@ -55,7 +56,7 @@ export function Launch({ agents, defaultAgent, plan, onPlan, onSend }: { agents:
 
   return (
     <div className="launchwrap">
-      <div className="glow"><i /></div>
+      <div className="glow ascii"><AsciiField /></div>
       <div className="launch">
         <div className="bigmark"><Mark size={52} /></div>
         <h1>What should we work on?</h1>

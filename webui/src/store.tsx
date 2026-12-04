@@ -63,6 +63,10 @@ function applyLook(s: Settings) {
   r.dataset.bubble = ui.bubble;
   r.style.setProperty("--chat", CHAT_WIDTH[ui.chatWidth]);
   r.dataset.font = ui.font;
+  if (ui.font === "satoshi" && !document.getElementById("satoshi-font")) {
+    const link = Object.assign(document.createElement("link"), { id: "satoshi-font", rel: "stylesheet", href: "https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" });
+    document.head.appendChild(link);
+  }
   r.dataset.mono = ui.monoFont;
   if (ui.monoFont === "custom" && ui.monoFontName) r.style.setProperty("--fmono", `"${ui.monoFontName.replace(/["\\]/g, "")}", "Symbols Nerd Font Mono", ui-monospace, "SF Mono", Menlo, monospace`);
   else r.style.removeProperty("--fmono");

@@ -120,7 +120,7 @@ function mergeUi(current: UiPrefs | undefined, patch: unknown): UiPrefs | undefi
   put("bubble", (v) => oneOf(v, ["accent", "neutral"] as const, "ui.bubble"));
   put("chatWidth", (v) => oneOf(v, ["narrow", "normal", "wide"] as const, "ui.chatWidth"));
   put("sendKey", (v) => oneOf(v, ["enter", "mod-enter"] as const, "ui.sendKey"));
-  put("font", (v) => oneOf(v, ["inter", "system", "mono", "custom"] as const, "ui.font"));
+  put("font", (v) => oneOf(v, ["inter", "satoshi", "system", "mono", "custom"] as const, "ui.font"));
   put("monoFont", (v) => oneOf(v, ["paper", "system", "jetbrains", "custom"] as const, "ui.monoFont"));
   const family = (field: string) => (v: unknown): string => {
     if (typeof v !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N} ._+&()-]{0,79}$/u.test(v.trim())) throw new SettingsError(`${field} must be a font family name.`);

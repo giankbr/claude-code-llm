@@ -1,3 +1,4 @@
+import { Tilt } from "./Tilt";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { SessionMeta } from "./api";
@@ -34,7 +35,7 @@ export function CompareBar({ meta }: { meta: SessionMeta }) {
         const state = p.agentState === "blocked" ? "Needs you" : busy ? "Working" : p.status === "exited" ? "Stopped" : "Done";
         const name = s.allAgents.find((a) => a.id === p.agent)?.name ?? p.agent;
         return (
-          <div key={p.id} className={"cmp" + (p.id === meta.id ? " on" : "")}>
+          <Tilt key={p.id} max={6} className={"cmp" + (p.id === meta.id ? " on" : "")}>
             <button className="cmp-main" onClick={() => p.id !== meta.id && s.openSession(p.id)} aria-current={p.id === meta.id}>
               <AgentIcon agent={p.agent} />
               <b>{name}</b>
@@ -46,7 +47,7 @@ export function CompareBar({ meta }: { meta: SessionMeta }) {
               {p.checks && <span className={"cmp-ck " + p.checks}>{p.checks === "passed" ? "Checks pass" : "Checks fail"}</span>}
             </div>
             {p.id === meta.id && !busy && <button className="btn sm cmp-keep" onClick={() => void keep(p.id)}>Keep this one</button>}
-          </div>
+          </Tilt>
         );
       })}
     </div>

@@ -188,7 +188,7 @@ export type UiPrefs = {
   statusBar?: "slate" | "neutral";
   bubble?: "accent" | "neutral";
   chatWidth?: "narrow" | "normal" | "wide";
-  font?: "inter" | "system" | "mono" | "custom";
+  font?: "inter" | "satoshi" | "system" | "mono" | "custom";
   fontName?: string;
   monoFont?: "paper" | "system" | "jetbrains" | "custom";
   monoFontName?: string;
