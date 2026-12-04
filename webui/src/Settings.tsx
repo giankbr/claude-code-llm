@@ -368,6 +368,14 @@ function McpSection() {
         </div>
         {!browser.own && <div className="seg">{BROWSER_MODES.map((m) => <button key={m.id} className={browser.mode === m.id ? "on" : ""} onClick={() => void browser.set(m.id)}>{m.label}</button>)}</div>}
       </div>
+      <div className="bicard" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Icon.ext />
+        <div style={{ flex: 1 }}>
+          <b>Your Chrome</b>
+          <p style={{ margin: "2px 0 0", color: "var(--mfg)" }}>Agents drive the Chrome you already use, signed in to your sites, through Chrome DevTools. Needs Chrome 144 or newer: open chrome://inspect/#remote-debugging once and allow it. Chrome asks you each time an agent connects. Applies to threads started after you turn it on.</p>
+        </div>
+        <Toggle on={!!s.settings?.chrome} label="Let agents use your Chrome" onChange={(v) => void s.saveSettings({ chrome: v }).catch((e) => s.toast(e instanceof Error ? e.message : "Could not save."))} />
+      </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {servers.length === 0 && !draft && <div className="notice" style={{ padding: "4px 2px" }}>No MCP servers yet. Add one to give agents extra tools.</div>}
         {servers.map((m) => (

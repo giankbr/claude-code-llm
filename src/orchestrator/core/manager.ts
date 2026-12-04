@@ -21,7 +21,7 @@ import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
 import { AUTOMATIONS_PATH, QUEUE_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SHELL, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
-import { browserMode } from "../agentbrowser.ts";
+import { withChrome, browserMode } from "../agentbrowser.ts";
 import { latestCodexLimits } from "../usage.ts";
 import { aiTitle } from "./titles.ts";
 import { limitHit } from "./fallback.ts";
@@ -231,7 +231,7 @@ export class SessionManager {
     return meta.title || meta.name || meta.agent;
   }
 
-  private readonly mcpServers = () => this.settingsStore.get().mcpServers;
+  private readonly mcpServers = () => withChrome(this.settingsStore.get());
   private readonly browserMode = () => browserMode(this.settingsStore.get());
 
   private loadCounter(): number {

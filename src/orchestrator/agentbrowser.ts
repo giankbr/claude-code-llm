@@ -38,6 +38,16 @@ export function shotFile(name: string, shots = SHOTS_DIR): string | null {
   return fs.existsSync(full) ? full : null;
 }
 
+export const CHROME_ID = "podyum-chrome";
+
+export function chromeServer(): McpServer {
+  return { id: CHROME_ID, name: "chrome", enabled: true, command: "npx", args: ["-y", "chrome-devtools-mcp@latest", "--autoConnect"], env: {} };
+}
+
+export function withChrome(s: Pick<Settings, "mcpServers" | "chrome">): McpServer[] {
+  return s.chrome ? [...s.mcpServers, chromeServer()] : [...s.mcpServers];
+}
+
 export const PANEL_ID = "podyum-panel";
 export const PANEL_MCP = fileURLToPath(new URL("./panelmcp.ts", import.meta.url));
 

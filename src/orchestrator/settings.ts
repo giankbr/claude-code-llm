@@ -219,6 +219,7 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
   if (current.accent) next.accent = current.accent;
   if (current.claudeAccount) next.claudeAccount = current.claudeAccount;
   if (current.browser) next.browser = current.browser;
+  if (current.chrome) next.chrome = true;
   if (current.titles) next.titles = current.titles;
   if (current.fallback) next.fallback = current.fallback;
   if (patch.titles !== undefined) {
@@ -233,6 +234,10 @@ export function mergeSettings(current: Settings, patch: unknown): Settings {
       if (id.length < 1 || id.length > AGENT_ID_MAX) throw new SettingsError(`fallback must be 1 to ${AGENT_ID_MAX} characters.`);
       next.fallback = id;
     }
+  }
+  if (patch.chrome !== undefined) {
+    if (typeof patch.chrome !== "boolean") throw new SettingsError("chrome must be true or false.");
+    if (patch.chrome) next.chrome = true; else delete next.chrome;
   }
   if (patch.browser !== undefined) {
     const b = oneOf(patch.browser, ["off", "auto", "always"] as const, "browser");

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BROWSER_ID, browserMode, shotFile, wantsBrowser, withBrowser } from "./agentbrowser.ts";
+import { CHROME_ID, withChrome, BROWSER_ID, browserMode, shotFile, wantsBrowser, withBrowser } from "./agentbrowser.ts";
 import type { McpServer } from "./protocol.ts";
 
 test("wantsBrowser spots website work", () => {
@@ -28,4 +28,10 @@ test("shotFile only serves images from the shots folder", () => {
   expect(shotFile("../page-1.png", shots)).toBeNull();
   expect(shotFile("notes.txt", shots)).toBeNull();
   expect(shotFile("other.png", shots)).toBeNull();
+});
+
+test("your Chrome joins the MCP servers only when turned on", () => {
+  const mine = { id: "x", name: "x", enabled: true, command: "x", args: [], env: {} };
+  expect(withChrome({ mcpServers: [mine] })).toEqual([mine]);
+  expect(withChrome({ mcpServers: [mine], chrome: true }).map((s) => [s.id, s.args.at(-1)])).toEqual([["x", undefined], [CHROME_ID, "--autoConnect"]]);
 });

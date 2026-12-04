@@ -179,6 +179,7 @@ export type Settings = {
   team?: Team;
   checks?: Checks;
   browser?: "off" | "auto" | "always";
+  chrome?: boolean;
   titles?: "ai" | "first";
   fallback?: string;
   ui?: UiPrefs;
