@@ -915,3 +915,23 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .qacts { display: flex; align-items: center; gap: 4px; flex: none; }
 
 .tabbar .tabside { align-self: center; margin: 0 2px 0 4px; flex: none; }
+
+.nbw-body { flex: 1; min-height: 0; display: flex; }
+.nbw-view { position: relative; }
+.nbt { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-right: 1px solid var(--border); overflow-y: auto; scrollbar-width: none; }
+.nbt-i { position: relative; }
+.nbt-b { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; cursor: pointer; padding: 0; }
+.nbt-b:hover { background: var(--hover); }
+.nbt-i.on .nbt-b { background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+.nbt-b img { width: 16px; height: 16px; border-radius: 3px; }
+.nbt-l { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; background: var(--box); color: var(--fg2); font-size: 11px; font-weight: 600; }
+.nbt-spin { position: absolute; inset: 3px; border-radius: 7px; border: 1.5px solid transparent; border-top-color: var(--primary); animation: spin .8s linear infinite; }
+.nbt-ag { position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 1.5px var(--bg); }
+.nbt-x { position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--mfg); display: none; place-items: center; cursor: pointer; box-shadow: 0 0 0 1px var(--border); }
+.nbt-x svg { width: 9px; height: 9px; }
+.nbt-i:hover .nbt-x { display: grid; }
+.nbt-add { width: 32px; height: 32px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--mfg); cursor: pointer; }
+.nbt-add:hover { color: var(--fg); border-color: var(--mfg); }
+.nbt-add svg { width: 14px; height: 14px; }
+.nb-back { transform: rotate(90deg); }
+.nb-fwd { transform: rotate(-90deg); }

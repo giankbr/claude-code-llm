@@ -3,6 +3,7 @@ import { api } from "./api";
 import type { McpServer, ThreadItem } from "./api";
 import { Icon } from "./icons";
 import { useStore } from "./store";
+import { hasNativeBrowser, NativeBrowser } from "./NativeBrowser";
 
 type Port = { port: number; command: string; cwd?: string; here?: boolean };
 const KEY = "podyum.preview.";
@@ -51,6 +52,10 @@ function agentVisit(items: ThreadItem[] | undefined): { id: string; url: string;
 }
 
 export function Browser({ id }: { id: string }) {
+  return hasNativeBrowser() ? <NativeBrowser id={id} /> : <FrameBrowser id={id} />;
+}
+
+function FrameBrowser({ id }: { id: string }) {
   const mcp = useBrowserMode();
   const s = useStore();
   const visit = agentVisit(s.thread(id)?.items);

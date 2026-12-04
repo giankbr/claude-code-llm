@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+mod browser;
+
 use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
 const START_TIMEOUT: Duration = Duration::from_secs(300);
@@ -243,8 +245,16 @@ document.addEventListener("click", function (event) {
 fn main() {
     let app = tauri::Builder::default()
         .manage(Server(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![
+            browser::browser_open,
+            browser::browser_place,
+            browser::browser_hide_all,
+            browser::browser_go,
+            browser::browser_close
+        ])
         .setup(|app| {
             let port = free_port()?;
+            app.manage(browser::OwnPort(port));
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("start.html".into()))
                 .title("Podyum")
                 .inner_size(1360.0, 860.0)
