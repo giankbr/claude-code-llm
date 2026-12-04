@@ -253,7 +253,7 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 .perm-cmd { margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font: 12px/1.55 var(--fmono); color: var(--fg2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; background: var(--bg); }
 .perm-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 9px 12px; }
 .perm-acts .pill { background: var(--muted); }
-.perm-acts .pill.primary { background: var(--fg); color: var(--bg); }
+.perm-acts .pill.primary { background: var(--primary-fill); color: #fff; }
 .perm-st { color: var(--mfg); }
 .perm-st.no { color: var(--destructive); }
 .notice.error { color: var(--destructive); }
@@ -977,3 +977,15 @@ main > .body, main > .launchwrap { flex: 1; min-height: 0; }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing .app { transition: none; }
 body.resizing iframe { pointer-events: none; }
+
+:root { --ease-spring: cubic-bezier(.22, 1, .36, 1); }
+.btn, .send, .perm-acts .pill { transition: transform 240ms var(--ease-spring), box-shadow 220ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
+.btn { box-shadow: 0 1px 0 var(--border); }
+.send:not(:disabled):not(.stop), .perm-acts .pill.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled), .send:hover:not(:disabled), .perm-acts .pill:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); }
+  .send:hover:not(:disabled):not(.stop), .perm-acts .pill.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 0 color-mix(in srgb, var(--primary-fill) 70%, #000), 0 4px 12px color-mix(in srgb, var(--primary-fill) 25%, transparent); }
+}
+.btn:active:not(:disabled), .send:active:not(:disabled), .perm-acts .pill:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .btn, .send, .perm-acts .pill { transition: none; transform: none !important; } }
