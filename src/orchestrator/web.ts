@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { usageReport } from "./usage.ts";
 
@@ -58,8 +59,8 @@ const VENDOR: Record<string, { file: string | null; type: string }> = {
   "/vendor/xterm.js": { file: pkgFile("@xterm/xterm", "main"), type: "text/javascript; charset=utf-8" },
   "/vendor/xterm.css": { file: pkgFile("@xterm/xterm", "style"), type: "text/css; charset=utf-8" },
   "/vendor/addon-fit.js": { file: pkgFile("@xterm/addon-fit", "main"), type: "text/javascript; charset=utf-8" },
-  "/vendor/symbols-nerd-font.woff2": { file: new URL("./web/vendor/SymbolsNerdFontMono-Regular.woff2", import.meta.url).pathname, type: "font/woff2" },
-  "/vendor/paper-mono.woff2": { file: new URL("./web/vendor/PaperMono-wght.woff2", import.meta.url).pathname, type: "font/woff2" },
+  "/vendor/symbols-nerd-font.woff2": { file: fileURLToPath(new URL("./web/vendor/SymbolsNerdFontMono-Regular.woff2", import.meta.url)), type: "font/woff2" },
+  "/vendor/paper-mono.woff2": { file: fileURLToPath(new URL("./web/vendor/PaperMono-wght.woff2", import.meta.url)), type: "font/woff2" },
 };
 
 class HttpError extends Error {

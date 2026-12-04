@@ -19,7 +19,7 @@ import { buildPrompt, planAt, specOf } from "./plan.ts";
 import { firstSeen, prNews, prNewsPrompt } from "./prwatch.ts";
 import { prDetails } from "../gitlog.ts";
 import { AutomationStore, isDue, type Automation } from "./automations.ts";
-import { AUTOMATIONS_PATH, QUEUE_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
+import { AUTOMATIONS_PATH, QUEUE_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SHELL, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
 import { browserMode } from "../agentbrowser.ts";
 import { latestCodexLimits } from "../usage.ts";
@@ -44,7 +44,7 @@ const PRESETS: Record<string, { command: string; args: string[] }> = {
   claude: { command: "claude", args: [] },
   codex: { command: "codex", args: [] },
   opencode: { command: "opencode", args: [] },
-  bash: { command: process.env.SHELL || "bash", args: [] },
+  bash: { command: SHELL, args: [] },
 };
 
 const CLAUDE_SESSION_FLAGS = new Set(["--session-id", "--resume", "-r", "--continue", "-c"]);
@@ -285,7 +285,7 @@ export class SessionManager {
       ...(extra || {}),
       PODYUM_SESSION: id,
       PODYUM_SOCKET: SOCKET_PATH,
-      PATH: `${BIN_DIR}:${process.env.PATH || ""}`,
+      PATH: `${BIN_DIR}${path.delimiter}${process.env.PATH || ""}`,
     };
   }
 

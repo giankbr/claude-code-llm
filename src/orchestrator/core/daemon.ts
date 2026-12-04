@@ -321,7 +321,7 @@ class Daemon {
   }
 
   private async ensureSingleInstance(): Promise<void> {
-    if (!existsSync(SOCKET_PATH)) return;
+    if (process.platform !== "win32" && !existsSync(SOCKET_PATH)) return;
     const alive = await new Promise<boolean>((resolve) => {
       const probe = net.connect(SOCKET_PATH);
       probe.once("connect", () => {
@@ -331,7 +331,7 @@ class Daemon {
       probe.once("error", () => resolve(false));
     });
     if (alive) throw new Error("Daemon already running");
-    rmSync(SOCKET_PATH, { force: true });
+    if (process.platform !== "win32") rmSync(SOCKET_PATH, { force: true });
   }
 
   private async shutdown(): Promise<void> {
@@ -340,7 +340,7 @@ class Daemon {
     this.manager.killAll();
     this.server.close();
     await Promise.race([this.manager.flush().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 5000))]);
-    rmSync(SOCKET_PATH, { force: true });
+    if (process.platform !== "win32") rmSync(SOCKET_PATH, { force: true });
     rmSync(PID_PATH, { force: true });
     process.exit(0);
   }

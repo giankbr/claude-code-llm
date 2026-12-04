@@ -1,10 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { listSkills, parseSkillHead } from "./skills.ts";
 
-export const BUILTIN_DIR = new URL("./skills-builtin/", import.meta.url).pathname;
+export const BUILTIN_DIR = fileURLToPath(new URL("./skills-builtin/", import.meta.url));
 const MARK = ".podyum.json";
 
 export type BuiltinState = "missing" | "current" | "old" | "edited" | "taken";

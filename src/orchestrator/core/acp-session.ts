@@ -199,6 +199,8 @@ export class AcpSession extends EventEmitter {
         env: this.env,
         stdio: ["pipe", "pipe", "pipe"],
         detached: process.platform !== "win32",
+        windowsHide: true,
+        shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(this.command),
       });
     } catch (err) {
       queueMicrotask(() => this.finish(run, `Could not start ${this.agent}: ${errorText(err)}`));

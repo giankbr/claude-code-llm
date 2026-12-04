@@ -58,7 +58,7 @@ It is a desktop app (Tauri), a browser GUI and a CLI over the same local daemon.
 
 ## Requirements
 
-- macOS (the only platform it is built and run on so far)
+- macOS. Windows builds in CI (`.github/workflows/windows.yml`) but is not tried on a real machine yet
 - [Node](https://nodejs.org) 26 or newer (the daemon runs TypeScript directly, no build step)
 - [Bun](https://bun.sh) for installing and for the web UI build
 - Rust (`cargo`) for the desktop app only
@@ -72,6 +72,8 @@ cd podyum
 bun install
 ln -s "$PWD/bin/podyum" ~/.local/bin/podyum   # any folder on your PATH
 ```
+
+On Windows, run `bun install` then `npm link` in the clone, so `podyum` works in a terminal. The desktop installer comes from the `windows` workflow run, under Artifacts.
 
 ## Use
 

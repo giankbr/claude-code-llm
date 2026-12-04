@@ -2,7 +2,7 @@
   "name": "podyum",
   "version": "2.1.96",
   "bin": {
-    "podyum": "./bin/podyum"
+    "podyum": "./bin/podyum.mjs"
   },
   "type": "module",
   "private": true,

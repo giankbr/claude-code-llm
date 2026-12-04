@@ -1,3 +1,5 @@
+import { SHELL } from "../paths.ts";
+import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
@@ -11,7 +13,7 @@ export const CLAUDE_ACP_VERSION = "0.113.0";
 export const CODEX_ACP_PKG = "@agentclientprotocol/codex-acp";
 export const CODEX_ACP_VERSION = "2.12.1";
 
-const LOCAL_BIN = new URL("../../../node_modules/.bin/", import.meta.url).pathname;
+const LOCAL_BIN = fileURLToPath(new URL("../../../node_modules/.bin/", import.meta.url));
 
 type Resolved = { launch: Launch } | { reason: string };
 type Entry = {
@@ -35,11 +37,14 @@ function isExecutable(file: string): boolean {
 }
 
 export function which(bin: string, envPath = process.env.PATH || ""): string | null {
-  if (bin.includes("/")) return isExecutable(bin) ? bin : null;
+  const exts = process.platform === "win32" && !path.extname(bin) ? (process.env.PATHEXT || ".EXE;.CMD;.BAT").split(";").filter(Boolean) : [""];
+  if (bin.includes("/") || bin.includes("\\")) return exts.map((e) => bin + e).find(isExecutable) ?? null;
   for (const dir of envPath.split(path.delimiter)) {
     if (!dir) continue;
-    const file = path.join(dir, bin);
-    if (isExecutable(file)) return file;
+    for (const ext of exts) {
+      const file = path.join(dir, bin + ext);
+      if (isExecutable(file)) return file;
+    }
   }
   return null;
 }
@@ -215,7 +220,7 @@ const BUILT_IN: Entry[] = [
     id: "bash",
     name: "Shell",
     transport: "pty",
-    resolve: () => ({ launch: { command: process.env.SHELL || "bash", args: [] } }),
+    resolve: () => ({ launch: { command: SHELL, args: [] } }),
   },
 ];
 

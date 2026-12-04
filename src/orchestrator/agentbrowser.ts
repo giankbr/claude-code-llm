@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import type { McpServer, Settings } from "./protocol.ts";
@@ -38,7 +39,7 @@ export function shotFile(name: string, shots = SHOTS_DIR): string | null {
 }
 
 export const PANEL_ID = "podyum-panel";
-export const PANEL_MCP = new URL("./panelmcp.ts", import.meta.url).pathname;
+export const PANEL_MCP = fileURLToPath(new URL("./panelmcp.ts", import.meta.url));
 
 export function panelServer(socket: string, session: string): McpServer {
   return { id: PANEL_ID, name: "panel", enabled: true, command: process.execPath, args: [PANEL_MCP], env: { PODYUM_SOCKET: socket, PODYUM_SESSION: session } };

@@ -164,6 +164,7 @@ export async function ensureDaemon(): Promise<void> {
   const child = spawn(node, [daemonEntry()], {
     detached: true,
     stdio: "ignore",
+    windowsHide: true,
     env: process.env,
   });
   child.unref();

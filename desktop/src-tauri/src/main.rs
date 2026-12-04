@@ -74,8 +74,13 @@ fn login_shell_path() -> Option<OsString> {
 }
 
 fn find_in(path: &OsString, name: &str) -> Option<PathBuf> {
+    let names: Vec<String> = if cfg!(windows) {
+        ["exe", "cmd", "bat"].iter().map(|ext| format!("{name}.{ext}")).collect()
+    } else {
+        vec![name.to_string()]
+    };
     std::env::split_paths(path)
-        .map(|dir| dir.join(name))
+        .flat_map(|dir| names.iter().map(move |n| dir.join(n)))
         .find(|candidate| candidate.is_file())
 }
 
@@ -116,6 +121,11 @@ fn spawn_server(port: u16) -> Result<(Child, Arc<Mutex<String>>), String> {
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
     }
     let mut child = cmd
         .spawn()
@@ -195,6 +205,16 @@ fn stop_server(server: &Server) {
         }
         let _ = Command::new("kill")
             .args(["-KILL", &format!("-{}", child.id())])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &child.id().to_string()])
+            .creation_flags(0x0800_0000)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();

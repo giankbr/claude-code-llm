@@ -1,9 +1,14 @@
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 export const STATE_DIR = process.env.PODYUM_DIR || path.join(os.homedir(), ".podyum");
 
-export const SOCKET_PATH = path.join(STATE_DIR, "daemon.sock");
+export const SOCKET_PATH = process.platform === "win32"
+  ? `\\\\.\\pipe\\podyum-${createHash("sha256").update(STATE_DIR.toLowerCase()).digest("hex").slice(0, 16)}`
+  : path.join(STATE_DIR, "daemon.sock");
+export const SHELL = process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : process.env.SHELL || "bash";
 export const PID_PATH = path.join(STATE_DIR, "daemon.pid");
 export const COUNTER_PATH = path.join(STATE_DIR, "counter.json");
 export const THREADS_DIR = path.join(STATE_DIR, "threads");
@@ -13,7 +18,7 @@ export const QUEUE_PATH = path.join(STATE_DIR, "queue.json");
 export const LOG_PATH = path.join(STATE_DIR, "daemon.log");
 
 export function daemonEntry(): string {
-  return new URL("./core/daemon.ts", import.meta.url).pathname;
+  return fileURLToPath(new URL("./core/daemon.ts", import.meta.url));
 }
 
-export const BIN_DIR = new URL("../../bin/", import.meta.url).pathname;
+export const BIN_DIR = fileURLToPath(new URL("../../bin/", import.meta.url));
