@@ -156,7 +156,7 @@ function PhoneSection() {
   const link = v?.links[Math.min(shown, (v?.links.length ?? 1) - 1)];
   return (
     <>
-      <p className="rolehint" style={{ marginTop: 0 }}>Use Podyum from your phone or another computer while this window is open. Anyone with the link can run your agents, read your code and use the terminal, so share it with no one and turn it off when you are done.</p>
+      <p className="rolehint" style={{ marginTop: 0 }}>Anyone with the link can run your agents, read your code and use the terminal. Share it with no one, and turn it off when you are done.</p>
       {err && <div className="notice" style={{ padding: 10 }}>{err}</div>}
       {v && (
         <>
@@ -1054,7 +1054,7 @@ const GROUPS: { heading: string; items: SectionInfo[] }[] = [
   ] },
   { heading: "Account", items: [
     { id: "usage", label: "Usage", icon: "gauge", about: "Plan limits and tokens used by the Claude CLI.", words: "limits tokens plan session week cost" },
-    { id: "phone", label: "Phone", icon: "phone", about: "Open Podyum from your phone over the local network or Tailscale.", words: "phone mobile qr tailscale share" },
+    { id: "phone", label: "Phone", icon: "phone", about: "Use Podyum from your phone or another computer while this window is open, over the local network or Tailscale.", words: "phone mobile qr tailscale share" },
   ] },
 ];
 const SECTIONS: SectionInfo[] = GROUPS.flatMap((g) => g.items);
