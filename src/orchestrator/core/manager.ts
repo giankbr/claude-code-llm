@@ -22,6 +22,7 @@ import { AutomationStore, isDue, type Automation } from "./automations.ts";
 import { AUTOMATIONS_PATH, BIN_DIR, COUNTER_PATH, SETTINGS_PATH, SOCKET_PATH, STATE_DIR, THREADS_DIR } from "../paths.ts";
 import { SettingsStore } from "../settings.ts";
 import { browserMode } from "../agentbrowser.ts";
+import { latestCodexLimits } from "../usage.ts";
 import { listClaudeConversations, readClaudeConversation, type ClaudeConversation } from "../claudehistory.ts";
 import { dropCheckpoints, takeCheckpoint } from "../workspace.ts";
 
@@ -466,8 +467,12 @@ export class SessionManager {
   limits(refresh = false): Promise<PlanUsage[]> {
     if (!refresh && this.limitsCache && Date.now() - this.limitsCache.at < 180_000) return Promise.resolve(this.limitsCache.value);
     this.limitsRun ??= (async () => {
-      const agents = (await listAgents()).filter((a) => a.transport === "acp" && (a.id === "claude" || a.login !== undefined) && !a.hidden);
+      const all = await listAgents();
+      const agents = all.filter((a) => a.transport === "acp" && (a.id === "claude" || a.login !== undefined) && !a.hidden);
       const value = await Promise.all(agents.map((a) => this.limitsOf(a)));
+      const codex = all.find((a) => a.id === "codex" && a.available && !a.hidden);
+      const codexLimits = codex ? await latestCodexLimits().catch(() => []) : [];
+      if (codex && codexLimits.length) value.push({ agent: "codex", name: codex.name, detail: "from its latest session", limits: codexLimits, at: Date.now() });
       this.limitsCache = { at: Date.now(), value };
       return value;
     })().finally(() => { this.limitsRun = undefined; });

@@ -770,6 +770,7 @@ const modelName = (id: string) => {
   const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(id);
   return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : id;
 };
+const AGENT_NAMES: Record<string, string> = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", gemini: "Gemini CLI" };
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function PlanLimits() {
@@ -795,7 +796,7 @@ function PlanLimits() {
             </>
           )}
         </div>
-      ) : !s.limits.length && <p className="rolehint">{busy ? "Asking each Claude account…" : "No Claude account found."}</p>}
+      ) : !s.limits.length && <p className="rolehint">{busy ? "Asking each account…" : "No account with plan limits found."}</p>}
       <div className="plans">
         {s.limits.map((a) => (
           <div key={a.agent} className="plan">
@@ -882,11 +883,12 @@ function UsageSection() {
           </div>
         </div>
         <div className="ushares">
+          {(r.agents?.length ?? 0) > 1 && <Share title="By agent, 7 days" rows={[...r.agents!].sort((a, b) => fresh(b) - fresh(a)).map((a) => ({ key: a.agent, name: AGENT_NAMES[a.agent] ?? a.agent, hint: a.agent, t: a }))} />}
           <Share title="By model, 7 days" rows={[...r.models].sort((a, b) => fresh(b) - fresh(a)).map((m) => ({ key: m.model, name: modelName(m.model), hint: m.model, t: m }))} />
           <Share title="By folder, 7 days" rows={[...r.folders].sort((a, b) => fresh(b) - fresh(a)).slice(0, 6).map((f) => ({ key: f.folder, name: f.folder.split("/").filter(Boolean).pop() ?? f.folder, hint: f.folder, t: f }))} />
         </div>
         <p className="unote">
-          Tokens are input, output and cache writes. Text re-read from cache is listed apart: it costs about a tenth. Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}, so it counts every Claude session on this machine, and accounts that share that folder together.
+          Tokens are input, output and cache writes. Text re-read from cache is listed apart: it costs about a tenth. Read from {r.sources.join(", ") || "no log folder"}{r.partial ? " (not every log was read in time)" : ""}, so it counts every session of these agents on this machine, also the ones started outside Podyum.
         </p>
       </section>
     </>

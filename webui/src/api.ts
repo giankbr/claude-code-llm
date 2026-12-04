@@ -110,7 +110,7 @@ export type GitStatus = {
 export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number; messages: number };
 export type UsageReport = {
   at: number; last5h: Tokens; today: Tokens; week: Tokens;
-  models: ({ model: string } & Tokens)[]; folders: ({ folder: string } & Tokens)[]; days: ({ day: string } & Tokens)[];
+  models: ({ model: string } & Tokens)[]; folders: ({ folder: string } & Tokens)[]; agents?: ({ agent: string } & Tokens)[]; days: ({ day: string } & Tokens)[];
   sources: string[]; partial: boolean;
 };
 export type PlanLimit = { label: string; used: number; resets?: string };

@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { readdir, realpath, stat } from "node:fs/promises";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -12,6 +12,7 @@ export type UsageReport = {
   week: Tokens;
   models: ({ model: string } & Tokens)[];
   folders: ({ folder: string } & Tokens)[];
+  agents: ({ agent: string } & Tokens)[];
   days: ({ day: string } & Tokens)[];
   sources: string[];
   partial: boolean;
@@ -27,7 +28,7 @@ function add(to: Tokens, u: Tokens): void {
   to.input += u.input; to.output += u.output; to.cacheWrite += u.cacheWrite; to.cacheRead += u.cacheRead; to.messages += u.messages;
 }
 
-export type UsageLine = { key: string; ts: number; model: string; folder: string; tokens: Tokens };
+export type UsageLine = { key: string; ts: number; model: string; folder: string; tokens: Tokens; agent?: string };
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 
@@ -60,7 +61,7 @@ const dayOf = (ts: number): string => {
 export function summarise(lines: Iterable<UsageLine>, now: number, home = os.homedir()): Omit<UsageReport, "sources" | "partial"> {
   const seen = new Set<string>();
   const last5h = zero(), today = zero(), week = zero();
-  const models = new Map<string, Tokens>(), folders = new Map<string, Tokens>(), days = new Map<string, Tokens>();
+  const models = new Map<string, Tokens>(), folders = new Map<string, Tokens>(), agents = new Map<string, Tokens>(), days = new Map<string, Tokens>();
   for (let i = 6; i >= 0; i--) days.set(dayOf(now - i * 24 * 3600_000), zero());
   const todayKey = dayOf(now);
   for (const l of lines) {
@@ -73,7 +74,7 @@ export function summarise(lines: Iterable<UsageLine>, now: number, home = os.hom
     if (day === todayKey) add(today, l.tokens);
     const bucket = days.get(day);
     if (bucket) add(bucket, l.tokens);
-    for (const [map, key] of [[models, l.model], [folders, l.folder || "(unknown)"]] as const) {
+    for (const [map, key] of [[models, l.model], [folders, l.folder || "(unknown)"], [agents, l.agent || "claude"]] as const) {
       let t = map.get(key);
       if (!t) map.set(key, (t = zero()));
       add(t, l.tokens);
@@ -86,6 +87,7 @@ export function summarise(lines: Iterable<UsageLine>, now: number, home = os.hom
     at: now, last5h, today, week,
     models: sorted(models, "model"),
     folders: sorted(folders, "folder").slice(0, 12).map((f) => ({ ...f, folder: tilde(f.folder) })),
+    agents: sorted(agents, "agent"),
     days: [...days].map(([day, t]) => ({ day, ...t })),
   };
 }
@@ -117,18 +119,144 @@ async function recentLogs(root: string, since: number): Promise<string[]> {
   return out;
 }
 
-async function readLog(file: string, since: number, into: UsageLine[], deadline: number): Promise<boolean> {
+type Parse = (line: string) => UsageLine | undefined;
+
+async function readLog(file: string, since: number, into: UsageLine[], deadline: number, parse: Parse = parseUsageLine): Promise<boolean> {
   const rl = createInterface({ input: createReadStream(file, { encoding: "utf8" }), crlfDelay: Infinity });
   let n = 0;
   try {
     for await (const line of rl) {
       if ((++n & 1023) === 0 && Date.now() > deadline) return false;
-      const u = parseUsageLine(line);
+      const u = parse(line);
       if (u && u.ts >= since) into.push(u);
     }
   } catch {  }
   finally { rl.close(); }
   return true;
+}
+
+export function codexParser(file: string): Parse {
+  let model = "codex", folder = "", n = 0;
+  return (line) => {
+    if (!line.includes('"turn_context"') && !line.includes('"token_count"')) return undefined;
+    let d: { timestamp?: unknown; type?: unknown; payload?: Record<string, unknown> };
+    try { d = JSON.parse(line); } catch { return undefined; }
+    const p = d.payload;
+    if (!p) return undefined;
+    if (d.type === "turn_context") {
+      if (typeof p.model === "string" && p.model) model = p.model;
+      if (typeof p.cwd === "string") folder = p.cwd;
+      return undefined;
+    }
+    if (p.type !== "token_count") return undefined;
+    const u = (p.info as { last_token_usage?: Record<string, unknown> } | null)?.last_token_usage;
+    const ts = typeof d.timestamp === "string" ? Date.parse(d.timestamp) : NaN;
+    if (!u || !Number.isFinite(ts)) return undefined;
+    const cached = num(u.cached_input_tokens);
+    return {
+      key: `codex:${file}:${++n}`, ts, model, folder, agent: "codex",
+      tokens: { input: Math.max(0, num(u.input_tokens) - cached), output: num(u.output_tokens) + num(u.reasoning_output_tokens), cacheWrite: 0, cacheRead: cached, messages: 1 },
+    };
+  };
+}
+
+export function codexLimits(line: string): { label: string; used: number; resets?: string }[] {
+  let d: { payload?: { type?: unknown; rate_limits?: Record<string, { used_percent?: unknown; window_minutes?: unknown; resets_at?: unknown; resets_in_seconds?: unknown } | null> } };
+  try { d = JSON.parse(line); } catch { return []; }
+  const r = d.payload?.type === "token_count" ? d.payload.rate_limits : undefined;
+  if (!r) return [];
+  const out: { label: string; used: number; resets?: string }[] = [];
+  for (const w of [r.primary, r.secondary]) {
+    if (!w || typeof w.used_percent !== "number") continue;
+    const mins = typeof w.window_minutes === "number" ? w.window_minutes : 0;
+    const label = mins >= 10080 ? "Week" : mins >= 60 ? `${Math.round(mins / 60)} hours` : "Session";
+    const at = typeof w.resets_at === "number" ? w.resets_at * 1000 : typeof w.resets_in_seconds === "number" ? Date.now() + w.resets_in_seconds * 1000 : 0;
+    out.push({ label, used: Math.round(w.used_percent), ...(at ? { resets: new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }) } : {}) });
+  }
+  return out;
+}
+
+export async function latestCodexLimits(home = os.homedir()): Promise<{ label: string; used: number; resets?: string }[]> {
+  const files = await recentLogs(path.join(home, ".codex", "sessions"), Date.now() - WEEK_MS);
+  const stamped = await Promise.all(files.map(async (f) => ({ f, at: (await stat(f).catch(() => undefined))?.mtimeMs ?? 0 })));
+  for (const { f } of stamped.sort((a, b) => b.at - a.at).slice(0, 3)) {
+    const lines = (await readFile(f, "utf8").catch(() => "")).split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i]!.includes('"rate_limits"')) continue;
+      const got = codexLimits(lines[i]!);
+      if (got.length) return got;
+    }
+  }
+  return [];
+}
+
+export function geminiParser(file: string, folder: string): Parse {
+  return (line) => {
+    if (!line.includes('"tokens"')) return undefined;
+    let d: Record<string, unknown>;
+    try { d = JSON.parse(line); } catch { return undefined; }
+    const t = d.tokens as Record<string, unknown> | undefined;
+    const ts = typeof d.timestamp === "string" ? Date.parse(d.timestamp) : NaN;
+    if (d.type !== "gemini" || !t || !Number.isFinite(ts)) return undefined;
+    const cached = num(t.cached);
+    return {
+      key: `gemini:${typeof d.id === "string" ? d.id : file + ts}`, ts, folder, agent: "gemini",
+      model: typeof d.model === "string" && d.model ? d.model : "gemini",
+      tokens: { input: Math.max(0, num(t.input) - cached), output: num(t.output) + num(t.thoughts), cacheWrite: 0, cacheRead: cached, messages: 1 },
+    };
+  };
+}
+
+export function opencodeRow(id: string, data: string): UsageLine | undefined {
+  let d: { role?: unknown; tokens?: Record<string, unknown> & { cache?: Record<string, unknown> }; modelID?: unknown; path?: { cwd?: unknown }; time?: { created?: unknown } };
+  try { d = JSON.parse(data); } catch { return undefined; }
+  const t = d.tokens;
+  const ts = d.time?.created;
+  if (d.role !== "assistant" || !t || typeof ts !== "number") return undefined;
+  const tokens = { input: num(t.input), output: num(t.output) + num(t.reasoning), cacheWrite: num(t.cache?.write), cacheRead: num(t.cache?.read), messages: 1 };
+  if (!tokens.input && !tokens.output && !tokens.cacheRead) return undefined;
+  return { key: `opencode:${id}`, ts, agent: "opencode", model: typeof d.modelID === "string" && d.modelID ? d.modelID : "opencode", folder: typeof d.path?.cwd === "string" ? d.path.cwd : "", tokens };
+}
+
+async function opencodeLines(home: string, since: number, into: UsageLine[]): Promise<string | undefined> {
+  const file = path.join(home, ".local", "share", "opencode", "opencode.db");
+  try { await stat(file); } catch { return undefined; }
+  try {
+    const { DatabaseSync } = await import("node:sqlite");
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const rows = db.prepare("select id, data from message where time_created >= ?").all(since) as { id: string; data: string }[];
+      for (const r of rows) { const u = opencodeRow(r.id, r.data); if (u) into.push(u); }
+    } finally { db.close(); }
+    return file;
+  } catch { return undefined; }
+}
+
+async function otherLines(home: string, since: number, into: UsageLine[], deadline: number): Promise<{ sources: string[]; partial: boolean }> {
+  const sources: string[] = [];
+  let partial = false;
+  const codex = path.join(home, ".codex", "sessions");
+  const codexFiles = await recentLogs(codex, since);
+  if (codexFiles.length) sources.push(codex);
+  for (const f of codexFiles) {
+    if (Date.now() > deadline || !(await readLog(f, since, into, deadline, codexParser(f)))) { partial = true; break; }
+  }
+  const gtmp = path.join(home, ".gemini", "tmp");
+  let projects: string[] = [];
+  try { projects = await readdir(gtmp); } catch {  }
+  let gemini = false;
+  for (const p of projects) {
+    const root = path.join(gtmp, p);
+    const folder = (await readFile(path.join(root, ".project_root"), "utf8").catch(() => "")).trim();
+    for (const f of await recentLogs(path.join(root, "chats"), since)) {
+      gemini = true;
+      if (Date.now() > deadline || !(await readLog(f, since, into, deadline, geminiParser(f, folder)))) { partial = true; break; }
+    }
+  }
+  if (gemini) sources.push(gtmp);
+  const oc = await opencodeLines(home, since, into);
+  if (oc) sources.push(oc);
+  return { sources, partial };
 }
 
 let cached: { at: number; report: UsageReport } | undefined;
@@ -148,8 +276,9 @@ export function usageReport(home = os.homedir()): Promise<UsageReport> {
         if (Date.now() > deadline || !(await readLog(file, since, lines, deadline))) { partial = true; break; }
       }
     }
+    const other = await otherLines(home, since, lines, deadline);
     const tilde = (p: string) => (p.startsWith(home + path.sep) ? "~" + p.slice(home.length) : p);
-    const report: UsageReport = { ...summarise(lines, now, home), sources: roots.map(tilde), partial };
+    const report: UsageReport = { ...summarise(lines, now, home), sources: [...roots, ...other.sources].map(tilde), partial: partial || other.partial };
     cached = { at: Date.now(), report };
     return report;
   })().finally(() => { running = undefined; });
